@@ -1,0 +1,55 @@
+{
+  "permissions": {
+    "defaultMode": "acceptEdits",
+    "allow": [
+      "Bash(./gradlew *)",
+      "Bash(adb *)",
+      "Bash(emulator *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git fetch *)",
+      "Bash(git branch --show-current)",
+      "Bash(git switch develop)",
+      "Bash(git switch -c develop)",
+      "Bash(gh auth status *)",
+      "Bash(gh pr list *)",
+      "Bash(gh pr view *)"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(gh pr create *)",
+      "Bash(gh pr edit *)"
+    ],
+    "deny": [
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(git push --force-with-lease *)",
+      "Bash(git push --tags *)",
+      "Bash(git push --delete *)",
+      "Bash(git push origin main *)",
+      "Bash(git push origin HEAD:main *)",
+      "Bash(gh pr merge *)",
+      "Bash(gh pr close *)",
+      "Bash(gh repo *)",
+      "Bash(gh release *)",
+      "Bash(git reset *)",
+      "Bash(git rebase *)",
+      "Bash(git merge *)",
+      "Bash(git checkout *)",
+      "Bash(git restore *)",
+      "Bash(git clean *)",
+      "Bash(git stash *)",
+      "Bash(git commit --amend *)",
+      "Bash(git branch -D *)",
+      "Bash(git branch -d *)",
+      "Bash(git tag *)",
+      "Bash(adb uninstall *)",
+      "Read(./**/*.jks)",
+      "Read(./**/*.keystore)",
+      "Read(./keystore.properties)"
+    ]
+  }
+}

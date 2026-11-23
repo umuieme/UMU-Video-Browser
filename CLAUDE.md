@@ -58,8 +58,20 @@ data/ (SettingsRepository), assets/js/.
   test cases for the TV (steps + expected result), so I have one complete checklist for
   final testing.
 - Don't add dependencies beyond what the current milestone needs.
-- Never run any git commands (add, commit, push, branch) and never create GitHub repos.
-  I handle version control myself.
+- Only the /milestone orchestrator runs git, and only `git add` and `git commit` after a
+  milestone passes review and tests. Never push, amend, reset, rebase or force anything.
+- Never change signing or secrets without asking first.
 - Never change signing or secrets without asking first.
 - Don't suggest commit messages unprompted. When I ask, suggest conventional commit
   messages (feat:, chore:, fix:) that I can use.
+- Milestones run through /milestone: planner → coder → reviewer → tester. Plans live in
+    docs/plans/, progress in docs/PROGRESS.md.
+- Exception to the no-git rule: the reviewer may run read-only `git status` and `git diff`.
+- Milestone commits go to the `develop` branch. Pushing and PRs happen only through /ship,
+  which I run myself. PRs go develop → main, merged by me with a merge commit.
+
+## Testing setup
+- UI tests run on the Android TV emulator `TV_API_31` (API 31, Google TV, 1080p),
+  started headless if no device is connected. My TCL TV over adb also works.
+- Web behaviour is tested with local HTML fixtures in app/src/androidTest/assets,
+  never with real websites.
