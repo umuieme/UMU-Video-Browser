@@ -11,18 +11,14 @@ import com.umuieme.videowebbrowser.browser.UrlNormalizer
 import com.umuieme.videowebbrowser.browser.UrlResult
 import com.umuieme.videowebbrowser.browser.policy.SitePermissions
 import com.umuieme.videowebbrowser.data.SettingsRepository
-import com.umuieme.videowebbrowser.input.InputTuning
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import com.umuieme.videowebbrowser.data.ZoomLevels
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * The app's single ViewModel. Turns the saved home URL into a [BrowserUiState] and handles
@@ -38,12 +34,17 @@ class BrowserViewModel(private val settings: SettingsRepository) : ViewModel() {
     // broken site mid-edit.
     private val changingSite = MutableStateFlow(false)
 
+    // The menu or Settings drawn over the page; in the ViewModel so it survives recreation.
+    private val overlay = MutableStateFlow(AppOverlay.None)
+
     val uiState: StateFlow<BrowserUiState> =
-        combine(settings.homeUrl, setupError, changingSite) { homeUrl, error, changing ->
+        combine(
+            settings.homeUrl, setupError, changingSite, settings.browserSettings, overlay,
+        ) { homeUrl, error, changing, browserSettings, currentOverlay ->
             when {
                 homeUrl == null -> BrowserUiState.NeedsSetup(error)
                 changing -> BrowserUiState.NeedsSetup(error, currentUrl = homeUrl)
-                else -> BrowserUiState.Browsing(homeUrl)
+                else -> BrowserUiState.Browsing(homeUrl, browserSettings, currentOverlay)
             }
         }.stateIn(
             scope = viewModelScope,
@@ -100,34 +101,63 @@ class BrowserViewModel(private val settings: SettingsRepository) : ViewModel() {
         setupError.value = null
     }
 
-    private val _menuHintVisible = MutableStateFlow(false)
-    private var menuHintJob: Job? = null
-
     /**
-     * True for a moment after a long Back press. Placeholder for the app menu (Milestone 7),
-     * which will replace this with real "menu open" state.
+     * Hold Back detected: toggles the menu. Only while browsing; on the setup screen or while
+     * settings load there is nothing to open a menu over.
      */
-    val menuHintVisible: StateFlow<Boolean> = _menuHintVisible.asStateFlow()
-
-    /** Hold Back detected. Shows the hint; a second request restarts its timer. */
     fun onMenuRequested() {
-        menuHintJob?.cancel()
-        _menuHintVisible.value = true
-        menuHintJob = viewModelScope.launch {
-            delay(InputTuning.MENU_HINT_VISIBLE_MS.milliseconds)
-            _menuHintVisible.value = false
-        }
+        if (uiState.value is BrowserUiState.Browsing) overlay.update(OverlayNavigator::onHoldBack)
+    }
+
+    /** Short Back while the menu or Settings is open: close one level. */
+    fun onOverlayBack() = overlay.update(OverlayNavigator::onBack)
+
+    /** Menu -> Settings. */
+    fun openSettings() {
+        overlay.value = OverlayNavigator.openSettings()
+    }
+
+    fun closeOverlay() {
+        overlay.value = AppOverlay.None
+    }
+
+    fun setDesktopMode(enabled: Boolean) {
+        viewModelScope.launch { settings.setDesktopMode(enabled) }
+    }
+
+    fun setDPadMode(enabled: Boolean) {
+        viewModelScope.launch { settings.setDPadMode(enabled) }
+    }
+
+    fun zoomIn() = setZoom(ZoomLevels::next)
+
+    fun zoomOut() = setZoom(ZoomLevels::previous)
+
+    fun resetZoom() {
+        viewModelScope.launch { settings.setZoomPercent(ZoomLevels.DEFAULT) }
+    }
+
+    /** Removes [domain] from the "Always allow" list; the guard sees it on the next navigation. */
+    fun removeAllowedDomain(domain: String) {
+        viewModelScope.launch { settings.removeAllowedDomain(domain) }
+    }
+
+    private fun setZoom(step: (Int) -> Int) {
+        val current = (uiState.value as? BrowserUiState.Browsing)?.settings?.zoomPercent ?: ZoomLevels.DEFAULT
+        viewModelScope.launch { settings.setZoomPercent(step(current)) }
     }
 
     /** Opens the setup screen prefilled with the saved URL, e.g. when that site won't load. */
     fun changeSite() {
         setupError.value = null
+        overlay.value = AppOverlay.None
         changingSite.value = true
     }
 
     /** Back from "Change site": return to the browser with the saved URL unchanged. */
     fun cancelChangeSite() {
         setupError.value = null
+        overlay.value = AppOverlay.None
         changingSite.value = false
     }
 

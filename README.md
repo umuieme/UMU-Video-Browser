@@ -10,7 +10,7 @@ The site URL is chosen at first run; nothing is hardcoded.
 
 ## Status
 
-In development. Milestones 1–6 are done:
+In development. Milestones 1–7 are done:
 
 | # | Milestone | Status |
 |---|-----------|--------|
@@ -20,8 +20,8 @@ In development. Milestones 1–6 are done:
 | 4 | Video playback: full screen, player remote controls, media keys, screen kept on while playing, DRM (Widevine) | Done |
 | 5 | Navigation policy: pop-up, redirect and intent:// blocking, domain allowlist, ad-domain blocking | Done |
 | 6 | Scroll mode, Back handling (closes site popups, goes back), hold Back detection | Done |
-| 7 | Settings screen and menu, zoom, desktop user agent, D-pad mode, icon and banner | Next |
-| 8 | Tests, signed releases, README with GIF, tag v1.0 | Planned |
+| 7 | Settings screen and menu, zoom, desktop user agent, D-pad mode, icon and banner | Done |
+| 8 | Tests, signed releases, README with GIF, tag v1.0 | Next |
 
 ### Remote controls so far
 
@@ -31,8 +31,16 @@ In development. Milestones 1–6 are done:
 | OK | Click under the pointer | Play/pause |
 | Hold OK | Scroll mode: arrows scroll whatever is under the pointer (dialogs, lists, rows, the page). OK, hold OK or Back leaves it | — |
 | Back | Close the site's popup; otherwise previous page; on the first page, press twice to exit | Hide the pointer, then leave full screen |
-| Hold Back | App menu (coming in Milestone 7) | App menu |
+| Hold Back | App menu: reload, home, zoom, desktop site, D-pad mode, settings | App menu |
 | Play/Pause | Controls the video on the page | Play/pause |
+
+### Settings
+
+The app menu (hold Back) has quick actions: **Reload**, **Home page**, page **zoom** (50 % to
+200 %), **Desktop site** (sends a desktop Chrome user agent), **D-pad mode** (arrows and OK go to
+sites that have their own TV navigation, no pointer) and **Settings**. The Settings screen adds
+the saved site (with **Change site**), the "Always allow" list (with remove) and the app version.
+Everything is stored on the device and applied on the next launch.
 
 If the site won't load, the error screen offers **Retry** and **Change site**.
 

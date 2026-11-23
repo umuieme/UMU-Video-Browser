@@ -6,6 +6,7 @@ import android.content.ContextWrapper
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
+import android.webkit.WebSettings
 import android.webkit.WebView
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -58,17 +59,22 @@ import com.umuieme.videowebbrowser.R
 import com.umuieme.videowebbrowser.browser.FullscreenSession
 import com.umuieme.videowebbrowser.browser.FullscreenVideoState
 import com.umuieme.videowebbrowser.browser.PageListener
+import com.umuieme.videowebbrowser.browser.DesktopUserAgent
 import com.umuieme.videowebbrowser.browser.PageScripts
+import com.umuieme.videowebbrowser.browser.PageZoom
 import com.umuieme.videowebbrowser.browser.WebViewFactory
 import com.umuieme.videowebbrowser.browser.media.MediaController
 import com.umuieme.videowebbrowser.browser.policy.AdBlockerHolder
 import com.umuieme.videowebbrowser.browser.policy.NavigationGuard
 import com.umuieme.videowebbrowser.browser.policy.SitePermissions
+import com.umuieme.videowebbrowser.data.BrowserSettings
 import com.umuieme.videowebbrowser.input.KeyRouter
+import com.umuieme.videowebbrowser.ui.menu.AppMenu
 import com.umuieme.videowebbrowser.ui.pointer.PointerState
 import com.umuieme.videowebbrowser.ui.policy.LeaveSiteDialog
 import com.umuieme.videowebbrowser.ui.policy.PolicyHintOverlay
 import com.umuieme.videowebbrowser.ui.policy.PolicyUiState
+import com.umuieme.videowebbrowser.ui.settings.SettingsActions
 import com.umuieme.videowebbrowser.ui.video.OsdState
 import com.umuieme.videowebbrowser.ui.video.VideoOsd
 
@@ -83,7 +89,15 @@ import com.umuieme.videowebbrowser.ui.video.VideoOsd
  * @param sitePermissions latest allowlist and allowed-once sets, from the ViewModel.
  * @param onAllowSite the user allowed a domain in the ask dialog (`always` = Always allow).
  * @param adBlockerHolder the app-wide ad list, empty until loaded.
- * @param pageScripts on-demand page scripts; scroll mode uses the scroll locator.
+ * @param pageScripts on-demand page scripts; scroll mode uses the scroll locator, zoom uses zoom.js.
+ * @param browserSettings desktop site, D-pad mode and zoom; changes apply live.
+ * @param overlay the menu or Settings over the page. While one is open the pointer layer and the
+ *   WebView's focus are suspended so arrows and OK reach the overlay. Settings itself is drawn by
+ *   AppRoot above this screen; this screen draws the menu.
+ * @param settingsActions what the menu's zoom and toggle rows change.
+ * @param onOverlayBack short Back in the menu.
+ * @param onCloseOverlay closes any overlay.
+ * @param onOpenSettings menu -> Settings.
  */
 @Composable
 fun BrowserScreen(
@@ -95,6 +109,12 @@ fun BrowserScreen(
     onAllowSite: (domain: String, always: Boolean) -> Unit,
     adBlockerHolder: AdBlockerHolder,
     pageScripts: PageScripts,
+    browserSettings: BrowserSettings,
+    overlay: AppOverlay,
+    settingsActions: SettingsActions,
+    onOverlayBack: () -> Unit,
+    onCloseOverlay: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -115,8 +135,36 @@ fun BrowserScreen(
 
     // Created once per attempt and kept across recompositions. Never create a WebView inside
     // AndroidView's update block or the composable body: that would rebuild it and reload the page.
+    val pageZoom = remember(creationAttempt) { PageZoom(pageScripts) }
+    // Page events for this WebView: the shared page state, plus the zoom fallback after a load.
+    val pageListener = remember(pageState, pageZoom) {
+        object : PageListener by pageState {
+            override fun onPageFinished(url: String) {
+                pageState.onPageFinished(url)
+                pageZoom.onPageFinished()
+            }
+        }
+    }
     val webViewResult = remember(creationAttempt) {
-        WebViewFactory.create(context, pageState, fullscreen, mediaController, guard, policyUi::onDownloadBlocked)
+        // The settings at creation pick the user agent; later changes go through WebViewHost.
+        WebViewFactory.create(
+            context, pageListener, fullscreen, mediaController, guard, browserSettings, policyUi::onDownloadBlocked,
+        )
+    }
+
+    // The menu opens "from Settings" when Back leaves Settings: focus then starts on "Settings".
+    var cameFromSettings by remember { mutableStateOf(false) }
+    LaunchedEffect(overlay) {
+        when (overlay) {
+            AppOverlay.Settings -> cameFromSettings = true
+            AppOverlay.None -> cameFromSettings = false
+            AppOverlay.Menu -> Unit
+        }
+    }
+    // A pending "wants to open" dialog must be answered first; two focus traps would fight.
+    val askOpen = policyUi.pendingAsk != null
+    LaunchedEffect(overlay, askOpen) {
+        if (overlay == AppOverlay.Menu && askOpen) onCloseOverlay()
     }
 
     Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
@@ -145,10 +193,62 @@ fun BrowserScreen(
             key(webView) {
                 WebViewHost(
                     webView, url, pageState, fullscreen, mediaController, guard, policyUi, keyRouter,
-                    pageScripts, onWebViewChanged, onChangeSite, onAllowSite,
+                    pageScripts, pageZoom, browserSettings, overlay != AppOverlay.None,
+                    onWebViewChanged, onChangeSite, onAllowSite,
                 )
             }
         }
+
+        // Never composed while an ask is pending: its focus request would steal focus from the
+        // dialog for a frame before the effect above closes it.
+        if (overlay == AppOverlay.Menu && !askOpen) {
+            AppMenu(
+                settings = browserSettings,
+                actions = settingsActions,
+                onReload = {
+                    reloadPage(webView, pageState, guard, url, onRecreate = { creationAttempt++ })
+                    onCloseOverlay()
+                },
+                onHome = {
+                    if (webView == null || pageState.rendererGone) {
+                        pageState.rendererGone = false
+                        creationAttempt++
+                    } else {
+                        guard.loadTrusted(webView, url, isHome = true)
+                    }
+                    onCloseOverlay()
+                },
+                onOpenSettings = onOpenSettings,
+                onBack = onOverlayBack,
+                focusSettingsFirst = cameFromSettings,
+            )
+        }
+    }
+}
+
+/**
+ * Menu "Reload": the same as whatever Retry does on the panel currently showing, or a normal
+ * reload of the page that is shown.
+ */
+private fun reloadPage(
+    webView: WebView?,
+    pageState: PageState,
+    guard: NavigationGuard,
+    homeUrl: String,
+    onRecreate: () -> Unit,
+) {
+    val error = pageState.mainFrameError
+    when {
+        webView == null -> onRecreate()
+        pageState.rendererGone -> {
+            pageState.rendererGone = false
+            onRecreate()
+        }
+        error != null -> {
+            pageState.mainFrameError = null
+            guard.loadTrusted(webView, error.failedUrl, isHome = error.failedUrl == homeUrl)
+        }
+        else -> webView.reload()
     }
 }
 
@@ -163,6 +263,9 @@ private fun BoxScope.WebViewHost(
     policyUi: PolicyUiState,
     keyRouter: KeyRouter,
     pageScripts: PageScripts,
+    pageZoom: PageZoom,
+    browserSettings: BrowserSettings,
+    overlayOpen: Boolean,
     onWebViewChanged: (WebView?) -> Unit,
     onChangeSite: () -> Unit,
     onAllowSite: (domain: String, always: Boolean) -> Unit,
@@ -178,6 +281,9 @@ private fun BoxScope.WebViewHost(
     val currentOnWebViewChanged by rememberUpdatedState(onWebViewChanged)
     val error = pageState.mainFrameError
     val askOpen = policyUi.pendingAsk != null
+    // The ask dialog and the menu/Settings each take D-pad focus; while either is up the page
+    // gets neither keys nor focus.
+    val inputBlocked = askOpen || overlayOpen
 
     // Ties the WebView to the Activity lifecycle and destroys it when this screen leaves.
     DisposableEffect(webView, lifecycleOwner) {
@@ -206,6 +312,7 @@ private fun BoxScope.WebViewHost(
             // Never destroy a WebView that is still in full screen: end it first (detaches the
             // custom view and tells WebView).
             fullscreen.exitByUser()
+            pageZoom.release()
             // Destroys a pop-up catcher that may still be waiting for its URL.
             guard.release()
             // Detach first: destroy() on a WebView still attached to a window logs errors
@@ -214,6 +321,22 @@ private fun BoxScope.WebViewHost(
             webView.stopLoading()
             webView.destroy()
         }
+    }
+
+    // Zoom before the load below (effects run in declaration order), so the very first document
+    // is already zoomed; later changes re-run it.
+    LaunchedEffect(webView, browserSettings.zoomPercent) { pageZoom.apply(webView, browserSettings.zoomPercent) }
+
+    // Desktop site: the WebView was created with the right user agent, so only a change after
+    // that sets it again and reloads (a user agent only applies to the next request).
+    val context = LocalContext.current
+    var appliedDesktopMode by remember(webView) { mutableStateOf(browserSettings.desktopMode) }
+    LaunchedEffect(webView, browserSettings.desktopMode) {
+        if (browserSettings.desktopMode == appliedDesktopMode) return@LaunchedEffect
+        appliedDesktopMode = browserSettings.desktopMode
+        webView.settings.userAgentString =
+            DesktopUserAgent.forSettings(browserSettings.desktopMode, WebSettings.getDefaultUserAgent(context))
+        webView.reload()
     }
 
     // Load only when the WebView or the URL changes, not on every recomposition. Through the
@@ -229,15 +352,16 @@ private fun BoxScope.WebViewHost(
                 post { requestFocus() }
             }
         },
-        // Runs again whenever `error` or `askOpen` changes. Hiding the WebView takes it out of
-        // D-pad focus order so the Retry button can't lose focus to it. While the ask dialog is
-        // open the WebView is made unfocusable (which also clears its focus), so D-pad focus
-        // search can only land on the dialog's buttons; afterwards focus comes back here.
+        // Runs again whenever `error`, `inputBlocked` or full screen changes. Hiding the WebView
+        // takes it out of D-pad focus order so the Retry button can't lose focus to it. While the
+        // ask dialog, menu or Settings is open the WebView is made unfocusable (which also clears
+        // its focus), so D-pad focus search can only land on the overlay's buttons; afterwards
+        // focus comes back here (or to the full-screen view, which FullscreenVideoHost handles).
         update = { view ->
             view.visibility = if (error == null) View.VISIBLE else View.INVISIBLE
-            view.isFocusable = !askOpen
-            view.isFocusableInTouchMode = !askOpen
-            if (error == null && !askOpen && !view.hasFocus()) view.requestFocus()
+            view.isFocusable = !inputBlocked
+            view.isFocusableInTouchMode = !inputBlocked
+            if (error == null && !inputBlocked && fullscreenSession == null && !view.hasFocus()) view.requestFocus()
         },
         modifier = Modifier.fillMaxSize(),
     )
@@ -250,7 +374,7 @@ private fun BoxScope.WebViewHost(
 
     // Full-screen video: above the WebView, below the OSD and pointer.
     if (fullscreenSession != null) {
-        key(fullscreenSession) { FullscreenVideoHost(fullscreenSession) }
+        key(fullscreenSession) { FullscreenVideoHost(fullscreenSession, inputBlocked) }
     }
     FullscreenWindowEffects(hostView, webView, isFullscreen = fullscreenSession != null)
 
@@ -264,10 +388,10 @@ private fun BoxScope.WebViewHost(
 
     VideoOsd(state = osd, video = activeVideo, modifier = Modifier.fillMaxSize())
 
-    // Remote input only while the page itself is visible. With the error panel or the ask
-    // dialog up, the layer leaves composition, its key handler unregisters (KeyRouter then has
+    // Remote input only while the page itself is visible. With the error panel, the ask dialog
+    // or the menu/Settings up, the layer leaves composition, its key handler unregisters (KeyRouter then has
     // nothing to offer keys to), and the buttons get normal Compose D-pad focus.
-    if (error == null && !askOpen) {
+    if (error == null && !inputBlocked) {
         RemoteInputLayer(
             webView = webView,
             fullscreen = fullscreen,
@@ -276,6 +400,7 @@ private fun BoxScope.WebViewHost(
             state = pointerState,
             keyRouter = keyRouter,
             pageScripts = pageScripts,
+            dpadMode = browserSettings.dpadMode,
             modifier = Modifier.fillMaxSize(),
         )
     } else if (error != null) {
@@ -292,7 +417,7 @@ private fun BoxScope.WebViewHost(
 
     // Policy UI on top of everything: the hint never takes focus; the dialog takes it while open.
     PolicyHintOverlay(state = policyUi, modifier = Modifier.fillMaxSize())
-    policyUi.pendingAsk?.let { ask ->
+    policyUi.pendingAsk?.takeIf { !overlayOpen }?.let { ask ->
         fun allow(always: Boolean) {
             policyUi.resolveAsk() ?: return
             onAllowSite(ask.domain, always)
@@ -315,7 +440,7 @@ private fun BoxScope.WebViewHost(
  * FullscreenVideoState (it detaches the view when full screen ends), not to AndroidView.
  */
 @Composable
-private fun FullscreenVideoHost(session: FullscreenSession) {
+private fun FullscreenVideoHost(session: FullscreenSession, inputBlocked: Boolean) {
     AndroidView(
         factory = {
             session.view.apply {
@@ -326,6 +451,11 @@ private fun FullscreenVideoHost(session: FullscreenSession) {
                 // Focus moves here so fallback key events and typing go to the video.
                 post { requestFocus() }
             }
+        },
+        // Unfocusable while an overlay or dialog is up, like the WebView; focus returns here after.
+        update = { view ->
+            view.isFocusable = !inputBlocked
+            if (!inputBlocked && !view.hasFocus()) view.requestFocus()
         },
         modifier = Modifier.fillMaxSize(),
     )

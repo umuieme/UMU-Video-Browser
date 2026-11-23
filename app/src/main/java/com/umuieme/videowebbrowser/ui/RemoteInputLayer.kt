@@ -78,6 +78,7 @@ fun RemoteInputLayer(
     state: PointerState,
     keyRouter: KeyRouter,
     pageScripts: PageScripts,
+    dpadMode: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -102,8 +103,11 @@ fun RemoteInputLayer(
         }
     }
 
+    // D-pad mode follows the setting (also applies the saved value when this layer first appears).
+    LaunchedEffect(dpadMode, session) { session.setDPadMode(dpadMode) }
+
     // Input mode follows full screen: entering switches to video control, leaving (by any
-    // path: Back, the player's button, page navigation) returns to the pointer.
+    // path: Back, the player's button, page navigation) returns to the base mode (pointer or D-pad).
     val isFullscreen = fullscreenView != null
     LaunchedEffect(isFullscreen, session) { session.onFullscreenChanged(isFullscreen) }
 
@@ -272,6 +276,10 @@ private class InputSession(
         passedThrough.clear()
     }
 
+    fun setDPadMode(enabled: Boolean) {
+        apply(controller.setDPadMode(enabled))
+    }
+
     fun onFullscreenChanged(showing: Boolean) {
         apply(if (showing) controller.enterFullscreen() else controller.exitFullscreen())
     }
@@ -286,7 +294,7 @@ private class InputSession(
         apply(controller.fullscreenPointerBack())
     }
 
-    /** Exiting triggers onFullscreenChanged(false) on the next composition: back to pointer mode. */
+    /** Exiting triggers onFullscreenChanged(false) on the next composition: back to the base mode (pointer or D-pad). */
     fun onExitFullscreenBack() {
         fullscreen.exitByUser()
     }
@@ -347,7 +355,8 @@ private class InputSession(
             when (command) {
                 is InputCommand.DirectionsChanged -> onDirectionsChanged(command)
                 InputCommand.Click -> onClick()
-                is InputCommand.ModeChanged -> reveal()
+                // Entering D-pad mode hides the pointer instead; the page has its own highlight.
+                is InputCommand.ModeChanged -> if (command.mode != InputMode.DPad) reveal()
                 is InputCommand.ScrollGestureStarted -> startScrollGesture(command.held)
                 is InputCommand.Media -> if (!onMedia(command.action)) passThrough = true
                 is InputCommand.PointerVisibility -> if (command.visible) showPointerOverVideo() else hidePointer()
@@ -358,6 +367,7 @@ private class InputSession(
         // Kept in sync on every path (also when full screen starts while scrolling).
         state.scrollMode = controller.mode == InputMode.Scroll
         if (controller.mode != InputMode.Scroll) abandonScrollGesture()
+        if (controller.mode == InputMode.DPad && state.visible) hidePointer()
         return passThrough
     }
 

@@ -3,8 +3,10 @@ package com.umuieme.videowebbrowser.data
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -19,16 +21,15 @@ import kotlinx.coroutines.flow.map
  * "settings.preferences_pb". Two DataStore instances on the same file would throw, which is
  * why this lives at file level rather than inside the class.
  */
-private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
+internal val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
 /**
  * App settings backed by DataStore Preferences. Reads are exposed as Flows so the UI updates
  * automatically when a value changes; writes are suspend functions that run off the main thread.
+ *
+ * Takes the [DataStore] (not a Context) so tests can use a store in a temporary file.
  */
-class SettingsRepository(context: Context) {
-
-    // Hold the application context only; an Activity context here would leak the Activity.
-    private val dataStore = context.applicationContext.settingsDataStore
+class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     // An unreadable file means "no settings", which sends the user back to setup instead of
     // crashing. Any other exception is a bug and is rethrown.
@@ -48,6 +49,17 @@ class SettingsRepository(context: Context) {
         .map { prefs -> prefs[Keys.ALLOWED_DOMAINS].orEmpty() }
         .distinctUntilChanged()
 
+    /** Desktop site, D-pad mode and zoom together; a stored zoom that isn't a known level is snapped. */
+    val browserSettings: Flow<BrowserSettings> = prefs
+        .map { prefs ->
+            BrowserSettings(
+                desktopMode = prefs[Keys.DESKTOP_MODE] ?: false,
+                dpadMode = prefs[Keys.DPAD_MODE] ?: false,
+                zoomPercent = ZoomLevels.snap(prefs[Keys.PAGE_ZOOM_PERCENT] ?: ZoomLevels.DEFAULT),
+            )
+        }
+        .distinctUntilChanged()
+
     /** Persists [url]. It must already be normalized (see UrlNormalizer). */
     suspend fun saveHomeUrl(url: String) {
         dataStore.edit { prefs -> prefs[Keys.HOME_URL] = url }
@@ -58,13 +70,29 @@ class SettingsRepository(context: Context) {
         dataStore.edit { prefs -> prefs[Keys.ALLOWED_DOMAINS] = prefs[Keys.ALLOWED_DOMAINS].orEmpty() + domain }
     }
 
-    /** Removes a domain from the allowlist; used by the settings screen (Milestone 7). */
+    /** Removes a domain from the allowlist; used by the Settings screen. */
     suspend fun removeAllowedDomain(domain: String) {
         dataStore.edit { prefs -> prefs[Keys.ALLOWED_DOMAINS] = prefs[Keys.ALLOWED_DOMAINS].orEmpty() - domain }
+    }
+
+    suspend fun setDesktopMode(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[Keys.DESKTOP_MODE] = enabled }
+    }
+
+    suspend fun setDPadMode(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[Keys.DPAD_MODE] = enabled }
+    }
+
+    /** Stores [percent] snapped to the nearest [ZoomLevels] step. */
+    suspend fun setZoomPercent(percent: Int) {
+        dataStore.edit { prefs -> prefs[Keys.PAGE_ZOOM_PERCENT] = ZoomLevels.snap(percent) }
     }
 
     private object Keys {
         val HOME_URL = stringPreferencesKey("home_url")
         val ALLOWED_DOMAINS = stringSetPreferencesKey("allowed_domains")
+        val DESKTOP_MODE = booleanPreferencesKey("desktop_mode")
+        val DPAD_MODE = booleanPreferencesKey("dpad_mode")
+        val PAGE_ZOOM_PERCENT = intPreferencesKey("page_zoom_percent")
     }
 }

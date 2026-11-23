@@ -4,12 +4,12 @@ package com.umuieme.videowebbrowser.input
  * What the remote's keys currently do.
  */
 enum class InputMode {
-    /** Arrows move an on-screen pointer, OK clicks at it. Milestone 3. */
+    /** Arrows move an on-screen pointer, OK clicks at it. */
     Pointer,
 
     /**
      * Arrows scroll the element under the pointer instead of moving it. Entered and left with a
-     * long OK press; OK or Back also leave it. Milestone 6.
+     * long OK press; OK or Back also leave it.
      */
     Scroll,
 
@@ -22,7 +22,11 @@ enum class InputMode {
      */
     FullscreenPointer,
 
-    /** Keys go to the page unchanged, for sites with their own TV navigation. Milestone 7. */
+    /**
+     * Arrows and OK (including a long OK press) go to the page unchanged, for sites with their
+     * own TV navigation; there is no pointer and no scroll mode. Media keys are still handled
+     * like in [Pointer]. A full-screen video still switches to [FullscreenVideo] and returns here.
+     */
     DPad,
 }
 
@@ -47,8 +51,9 @@ sealed interface InputCommand {
     data object Click : InputCommand
 
     /**
-     * The controller switched between [InputMode.Pointer] and [InputMode.Scroll] itself (long OK,
-     * or OK in scroll mode). Full-screen switches are driven from outside and don't emit this.
+     * The controller switched between [InputMode.Pointer], [InputMode.Scroll] and [InputMode.DPad]
+     * itself (long OK, OK in scroll mode, or the D-pad setting). Full-screen switches are driven
+     * from outside and don't emit this.
      */
     data class ModeChanged(val mode: InputMode) : InputCommand
 
@@ -89,6 +94,9 @@ class RemoteInputController(
     var mode: InputMode = initialMode
         private set
 
+    /** The mode to return to after full screen: [InputMode.Pointer] or [InputMode.DPad]. */
+    private var baseMode = if (initialMode == InputMode.DPad) InputMode.DPad else InputMode.Pointer
+
     private val held = LinkedHashSet<Direction>()
 
     /** When OK went down, or null if OK isn't held (or its press started before we saw it). */
@@ -117,29 +125,26 @@ class RemoteInputController(
      *   (KeyEvent.repeatCount > 0).
      */
     fun onKeyDown(key: RemoteKey, timeMs: Long, isRepeat: Boolean = false): KeyResult {
-        // Media keys mean the same thing in every mode that handles keys at all.
+        // Media keys mean the same thing in every mode, D-pad mode included.
         key.toMediaAction()?.let { action ->
-            if (mode == InputMode.DPad) return KeyResult.NotConsumed
             return if (isRepeat) KeyResult.ConsumedNoOp else KeyResult(true, listOf(InputCommand.Media(action)))
         }
         return when (mode) {
             InputMode.Pointer, InputMode.FullscreenPointer -> pointerKeyDown(key, timeMs, isRepeat)
             InputMode.FullscreenVideo -> videoKeyDown(key, timeMs, isRepeat)
             InputMode.Scroll -> scrollKeyDown(key, isRepeat)
-            // Extension point: until D-pad mode is implemented, keys pass through to the page.
-            InputMode.DPad -> KeyResult.NotConsumed // Milestone 7
+            // The page gets arrows and OK; no long-press timer is armed.
+            InputMode.DPad -> KeyResult.NotConsumed
         }
     }
 
     fun onKeyUp(key: RemoteKey, timeMs: Long): KeyResult {
-        if (key.toMediaAction() != null) {
-            return if (mode == InputMode.DPad) KeyResult.NotConsumed else KeyResult.ConsumedNoOp
-        }
+        if (key.toMediaAction() != null) return KeyResult.ConsumedNoOp
         return when (mode) {
             InputMode.Pointer, InputMode.FullscreenPointer -> pointerKeyUp(key, timeMs)
             InputMode.FullscreenVideo -> videoKeyUp(key)
             InputMode.Scroll -> scrollKeyUp(key)
-            InputMode.DPad -> KeyResult.NotConsumed // Milestone 7
+            InputMode.DPad -> KeyResult.NotConsumed
         }
     }
 
@@ -191,9 +196,22 @@ class RemoteInputController(
     fun enterFullscreen(): List<InputCommand> =
         switchMode(InputMode.FullscreenVideo) + InputCommand.PointerVisibility(false)
 
-    /** Full screen ended (either way): back to the normal pointer. No-op if not in full screen. */
+    /** Full screen ended (either way): back to the base mode (pointer or D-pad). No-op if not in full screen. */
     fun exitFullscreen(): List<InputCommand> =
-        if (mode.isFullscreen) switchMode(InputMode.Pointer) else emptyList()
+        if (mode.isFullscreen) switchMode(baseMode) else emptyList()
+
+    /**
+     * Turns D-pad mode on or off. Outside full screen the controller switches right away
+     * (releasing held keys, ending scroll mode); during full screen it only remembers the choice
+     * for [exitFullscreen]. No-op when the choice didn't change.
+     */
+    fun setDPadMode(enabled: Boolean): List<InputCommand> {
+        val newBase = if (enabled) InputMode.DPad else InputMode.Pointer
+        if (newBase == baseMode) return emptyList()
+        baseMode = newBase
+        if (mode.isFullscreen) return emptyList()
+        return switchMode(newBase) + InputCommand.ModeChanged(newBase)
+    }
 
     /**
      * Back while the pointer is over a full-screen video: hide it and return to video control.

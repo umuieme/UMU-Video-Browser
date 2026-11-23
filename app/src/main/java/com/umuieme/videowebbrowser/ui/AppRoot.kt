@@ -1,29 +1,21 @@
 package com.umuieme.videowebbrowser.ui
 
 import android.webkit.WebView
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
-import com.umuieme.videowebbrowser.R
 import com.umuieme.videowebbrowser.browser.PageScripts
 import com.umuieme.videowebbrowser.browser.policy.AdBlockerHolder
 import com.umuieme.videowebbrowser.input.KeyRouter
+import com.umuieme.videowebbrowser.ui.settings.SettingsActions
+import com.umuieme.videowebbrowser.ui.settings.SettingsScreen
 
 /**
  * Picks the screen from the ViewModel's state. With three screens and no back stack between
@@ -41,7 +33,15 @@ fun AppRoot(
     // Collects only while the Activity is at least STARTED, so nothing runs in the background.
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val sitePermissions by viewModel.sitePermissions.collectAsStateWithLifecycle()
-    val menuHintVisible by viewModel.menuHintVisible.collectAsStateWithLifecycle()
+    val settingsActions = remember(viewModel) {
+        SettingsActions(
+            onDesktopMode = viewModel::setDesktopMode,
+            onDPadMode = viewModel::setDPadMode,
+            onZoomIn = viewModel::zoomIn,
+            onZoomOut = viewModel::zoomOut,
+            onZoomReset = viewModel::resetZoom,
+        )
+    }
 
     Box(Modifier.fillMaxSize()) {
         when (val state = uiState) {
@@ -54,37 +54,36 @@ fun AppRoot(
                 initialUrl = state.currentUrl,
                 onCancel = if (state.canCancel) viewModel::cancelChangeSite else null,
             )
-            is BrowserUiState.Browsing -> BrowserScreen(
-                url = state.url,
-                keyRouter = keyRouter,
-                onWebViewChanged = onWebViewChanged,
-                onChangeSite = viewModel::changeSite,
-                sitePermissions = sitePermissions,
-                onAllowSite = viewModel::allowSite,
-                adBlockerHolder = adBlockerHolder,
-                pageScripts = pageScripts,
-            )
-        }
-        MenuHint(visible = menuHintVisible, modifier = Modifier.fillMaxSize())
-    }
-}
-
-/**
- * "Menu coming in Milestone 7", shown after a long Back press. Drawn above every screen, with
- * no focusable modifier, so it never takes focus or keys from what's underneath.
- */
-@Composable
-private fun MenuHint(visible: Boolean, modifier: Modifier = Modifier) {
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut()) {
-            Text(
-                text = stringResource(R.string.menu_coming),
-                style = MaterialTheme.typography.titleLarge,
-                color = Color.White,
-                modifier = Modifier
-                    .background(Color.Black.copy(alpha = 0.75f), RoundedCornerShape(12.dp))
-                    .padding(horizontal = 24.dp, vertical = 14.dp),
-            )
+            is BrowserUiState.Browsing -> {
+                BrowserScreen(
+                    url = state.url,
+                    keyRouter = keyRouter,
+                    onWebViewChanged = onWebViewChanged,
+                    onChangeSite = viewModel::changeSite,
+                    sitePermissions = sitePermissions,
+                    onAllowSite = viewModel::allowSite,
+                    adBlockerHolder = adBlockerHolder,
+                    pageScripts = pageScripts,
+                    browserSettings = state.settings,
+                    overlay = state.overlay,
+                    settingsActions = settingsActions,
+                    onOverlayBack = viewModel::onOverlayBack,
+                    onCloseOverlay = viewModel::closeOverlay,
+                    onOpenSettings = viewModel::openSettings,
+                )
+                // Above the browser, never instead of it: the WebView must stay in composition.
+                if (state.overlay == AppOverlay.Settings) {
+                    SettingsScreen(
+                        homeUrl = state.url,
+                        settings = state.settings,
+                        allowedDomains = sitePermissions.allowlist,
+                        actions = settingsActions,
+                        onChangeSite = viewModel::changeSite,
+                        onRemoveDomain = viewModel::removeAllowedDomain,
+                        onBack = viewModel::onOverlayBack,
+                    )
+                }
+            }
         }
     }
 }

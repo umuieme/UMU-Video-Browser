@@ -10,6 +10,7 @@ import android.webkit.WebView
 import com.umuieme.videowebbrowser.BuildConfig
 import com.umuieme.videowebbrowser.browser.media.MediaController
 import com.umuieme.videowebbrowser.browser.policy.NavigationGuard
+import com.umuieme.videowebbrowser.data.BrowserSettings
 
 /**
  * The one place a WebView is created and configured, so every setting is visible together.
@@ -29,6 +30,7 @@ object WebViewFactory {
      * @param fullscreenHost receives full-screen video requests.
      * @param mediaController gets the media agent installed into this WebView.
      * @param guard navigation policy, pop-up catching and ad-request blocking for this WebView.
+     * @param browserSettings the saved options; the user agent is chosen from them right here.
      * @param onDownloadBlocked called when the page starts a download (always ignored).
      */
     fun create(
@@ -37,12 +39,13 @@ object WebViewFactory {
         fullscreenHost: FullscreenHost,
         mediaController: MediaController,
         guard: NavigationGuard,
+        browserSettings: BrowserSettings,
         onDownloadBlocked: () -> Unit,
     ): Result<WebView> =
         try {
             val webView = WebView(context)
             try {
-                webView.configure(listener, fullscreenHost, mediaController, guard, onDownloadBlocked)
+                webView.configure(listener, fullscreenHost, mediaController, guard, browserSettings, onDownloadBlocked)
             } catch (e: Exception) {
                 webView.destroy() // Don't leak a half-configured instance.
                 throw e
@@ -60,9 +63,14 @@ object WebViewFactory {
         fullscreenHost: FullscreenHost,
         mediaController: MediaController,
         guard: NavigationGuard,
+        browserSettings: BrowserSettings,
         onDownloadBlocked: () -> Unit,
     ) {
         settings.apply {
+            // Chosen before anything loads: the user agent goes out with the very first request
+            // and the page's scripts read it once at start, so changing it later only affects the
+            // next load. null keeps the WebView default.
+            DesktopUserAgent.forSettings(browserSettings.desktopMode, userAgentString)?.let { userAgentString = it }
             // Run site JavaScript; video players, menus and most navigation depend on it.
             javaScriptEnabled = true
             // localStorage/sessionStorage: players store volume, quality and login state here.

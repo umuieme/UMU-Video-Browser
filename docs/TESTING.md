@@ -362,8 +362,94 @@ scroll mode → pointer over full-screen video → full screen → site popup �
 
 | # | Steps | Expected result |
 |---|-------|-----------------|
-| 6.27 | On a page, hold Back for about a second. | "Menu coming in Milestone 7" appears in the centre while Back is still held, then fades after about 2.5 s. The page does **not** go back, and no popup is closed. |
-| 6.28 | While the hint is showing, press arrows and OK. | The pointer moves and clicks normally (the hint never takes focus). |
-| 6.29 | Hold Back on the setup screen (`pm clear` first). | The same hint; the app does not exit. |
-| 6.30 | Hold Back for 5 seconds. | The hint appears once; releasing does nothing else. |
-| 6.31 | Tap Back quickly several times on a page with history. | Each tap is one normal Back (no hint). |
+| 6.27 | On a page, hold Back for about a second. | The app menu opens while Back is still held (see 7.1). The page does **not** go back, and no popup is closed. |
+| 6.28 | With the menu open, press arrows and OK. | They move focus in the menu (7.2), not the pointer. |
+| 6.29 | Hold Back on the setup screen (`pm clear` first). | Nothing happens; the app does not exit (see 7.10). |
+| 6.30 | Hold Back for 5 seconds. | The menu opens once; releasing does nothing else. |
+| 6.31 | Tap Back quickly several times on a page with history. | Each tap is one normal Back (no menu). |
+
+## Milestone 7: Menu, Settings, zoom, desktop site, D-pad mode, icon and banner
+
+Notes: use the physical remote. Hold Back = about one second. Cases covered by UI tests are
+marked (UI); still run them once on the TV for feel.
+
+UI tests: `app/src/androidTest/.../MenuAndSettingsTest.kt` (8 tests, fixtures in
+`app/src/androidTest/assets/fixtures`). They check behaviour, not looks. Not covered by them, so
+check by eye on the TV: the pointer actually disappearing in D-pad mode (7.24), that Back is not
+sent to the page, panel layout and focus highlight, scrolling feel, video behind the menu, real
+sites. Injected test keys always arrive with the virtual keyboard's device id, so the D-pad test
+hands its keys directly to the Activity; only the physical remote proves the real device path.
+
+### Menu
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 7.1 | On a page, hold Back about a second. (UI) | A menu panel slides in on the right while Back is still held; the page stays visible on the left. "Reload" is highlighted. The page doesn't go back. |
+| 7.2 | Press Down/Up through the menu, then Left and Right. | Focus moves through Reload, Home page, Zoom, Desktop site, D-pad mode, Settings. Left/Right only move inside the zoom row; focus never leaves the panel and the pointer doesn't appear. |
+| 7.3 | Press Back. (UI) | The menu closes; the pointer works as before at the same position. |
+| 7.4 | Open the menu, hold Back again. (UI) | The menu closes. |
+| 7.5 | Play a video inline, open the menu. | The video keeps playing behind the panel; the screen doesn't dim. Close the menu: OK/Play-Pause control the video again. |
+| 7.6 | In full-screen video, hold Back. | The menu opens over the video. Back closes it; full screen stays; OK = play/pause, Left/Right = seek again. |
+| 7.7 | Open a link on the site, then menu → Home page. | The home page loads; the menu closes. |
+| 7.8 | Menu → Reload. | The page reloads; the menu closes. |
+| 7.9 | Trigger a load error (Wi-Fi off), turn Wi-Fi on, menu → Reload. | The page loads (same as Retry). |
+| 7.10 | `pm clear`, launch, hold Back on the setup screen. (UI) | Nothing happens; the app doesn't exit. |
+| 7.11 | Click a cross-site link so the "wants to open" dialog shows, then hold Back. | The dialog stays and keeps focus; no menu. Answer it, then hold Back: the menu opens. |
+
+### Zoom
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 7.12 | Menu → Zoom "+" three times. (UI) | The page beside the panel gets bigger at each press and re-flows (text wraps, no sideways scrolling needed); the value shows 110 %, 125 %, 150 %. |
+| 7.13 | Zoom "−" down to 50 %. | The page shrinks and re-flows into a wider layout; "−" becomes disabled at 50 %. |
+| 7.14 | At 125 %, close the menu, open other pages of the site. (UI) | Every page opens at 125 % without first flashing at 100 %. |
+| 7.15 | At 125 %, move the pointer onto links and buttons and click. | Clicks land exactly under the pointer tip. Scroll mode scrolls the element under the pointer. |
+| 7.16 | At 125 %, play a video full screen. | The video fills the screen normally (zoom doesn't affect full screen). |
+| 7.17 | Force-stop and relaunch. | The site opens at the saved zoom. |
+| 7.18 | Menu → press the "125 %" value. (UI) | Zoom returns to 100 %. |
+
+### Desktop site
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 7.19 | Open `https://www.whatismybrowser.com/detect/what-is-my-user-agent/` (change site temporarily), menu → Desktop site on. (UI for the UA string) | The page reloads and shows a Linux desktop Chrome user agent (no "Android", no "wv"). |
+| 7.20 | On your own site, turn Desktop site on. | The page reloads with the site's desktop layout (if it has one). Turn it off: the TV/mobile layout returns. |
+| 7.21 | With Desktop site on, play a video, use full screen and the remote keys. | Same behaviour as 4.6–4.14. |
+| 7.22 | With Desktop site on, play the Widevine asset on the Shaka demo (4.26). | It plays. |
+| 7.23 | Force-stop and relaunch. | Desktop site is still on (the desktop layout loads directly). |
+
+### D-pad mode
+
+Good test page: a site with its own TV/keyboard navigation (e.g. `https://www.youtube.com/tv` if
+it loads, or any site with keyboard-navigable tiles).
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 7.24 | Menu → D-pad mode on, close the menu. (UI) | The pointer disappears. Arrows move the site's own highlight (or scroll the page if the site has none); OK activates the highlighted item. |
+| 7.25 | In D-pad mode, hold OK. | No scroll mode; the site gets the OK key. |
+| 7.26 | In D-pad mode, press Play/Pause on a page with a video. | The video pauses/resumes with the on-screen display, as in pointer mode. On a page with no video the key goes to the page. |
+| 7.27 | In D-pad mode, start a video full screen. | OK = play/pause, Left/Right = seek, Up = pointer over the video, as in 4.6–4.14. Back leaves full screen and you are back in D-pad mode (no pointer). |
+| 7.28 | In D-pad mode, press Back on a page. | Normal Back chain (site popup, history, exit toast). |
+| 7.29 | Turn D-pad mode off from the menu. | The pointer reappears where it was and works. |
+| 7.30 | Turn D-pad mode on, force-stop and relaunch. | The app starts in D-pad mode. |
+
+### Settings
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 7.31 | Menu → Settings. (UI) | A full-screen Settings page; the first row is highlighted. The video page behind it is not reloaded. |
+| 7.32 | Move through all rows with Up/Down. | Focus moves row by row; the list scrolls to keep the focused row visible. |
+| 7.33 | Toggle Desktop site and D-pad mode, change zoom here. | Same effects as from the menu; the menu shows the same values afterwards. |
+| 7.34 | "Change site". | The setup screen opens prefilled with the current URL (as in 2.20b). Back returns to the browser. |
+| 7.35 | Choose "Always allow" for a site (5.14), then open Settings. | The domain is listed under Always-allowed sites. |
+| 7.36 | Select it, choose Remove. (UI) | It disappears from the list. Clicking a link to that site asks again (5.8). |
+| 7.37 | Select a domain, choose Keep (or press Back on the confirm). | Nothing is removed. |
+| 7.38 | Press Back on Settings. (UI) | The menu is shown with "Settings" highlighted. Back again returns to the page, which never reloaded. |
+| 7.39 | About row. | Shows the version (0.1.0). |
+
+### Icon and banner
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 7.40 | Google TV home → Apps (and the favourites row). | The new banner (play mark + "VIDEO WEB BROWSER") is shown sharp, nothing cut off at the edges. |
+| 7.41 | Settings → Apps → See all apps. | The new round/adaptive icon is shown, not the Android robot. |

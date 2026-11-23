@@ -7,6 +7,7 @@ import com.umuieme.videowebbrowser.browser.PageScripts
 import com.umuieme.videowebbrowser.browser.policy.AdBlocker
 import com.umuieme.videowebbrowser.browser.policy.AdBlockerHolder
 import com.umuieme.videowebbrowser.data.SettingsRepository
+import com.umuieme.videowebbrowser.data.settingsDataStore
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,7 +27,7 @@ class AppContainer(private val context: Context) {
      */
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    val settingsRepository: SettingsRepository by lazy { SettingsRepository(context) }
+    val settingsRepository: SettingsRepository by lazy { SettingsRepository(context.applicationContext.settingsDataStore) }
 
     /** On-demand page scripts (scroll locator, close popup), shared by Back handling and scroll mode. */
     val pageScripts: PageScripts by lazy { PageScripts(context.assets) }

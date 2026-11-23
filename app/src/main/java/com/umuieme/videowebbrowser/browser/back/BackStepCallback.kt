@@ -18,8 +18,8 @@ import androidx.activity.OnBackPressedCallback
  * 3. exit full screen                       - BackStepCallback, added first by RemoteInputLayer
  * 4–6. close site popup / history / exit    - [PageBackCallback], added by MainActivity.onCreate
  *
- * Dialogs (LeaveSiteDialog) and the setup screen add their own BackHandlers later still, so
- * they sit on top while shown.
+ * Dialogs (LeaveSiteDialog), the menu, the Settings screen and the setup screen add their own
+ * BackHandlers later still, so they sit on top while shown.
  */
 class BackStepCallback(private val onBack: () -> Unit) : OnBackPressedCallback(false) {
     override fun handleOnBackPressed() = onBack()

@@ -1,0 +1,194 @@
+package com.umuieme.videowebbrowser
+
+import android.view.KeyEvent
+import android.webkit.WebSettings
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.lifecycle.Lifecycle
+import com.umuieme.videowebbrowser.ui.UiTags
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The Milestone 7 remote-user flows: hold-Back menu, Settings, zoom, desktop site, D-pad mode. */
+class MenuAndSettingsTest : BrowserTestHarness() {
+
+    private fun focusedTag(tag: String) = runCatching { compose.onNodeWithTag(tag).assertIsFocused() }.isSuccess
+
+    // The OnClick semantics action, not a touch: touch events would put the window in touch
+    // mode, which is not how a remote user presses a row.
+    private fun click(tag: String) {
+        compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+    }
+
+    private fun settings() = runBlocking { repository.browserSettings.first() }
+
+    private fun launchOnPage() {
+        launch()
+        awaitWebView()
+    }
+
+    // 1
+    @Test
+    fun holdBackOpensMenuAndBackAndHoldBackCloseIt() {
+        launchOnPage()
+        openMenu()
+        waitUntil("Reload is focused") { focusedTag(UiTags.MENU_RELOAD) }
+
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        waitUntil("Home page is focused") { focusedTag(UiTags.MENU_HOME) }
+
+        closeMenuWithBack()
+
+        openMenu()
+        holdBack { !nodeExists(UiTags.MENU) }
+        assertFalse(nodeExists(UiTags.MENU))
+    }
+
+    // 2
+    @Test
+    fun holdBackOnSetupScreenDoesNothing() {
+        launch(homeUrl = null)
+        waitUntil("setup screen is shown") { findWebView() == null && scenario != null }
+        holdBackExpectingNothing()
+        assertFalse(nodeExists(UiTags.MENU))
+        assertTrue(scenario!!.state != Lifecycle.State.DESTROYED)
+    }
+
+    // 3
+    @Test
+    fun menuOpensSettingsAndBackWalksBack() {
+        launchOnPage()
+        openMenu()
+        click(UiTags.MENU_SETTINGS)
+        awaitNode(UiTags.SETTINGS)
+
+        press(KeyEvent.KEYCODE_BACK)
+        awaitNodeGone(UiTags.SETTINGS)
+        awaitNode(UiTags.MENU)
+        waitUntil("Settings is focused in the menu") { focusedTag(UiTags.MENU_SETTINGS) }
+
+        press(KeyEvent.KEYCODE_BACK)
+        awaitNodeGone(UiTags.MENU)
+        assertFalse(nodeExists(UiTags.SETTINGS))
+    }
+
+    // 4
+    @Test
+    fun zoomFromMenuAppliesToPageSurvivesNextPageAndResets() {
+        launchOnPage()
+        loadFixture("zoom-a")
+        openMenu()
+
+        click(UiTags.MENU_ZOOM_IN)
+        waitUntil("zoom 110 saved") { settings().zoomPercent == 110 }
+        waitUntil("zoom 1.1 on page A") { zoomOfPage() == "\"1.1\"" }
+        assertEquals(110, settings().zoomPercent)
+
+        loadFixture("zoom-b")
+        waitUntil("zoom 1.1 on page B") { zoomOfPage() == "\"1.1\"" }
+
+        click(UiTags.MENU_ZOOM_VALUE)
+        waitUntil("zoom back to 1") { zoomOfPage() == "\"1\"" }
+        assertEquals(100, settings().zoomPercent)
+    }
+
+    private fun zoomOfPage() = evalJs("getComputedStyle(document.documentElement).zoom")
+
+    // 5
+    @Test
+    fun desktopSiteTogglesUserAgent() {
+        launchOnPage()
+        val webView = awaitWebView()
+        val defaultUa = WebSettings.getDefaultUserAgent(targetContext)
+        assertFalse(defaultUa.contains("X11; Linux x86_64"))
+
+        openMenu()
+        click(UiTags.MENU_DESKTOP)
+        waitUntil("desktop mode saved") { settings().desktopMode }
+        waitUntil("desktop UA applied") { uaOf(webView).contains("X11; Linux x86_64") }
+        assertFalse(uaOf(webView).contains("Android"))
+        loadFixture("ua")
+        waitUntil("page sees desktop UA") { evalJs("navigator.userAgent")?.contains("X11; Linux x86_64") == true }
+
+        click(UiTags.MENU_DESKTOP)
+        waitUntil("default UA back") { uaOf(webView) == defaultUa }
+    }
+
+    private fun uaOf(webView: android.webkit.WebView): String {
+        var ua = ""
+        onMain { ua = webView.settings.userAgentString }
+        return ua
+    }
+
+    // 6
+    @Test
+    fun dpadModeSendsArrowsToThePageAndOffStopsIt() {
+        launchOnPage()
+        openMenu()
+        click(UiTags.MENU_DPAD)
+        waitUntil("D-pad mode saved") { settings().dpadMode }
+        closeMenuWithBack()
+        loadFixture("keys")
+        val webView = awaitWebView()
+        waitUntil("WebView focused again") { var f = false; onMain { f = webView.hasFocus() }; f }
+
+        pressRemote(KeyEvent.KEYCODE_DPAD_DOWN)
+        waitUntil("ArrowDown reached the page") { evalJs("JSON.stringify(window.__keys)")?.contains("ArrowDown") == true }
+        // The pointer overlay has no semantics or tag; "no pointer" is covered by the controller
+        // unit tests and manual case 7.24.
+
+        openMenu()
+        click(UiTags.MENU_DPAD)
+        waitUntil("D-pad mode off") { !settings().dpadMode }
+        closeMenuWithBack()
+        waitUntil("WebView focused again") { var f = false; onMain { f = webView.hasFocus() }; f }
+        evalJs("window.__keys.length = 0")
+
+        pressRemote(KeyEvent.KEYCODE_DPAD_DOWN)
+        // The page is asked after the key was dispatched; give input a moment to travel first.
+        awaitMainLooper(300)
+        assertEquals("[]", evalJs("JSON.stringify(window.__keys)")?.trim('"'))
+    }
+
+    // 7
+    @Test
+    fun settingsRemovesAllowedDomainAfterConfirm() {
+        runBlocking { repository.addAllowedDomain("example.org") }
+        launchOnPage()
+        openMenu()
+        click(UiTags.MENU_SETTINGS)
+        awaitNode(UiTags.SETTINGS)
+
+        click(UiTags.settingsDomain("example.org"))
+        awaitNode(UiTags.SETTINGS_REMOVE)
+        click(UiTags.SETTINGS_REMOVE)
+
+        awaitNode(UiTags.SETTINGS_NO_SITES)
+        assertTrue(runBlocking { repository.allowedDomains.first() }.isEmpty())
+    }
+
+    // 8
+    @Test
+    fun settingsSurviveRelaunch() {
+        launchOnPage()
+        openMenu()
+        click(UiTags.MENU_DESKTOP)
+        click(UiTags.MENU_DPAD)
+        waitUntil("both saved") { settings().desktopMode && settings().dpadMode }
+
+        relaunch()
+        awaitWebView()
+        openMenu()
+        compose.onNodeWithTag(UiTags.MENU_DESKTOP).assertIsOn()
+        compose.onNodeWithTag(UiTags.MENU_DPAD).assertIsOn()
+    }
+}

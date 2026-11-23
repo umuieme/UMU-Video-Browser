@@ -21,11 +21,15 @@ import org.json.JSONObject
  *
  * Assets are read on first use and cached (a few KB). App-wide; lives in AppContainer.
  */
-class PageScripts(private val assets: AssetManager) {
+class PageScripts(private val readAsset: (path: String) -> String) {
+
+    constructor(assets: AssetManager) : this({ path -> assets.open(path).bufferedReader().use { it.readText() } })
+
 
     private val modals by lazy { read("js/modals.js") }
     private val scrollLocator by lazy { read("js/scroll-locator.js") }
     private val closeModal by lazy { read("js/close-modal.js") }
+    private val zoom by lazy { read("js/zoom.js") }
 
     /**
      * scroll-locator.js for a pointer at ([fx], [fy]) (fractions of the viewport) and a gesture
@@ -46,7 +50,18 @@ class PageScripts(private val assets: AssetManager) {
         args = JSONObject().put("stuckKey", stuckKey ?: JSONObject.NULL),
     )
 
-    private fun read(path: String): String = assets.open(path).bufferedReader().use { it.readText() }
+    /**
+     * zoom.js for page zoom of [percent] (100 = normal). Also used as the document-start script
+     * (see [PageZoom]), so it must work before the document element exists.
+     */
+    fun zoom(percent: Int): String = wrap(
+        helpers = "",
+        script = zoom,
+        entry = "vwbApplyZoom",
+        args = JSONObject().put("factor", percent / 100.0),
+    )
+
+    private fun read(path: String): String = readAsset(path)
 
     companion object {
         /** Pure string assembly, separate so it can be unit-tested without assets. */

@@ -121,7 +121,4 @@ object InputTuning {
 
     /** Duration of the ring pulse drawn on click. */
     const val CLICK_PULSE_MS = 300
-
-    /** How long the "menu coming" hint stays after a long Back press. */
-    const val MENU_HINT_VISIBLE_MS = 2_500L
 }

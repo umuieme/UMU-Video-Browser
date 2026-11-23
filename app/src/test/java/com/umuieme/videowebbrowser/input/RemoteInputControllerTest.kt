@@ -153,12 +153,85 @@ class RemoteInputControllerTest {
         assertTrue(controller.reset().isEmpty())
     }
 
+    // --- D-pad mode ---
+
+    private fun dpadController() = RemoteInputController(longPressMs = 500).also { it.setDPadMode(true) }
+
     @Test
-    fun `D-pad mode (not implemented yet) passes keys through`() {
-        val c = RemoteInputController(initialMode = InputMode.DPad)
-        assertFalse(c.onKeyDown(RemoteKey.Up, 0).consumed)
-        assertFalse(c.onKeyUp(RemoteKey.Ok, 0).consumed)
-        assertFalse(c.onKeyDown(RemoteKey.PlayPause, 0).consumed)
+    fun `D-pad mode passes arrows and OK to the page`() {
+        val c = dpadController()
+        assertEquals(InputMode.DPad, c.mode)
+        for (key in listOf(RemoteKey.Up, RemoteKey.Down, RemoteKey.Left, RemoteKey.Right, RemoteKey.Ok)) {
+            assertFalse(c.onKeyDown(key, 0).consumed)
+            assertFalse(c.onKeyDown(key, 50, isRepeat = true).consumed)
+            assertFalse(c.onKeyUp(key, 100).consumed)
+        }
+    }
+
+    @Test
+    fun `holding OK in D-pad mode never enters scroll mode`() {
+        val c = dpadController()
+        c.onKeyDown(RemoteKey.Ok, 0)
+        assertNull(c.nextDeadlineMs)
+        assertTrue(c.onTick(1_000).isEmpty())
+        assertFalse(c.onKeyUp(RemoteKey.Ok, 1_000).consumed)
+        assertEquals(InputMode.DPad, c.mode)
+    }
+
+    @Test
+    fun `media keys are still handled in D-pad mode`() {
+        val c = dpadController()
+        val down = c.onKeyDown(RemoteKey.PlayPause, 0)
+        assertTrue(down.consumed)
+        assertEquals(listOf(Media(MediaAction.TogglePlay)), down.commands)
+        assertTrue(c.onKeyUp(RemoteKey.PlayPause, 10).consumed)
+    }
+
+    @Test
+    fun `turning D-pad mode on releases held arrows then switches`() {
+        controller.onKeyDown(RemoteKey.Left, 0)
+        assertEquals(
+            listOf(DirectionsChanged(emptySet()), ModeChanged(InputMode.DPad)),
+            controller.setDPadMode(true),
+        )
+        assertEquals(InputMode.DPad, controller.mode)
+    }
+
+    @Test
+    fun `turning D-pad mode on ends scroll mode`() {
+        enterScrollMode()
+        assertEquals(listOf(ModeChanged(InputMode.DPad)), controller.setDPadMode(true))
+        assertEquals(InputMode.DPad, controller.mode)
+    }
+
+    @Test
+    fun `turning D-pad mode off returns to the pointer`() {
+        controller.setDPadMode(true)
+        assertEquals(listOf(ModeChanged(InputMode.Pointer)), controller.setDPadMode(false))
+        assertEquals(InputMode.Pointer, controller.mode)
+        assertTrue(controller.setDPadMode(false).isEmpty())
+    }
+
+    @Test
+    fun `full screen from D-pad mode controls the video and returns to D-pad mode`() {
+        val c = dpadController()
+        c.enterFullscreen()
+        assertEquals(listOf(Media(MediaAction.TogglePlay)), c.onKeyDown(RemoteKey.Ok, 0).commands)
+        c.onKeyUp(RemoteKey.Ok, 10)
+
+        c.exitFullscreen()
+        assertEquals(InputMode.DPad, c.mode)
+    }
+
+    @Test
+    fun `turning D-pad mode off during full screen applies after it ends`() {
+        val c = dpadController()
+        c.enterFullscreen()
+        assertTrue(c.setDPadMode(false).isEmpty())
+        assertEquals(InputMode.FullscreenVideo, c.mode)
+
+        c.exitFullscreen()
+        assertEquals(InputMode.Pointer, c.mode)
     }
 
     // --- Scroll mode ---
