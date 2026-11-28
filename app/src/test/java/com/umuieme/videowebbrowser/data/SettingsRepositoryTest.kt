@@ -40,7 +40,9 @@ class SettingsRepositoryTest {
     @Test
     fun `defaults when nothing is stored`() = runTest {
         assertEquals(BrowserSettings(), repository.browserSettings.first())
-        assertNull(repository.homeUrl.first())
+        assertNull(repository.legacyHomeUrl.first())
+        assertEquals(false, repository.onboardingDone.first())
+        assertEquals(ThemeMode.Dark, repository.themeMode.first())
         assertEquals(emptySet<String>(), repository.allowedDomains.first())
     }
 
@@ -74,8 +76,27 @@ class SettingsRepositoryTest {
     }
 
     @Test
-    fun `home url still round-trips`() = runTest {
-        repository.saveHomeUrl("https://example.com/")
-        assertEquals("https://example.com/", repository.homeUrl.first())
+    fun `onboarding flag and theme round-trip`() = runTest {
+        repository.setOnboardingDone(true)
+        repository.setThemeMode(ThemeMode.Light)
+        assertEquals(true, repository.onboardingDone.first())
+        assertEquals(ThemeMode.Light, repository.themeMode.first())
+    }
+
+    @Test
+    fun `clearing the legacy home url also finishes onboarding`() = runTest {
+        repository.writeLegacyHomeUrl("https://example.com/")
+        assertEquals("https://example.com/", repository.legacyHomeUrl.first())
+
+        repository.clearLegacyHomeUrlAndFinishOnboarding()
+
+        assertNull(repository.legacyHomeUrl.first())
+        assertEquals(true, repository.onboardingDone.first())
+    }
+
+    @Test
+    fun `an unknown stored theme reads as Dark`() {
+        assertEquals(ThemeMode.Dark, ThemeMode.fromStored("Sepia"))
+        assertEquals(ThemeMode.Dark, ThemeMode.fromStored(null))
     }
 }

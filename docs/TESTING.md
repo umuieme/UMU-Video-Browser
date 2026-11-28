@@ -26,24 +26,24 @@ covers what only a real TV and remote can verify.
 
 | # | Steps | Expected result |
 |---|-------|-----------------|
-| 2.1 | `pm clear`, then launch the app. | "Choose your website" screen. The URL box has a highlighted border and shows "Press OK to type". The keyboard is **not** open. |
-| 2.2 | From 2.1, press Down, then Up. | Focus moves to "Open", then back to the URL box. The keyboard never opens by itself. |
-| 2.3 | With the URL box focused, press OK. | The on-screen keyboard opens with a URL layout. |
-| 2.4 | Type `example.com` and press the keyboard's Go/Done key. | The keyboard closes and the site opens full screen. |
-| 2.5 | During 2.4, watch the top of the screen. | A thin coloured progress bar appears while the page loads, then disappears. Background stays black (no white flash). |
-| 2.6 | While typing, press Back once, then Back again. | First Back closes the keyboard (text kept). Second Back leaves the field; the box stays highlighted. |
-| 2.7 | While typing with the keyboard closed (after one Back), press OK. | The keyboard reopens. |
-| 2.8 | Type a URL, press Back to close the keyboard, press Down and then OK on "Open". | The site opens. |
+| 2.1 | `pm clear`, then launch the app. | "Choose your website" screen. The URL box has a highlighted border and shows "Press OK to type". The keyboard is **not** open. *Superseded by 8.1-8.10 (first run is now onboarding).* |
+| 2.2 | From 2.1, press Down, then Up. | Focus moves to "Open", then back to the URL box. The keyboard never opens by itself. *Superseded by 8.1-8.10.* |
+| 2.3 | With the URL box focused, press OK. | The on-screen keyboard opens with a URL layout. *Superseded by 8.5.* |
+| 2.4 | Type `example.com` and press the keyboard's Go/Done key. | The keyboard closes and the site opens full screen. *Superseded by 8.7.* |
+| 2.5 | During 2.4, watch the top of the screen. | A thin coloured progress bar appears while the page loads, then disappears. Background stays black (no white flash). *Superseded by 8.7.* |
+| 2.6 | While typing, press Back once, then Back again. | First Back closes the keyboard (text kept). Second Back leaves the field; the box stays highlighted. *Superseded by 8.5.* |
+| 2.7 | While typing with the keyboard closed (after one Back), press OK. | The keyboard reopens. *Superseded by 8.5.* |
+| 2.8 | Type a URL, press Back to close the keyboard, press Down and then OK on "Open". | The site opens. *Superseded by 8.7.* |
 
 ### Invalid input
 
 | # | Steps | Expected result |
 |---|-------|-----------------|
-| 2.9 | Leave the box empty and press "Open". | Red message: "Enter a website address." |
-| 2.10 | Enter `youtube` and submit. | "That doesn't look like a website address…" |
-| 2.11 | Enter `ftp://example.com` and submit. | "Only http and https addresses are supported." |
-| 2.12 | After any error, type one more character. | The error disappears. |
-| 2.13 | Enter `  example.com  ` (spaces around it) and submit. | Accepted and opens `https://example.com`. |
+| 2.9 | Leave the box empty and press "Open". | Red message: "Enter a website address." *Superseded by 8.6.* |
+| 2.10 | Enter `youtube` and submit. | "That doesn't look like a website address…" *Superseded by 8.6.* |
+| 2.11 | Enter `ftp://example.com` and submit. | "Only http and https addresses are supported." *Superseded by 8.6.* |
+| 2.12 | After any error, type one more character. | The error disappears. *Superseded by 8.6.* |
+| 2.13 | Enter `  example.com  ` (spaces around it) and submit. | Accepted and opens `https://example.com`. *Superseded by 8.7.* |
 
 ### Relaunch and lifecycle
 
@@ -62,10 +62,10 @@ covers what only a real TV and remote can verify.
 | 2.19 | Turn Wi-Fi back on and press Retry. | The page loads normally. |
 | 2.20 | `pm clear`, set up `https://nothing.invalid`. | The error panel appears (`net::ERR_NAME_NOT_RESOLVED`). |
 | 2.20a | On that error panel, press Right. | Focus moves from Retry to "Change site". |
-| 2.20b | Press OK on "Change site". | The setup screen opens with `https://nothing.invalid` already in the field. |
-| 2.20c | Press Back on that setup screen (keyboard closed, not editing). | Returns to the browser, which tries the saved URL again (error panel again). |
-| 2.20d | Open "Change site" again, enter a working URL and press Open. Then force-stop and relaunch. | The new site loads, and it is still the one opened after the relaunch. |
-| 2.20e | Open "Change site", press OK on the field, press Back once, then Back again. | The first Back closes the keyboard / stops editing; the second returns to the browser. |
+| 2.20b | Press OK on "Change site". | The setup screen opens with `https://nothing.invalid` already in the field. *Superseded by 8.30-8.34 (Change site is now Home and the site editor).* |
+| 2.20c | Press Back on that setup screen (keyboard closed, not editing). | Returns to the browser, which tries the saved URL again (error panel again). *Superseded by 8.30-8.34.* |
+| 2.20d | Open "Change site" again, enter a working URL and press Open. Then force-stop and relaunch. | The new site loads, and it is still the one opened after the relaunch. *Superseded by 8.30-8.34.* |
+| 2.20e | Open "Change site", press OK on the field, press Back once, then Back again. | The first Back closes the keyboard / stops editing; the second returns to the browser. *Superseded by 8.30-8.34.* |
 | 2.20f | Change site to `https://expired.badssl.com`. | "Couldn't load this page" with "…certificate isn't valid for the TV's current date…"; no black screen, and the page is never shown. |
 | 2.20g | Change site to `https://untrusted-root.badssl.com`. | Error panel with "…certificate isn't trusted…". |
 | 2.21 | (Optional, emulator only) Disable "Android System WebView" and launch. | "Web browser component unavailable" with Retry; no crash. |
@@ -75,9 +75,9 @@ covers what only a real TV and remote can verify.
 | # | Steps | Expected result |
 |---|-------|-----------------|
 | 2.22 | Open a link on the site, then press Back. | Returns to the previous page. |
-| 2.23 | On the first page, press Back once. | Toast: "Press Back again to exit". The app stays open. |
-| 2.24 | Press Back twice within 2 seconds. | The app exits. |
-| 2.25 | Press Back once, wait more than 2 seconds, press Back once. | Toast shown again; the app does not exit. |
+| 2.23 | On the first page, press Back once. | Toast: "Press Back again to exit". The app stays open. *Superseded by 8.16 (exit is now a double Back on Home).* |
+| 2.24 | Press Back twice within 2 seconds. | The app exits. *Superseded by 8.16.* |
+| 2.25 | Press Back once, wait more than 2 seconds, press Back once. | Toast shown again; the app does not exit. *Superseded by 8.16.* |
 
 ### Calibration log (debug build)
 
@@ -346,16 +346,16 @@ scroll mode → pointer over full-screen video → full screen → site popup �
 
 | # | Steps | Expected result |
 |---|-------|-----------------|
-| 6.16 | Open the Bootstrap demo modal. Enter scroll mode. Press Back four times slowly, starting on a page you navigated to from another page. | 1st: scroll mode ends (modal stays). 2nd: the modal closes (its close button). 3rd: the previous page. 4th (on the first page): "Press Back again to exit". |
+| 6.16 | Open the Bootstrap demo modal. Enter scroll mode. Press Back four times slowly, starting on a page you navigated to from another page. | 1st: scroll mode ends (modal stays). 2nd: the modal closes (its close button). 3rd: the previous page. 4th (on the first page): "Press Back again to exit". *4th press: no history now goes Home (8.19).* |
 | 6.17 | In full screen video with the pointer shown (Up), press Back three times. | 1st: pointer hides (video control). 2nd: full screen closes. 3rd: normal page Back (popup / history). |
 | 6.18 | On the w3schools modal page, open the modal and press Back. | The modal closes (× button); the page does not navigate. |
 | 6.19 | Open a popup that has no close button and only closes with Escape; press Back. | The popup closes (native Escape). |
 | 6.20 | Find a popup that ignores Back completely (fake close button, or no reaction to Escape). Press Back, then Back again within 2 seconds. | 1st: nothing visible happens (the attempt failed). 2nd: the page goes back in history (or the exit toast on the first page). Back never stays stuck on the popup. |
 | 6.21 | Same popup, press Back, wait more than 3 seconds, press Back. | The second press tries closing again (a slow second press counts as a new attempt). A quick third press then goes back. |
 | 6.22 | On a page with no popup, press Back. | History back immediately (no visible delay). |
-| 6.23 | On the first page, press Back twice within 2 s. | Exit, as in 2.24. |
+| 6.23 | On the first page, press Back twice within 2 s. | Exit, as in 2.24. *Superseded by 8.16.* |
 | 6.24 | With the "leave site" dialog open (5.8), press Back. | The dialog closes as Block (it is above the whole chain). |
-| 6.25 | On a load error panel (2.18), press Back. | History back if there is a previous page, otherwise the exit toast. |
+| 6.25 | On a load error panel (2.18), press Back. | History back if there is a previous page, otherwise the exit toast. *Superseded by 8.19, 8.29 (no history goes to Home).* |
 | 6.26 | Open a text field's keyboard (3.14), press Back. | The keyboard closes; the page does not go back. |
 
 ### Hold Back
@@ -364,7 +364,7 @@ scroll mode → pointer over full-screen video → full screen → site popup �
 |---|-------|-----------------|
 | 6.27 | On a page, hold Back for about a second. | The app menu opens while Back is still held (see 7.1). The page does **not** go back, and no popup is closed. |
 | 6.28 | With the menu open, press arrows and OK. | They move focus in the menu (7.2), not the pointer. |
-| 6.29 | Hold Back on the setup screen (`pm clear` first). | Nothing happens; the app does not exit (see 7.10). |
+| 6.29 | Hold Back on the setup screen (`pm clear` first). | Nothing happens; the app does not exit (see 7.10). *Superseded by 8.1 (hold Back on onboarding).* |
 | 6.30 | Hold Back for 5 seconds. | The menu opens once; releasing does nothing else. |
 | 6.31 | Tap Back quickly several times on a page with history. | Each tap is one normal Back (no menu). |
 
@@ -390,10 +390,10 @@ hands its keys directly to the Activity; only the physical remote proves the rea
 | 7.4 | Open the menu, hold Back again. (UI) | The menu closes. |
 | 7.5 | Play a video inline, open the menu. | The video keeps playing behind the panel; the screen doesn't dim. Close the menu: OK/Play-Pause control the video again. |
 | 7.6 | In full-screen video, hold Back. | The menu opens over the video. Back closes it; full screen stays; OK = play/pause, Left/Right = seek again. |
-| 7.7 | Open a link on the site, then menu → Home page. | The home page loads; the menu closes. |
+| 7.7 | Open a link on the site, then menu → Home page. | The home page loads; the menu closes. *Superseded by 8.27 (now Site start page).* |
 | 7.8 | Menu → Reload. | The page reloads; the menu closes. |
 | 7.9 | Trigger a load error (Wi-Fi off), turn Wi-Fi on, menu → Reload. | The page loads (same as Retry). |
-| 7.10 | `pm clear`, launch, hold Back on the setup screen. (UI) | Nothing happens; the app doesn't exit. |
+| 7.10 | `pm clear`, launch, hold Back on the setup screen. (UI) | Nothing happens; the app doesn't exit. *Superseded by 8.1.* |
 | 7.11 | Click a cross-site link so the "wants to open" dialog shows, then hold Back. | The dialog stays and keeps focus; no menu. Answer it, then hold Back: the menu opens. |
 
 ### Zoom
@@ -440,7 +440,7 @@ it loads, or any site with keyboard-navigable tiles).
 | 7.31 | Menu → Settings. (UI) | A full-screen Settings page; the first row is highlighted. The video page behind it is not reloaded. |
 | 7.32 | Move through all rows with Up/Down. | Focus moves row by row; the list scrolls to keep the focused row visible. |
 | 7.33 | Toggle Desktop site and D-pad mode, change zoom here. | Same effects as from the menu; the menu shows the same values afterwards. |
-| 7.34 | "Change site". | The setup screen opens prefilled with the current URL (as in 2.20b). Back returns to the browser. |
+| 7.34 | "Change site". | The setup screen opens prefilled with the current URL (as in 2.20b). Back returns to the browser. *Superseded by 8.18 (removed).* |
 | 7.35 | Choose "Always allow" for a site (5.14), then open Settings. | The domain is listed under Always-allowed sites. |
 | 7.36 | Select it, choose Remove. (UI) | It disappears from the list. Clicking a link to that site asks again (5.8). |
 | 7.37 | Select a domain, choose Keep (or press Back on the confirm). | Nothing is removed. |
@@ -453,3 +453,100 @@ it loads, or any site with keyboard-navigable tiles).
 |---|-------|-----------------|
 | 7.40 | Google TV home → Apps (and the favourites row). | The new banner (play mark + "VIDEO WEB BROWSER") is shown sharp, nothing cut off at the edges. |
 | 7.41 | Settings → Apps → See all apps. | The new round/adaptive icon is shown, not the Android robot. |
+
+## Milestone 8: Onboarding, sites and home screen
+
+Notes: start with `adb shell pm clear com.umuieme.videowebbrowser` for the onboarding cases.
+For the migration cases, install the Milestone 7 build first (or keep your current install), then
+install this build over it without clearing. Cases covered by UI tests are marked (UI); still run
+them once on the TV for feel.
+
+Automated coverage (`SitesAndHomeTest`, `SiteDaoTest`, plus JVM unit tests): onboarding choices,
+Back through the steps and validation (8.1-8.8), migration and relaunch (8.42, 8.44), Home focus
+restore after Back (8.15), double Back to exit (8.16), Settings button and hold Back on Home
+(8.17-8.18), history-then-Home Back order (8.19), resume open and save (8.23, 8.26 logic),
+Site start page and All sites (8.27-8.28), add, duplicate, edit, delete, keep and move (8.30-8.37).
+Hold OK is simulated with the tile's long-click action in UI tests, so the real 1-second hold feel
+is still worth one manual pass (8.32). Note for 8.19 in automation: a page loaded over the site's
+first page keeps that first page in history, so it takes one extra Back before Home.
+
+### Onboarding
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 8.1 | `pm clear`, launch. (UI) | "How do you want to use the remote?" with two large choices, Pointer and D-pad. Pointer is highlighted. "Step 1 of 3". |
+| 8.2 | Move between the choices with Left/Right (or Up/Down), choose D-pad. | The step shows D-pad selected and moves to the Theme step. |
+| 8.3 | On Theme, highlight and choose Light. | The onboarding screen turns light immediately. Choose Dark: it turns dark again. Choose Light and continue. |
+| 8.4 | On Theme, press Back. (UI) | Back to step 1 with D-pad still selected. |
+| 8.5 | On "Add your first site", press OK on the address field. | The keyboard opens with a URL layout; the field never opens the keyboard just by getting focus. |
+| 8.6 | Enter `youtube`, Open. (UI) | "That doesn't look like a website address…"; you stay on the step. |
+| 8.7 | Enter your site's address, leave Name empty, Open. (UI) | The site opens full screen in D-pad mode (no pointer). |
+| 8.8 | Press Back until the site has no history. (UI) | Home: one tile named after the site's domain, focused. The home screen is light. |
+| 8.9 | Force-stop and relaunch. | Home opens directly (no onboarding), light theme, D-pad mode still on. |
+| 8.10 | `pm clear`, launch, press Back on step 1. | The app closes. |
+
+### Home grid
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 8.11 | On Home, look at the layout. | "Your sites" title, Settings button top-right, tiles in a grid, an "Add site" tile last, a hint about holding OK. Nothing touches the screen edges. |
+| 8.12 | Open a site, wait until it has fully loaded, go back to Home. | The tile now shows the site's icon (if the site has one) instead of the letter. |
+| 8.13 | Add a site that has no favicon (or before ever opening it). | A coloured tile with the site's first letter. The same site always gets the same colour. |
+| 8.14 | Add 7+ sites, move focus around the grid. | Focus moves tile by tile; the grid scrolls to keep the focused tile visible. |
+| 8.15 | Open the third site, Back to Home. (UI) | Focus is back on the third site's tile, at the same scroll position. |
+| 8.16 | On Home, press Back once, then again within 2 s. (UI) | First: "Press Back again to exit". Second: the app closes. |
+| 8.17 | On Home, hold Back. (UI) | Settings opens. Back returns to Home. |
+| 8.18 | On Home, press OK on the Settings button. (UI) | Settings opens (no "Change site" row). Back returns to Home. |
+
+### Opening sites, Back and resume
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 8.19 | Open a site, click through two pages, press Back three times. (UI) | 1st and 2nd: previous pages. 3rd: Home. No exit toast inside a site. |
+| 8.20 | Open a site with a site popup open, press Back. | The popup closes first (as in 6.18); the next Backs go through history, then Home. |
+| 8.21 | Full-screen video in a site, press Back repeatedly. | Pointer hides (if shown), full screen ends, then popups/history, then Home. Same order as 6.17. |
+| 8.22 | Hold Back inside a site. | The menu opens (as in 7.1). |
+| 8.23 | Open a site, go to a deep page (e.g. a video page), press Back until Home. Open the same tile again. (UI) | The deep page opens, not the start page. |
+| 8.24 | On a single-page site that changes the URL without reloading, move to another page, go Home, reopen. | The page you were last on opens. |
+| 8.25 | Inside a site, follow a link to another site with "Allow once" (5.8), then go Home and reopen the tile. | The last page **on your site** opens, not the other site. |
+| 8.26 | Force-stop the app while on a deep page; relaunch; open that tile. | The deep page opens. |
+| 8.27 | Menu → Site start page. (UI) | The site's start address loads (not the resumed page). |
+| 8.28 | Menu → All sites. (UI) | Home; the tile you came from is focused. |
+| 8.29 | Open a site whose URL fails (e.g. Wi-Fi off). | Error panel with Retry and **All sites**; All sites returns Home. |
+
+### Add, edit, move, delete
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 8.30 | Home → Add site; enter an address; leave Name empty; Save. (UI) | Back on Home, the new tile is focused and named after the domain. |
+| 8.31 | Add the same address again. (UI) | "This site is already in your sites"; nothing added. |
+| 8.32 | Hold OK on a tile. | An options panel on the right: Open, Edit, Move, Delete. Focus stays in the panel; Back closes it. |
+| 8.33 | Options → Edit; change the name; Save. (UI) | The tile shows the new name. |
+| 8.34 | Options → Edit; change the address to a different site; Save; open it. | The new address opens (the old resume page is forgotten); the old icon is replaced by a letter until the new site's icon loads. |
+| 8.35 | Options → Move; press Right twice, then OK. (UI) | The tile moves two places right while you press; after OK it stays there. Relaunch: order kept. |
+| 8.36 | Options → Move; press Down, then Back. | The tile moves one row down; Back ends move mode and keeps the new place. |
+| 8.37 | Options → Delete → Keep; then Delete → Delete. (UI) | Keep: nothing changes. Delete: the tile disappears; focus moves to a neighbouring tile. |
+| 8.38 | Delete all sites. | Only the "Add site" tile, focused. Adding a site works. |
+
+### Navigation policy per site
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 8.39 | Add two sites A and B. In A, click a link to B. | The "B wants to open" dialog appears (other saved sites are not trusted automatically). |
+| 8.40 | "Always allow" a domain in site A, then open site B and click a link to that domain. | It opens without asking (the allowlist is shared by all sites). |
+| 8.41 | Open site A from a resumed deep page; click links within A, including ones that redirect between A's own domains (as in 5.11). | Same behaviour as when opening A from its start page: no asks inside the site. |
+
+### Migration from the Milestone 7 build
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 8.42 | With the Milestone 7 build installed and a site set, install this build over it (no `pm clear`), launch. (UI) | No onboarding. Home shows one tile for your old site, still dark. |
+| 8.43 | Check zoom, Desktop site, D-pad mode and the "Always allow" list. | All the same as before the update. |
+| 8.44 | Force-stop and relaunch twice. | Still exactly one tile (the migration doesn't repeat). |
+
+### Theme
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 8.45 | With Light chosen in onboarding, open the menu on a site and open Settings. | Menu panel and Settings are light and readable. The pointer and the video on-screen display keep their usual look over video. |
+| 8.46 | `pm clear`, choose System in onboarding. | The app follows the TV's system setting (on most TVs this means light). |

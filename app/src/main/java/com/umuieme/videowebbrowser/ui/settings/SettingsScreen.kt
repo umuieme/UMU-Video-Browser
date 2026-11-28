@@ -38,25 +38,22 @@ private val SETTINGS_ZOOM_TAGS =
     ZoomTags(UiTags.SETTINGS_ZOOM_OUT, UiTags.SETTINGS_ZOOM_VALUE, UiTags.SETTINGS_ZOOM_IN)
 
 /**
- * Full-screen, opaque Settings page: the saved site, the same options as the menu, the
- * "Always allow" list (with confirmed removal) and the app version. Drawn over the browser by
- * AppRoot, never instead of it, so the WebView (page, video position) stays alive underneath.
+ * Full-screen, opaque Settings page: the same options as the menu, the "Always allow" list (with
+ * confirmed removal) and the app version. Used in two places: as an overlay drawn over the
+ * browser (never instead of it, so the WebView, page and video position stay alive underneath;
+ * [onBack] returns to the menu), and as the Settings route from Home ([onBack] pops it).
  *
- * Like the menu, it relies on the caller having suspended the pointer layer and made the WebView
- * unfocusable. [onBack] returns to the menu.
+ * As an overlay it relies on the caller having suspended the pointer layer and made the WebView
+ * unfocusable.
  *
- * @param homeUrl the saved site.
  * @param allowedDomains domains with "Always allow", shown sorted.
- * @param onChangeSite opens the setup screen prefilled with [homeUrl].
  * @param onRemoveDomain removes a domain from the allowlist (asked to confirm first).
  */
 @Composable
 fun SettingsScreen(
-    homeUrl: String,
     settings: BrowserSettings,
     allowedDomains: Set<String>,
     actions: SettingsActions,
-    onChangeSite: () -> Unit,
     onRemoveDomain: (String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -84,16 +81,6 @@ fun SettingsScreen(
                 )
             }
 
-            item { SectionHeader(R.string.settings_section_website) }
-            item {
-                ActionRow(
-                    title = stringResource(R.string.settings_change_site),
-                    subtitle = homeUrl,
-                    onClick = onChangeSite,
-                    modifier = Modifier.focusRequester(firstFocus).testTag(UiTags.SETTINGS_CHANGE_SITE),
-                )
-            }
-
             item { SectionHeader(R.string.settings_section_browsing) }
             item {
                 ToggleRow(
@@ -101,7 +88,7 @@ fun SettingsScreen(
                     subtitle = stringResource(R.string.menu_desktop_site_summary),
                     checked = settings.desktopMode,
                     onToggle = actions.onDesktopMode,
-                    modifier = Modifier.testTag(UiTags.SETTINGS_DESKTOP),
+                    modifier = Modifier.focusRequester(firstFocus).testTag(UiTags.SETTINGS_DESKTOP),
                 )
             }
             item {

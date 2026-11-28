@@ -47,7 +47,7 @@ data/ (SettingsRepository), assets/js/.
    site), Room database, home grid of user-added sites (add/edit/reorder/delete,
    favicon or letter tile), open site → Back returns home, resume last page per site,
    policy trusts the current site (allowlist stays global), migrate old homeUrl,
-   Navigation Compose
+   Navigation 3
 9. D-pad spatial navigation (upgrade of the Milestone 7 D-pad mode): JS spatial
    navigation (clickable detection, directional scoring, highlight ring, auto-scroll,
    modal focus trap, scroll when no candidate), OK = native tap, hold OK switches to

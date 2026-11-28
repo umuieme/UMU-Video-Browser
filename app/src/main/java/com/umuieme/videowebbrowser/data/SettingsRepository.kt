@@ -31,14 +31,28 @@ internal val Context.settingsDataStore: DataStore<Preferences> by preferencesDat
  */
 class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
-    // An unreadable file means "no settings", which sends the user back to setup instead of
+    // An unreadable file means "no settings", which sends the user back to onboarding instead of
     // crashing. Any other exception is a bug and is rethrown.
     private val prefs: Flow<Preferences> = dataStore.data
         .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
 
-    /** The site opened at launch, or null until the user completes first-run setup. */
-    val homeUrl: Flow<String?> = prefs
-        .map { prefs -> prefs[Keys.HOME_URL] }
+    /** True once first-run onboarding has been completed (or skipped by the old-install migration). */
+    val onboardingDone: Flow<Boolean> = prefs
+        .map { prefs -> prefs[Keys.ONBOARDING_DONE] ?: false }
+        .distinctUntilChanged()
+
+    /** The colour scheme the app UI uses; [ThemeMode.Dark] until the user chooses. */
+    val themeMode: Flow<ThemeMode> = prefs
+        .map { prefs -> ThemeMode.fromStored(prefs[Keys.THEME_MODE]) }
+        .distinctUntilChanged()
+
+    /**
+     * The single site that versions before the sites list saved as `home_url`. Exists only for
+     * [com.umuieme.videowebbrowser.data.sites.LegacyHomeUrlMigration]; null on new installs and
+     * once the migration has run.
+     */
+    val legacyHomeUrl: Flow<String?> = prefs
+        .map { prefs -> prefs[Keys.LEGACY_HOME_URL] }
         .distinctUntilChanged()
 
     /**
@@ -60,9 +74,28 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         }
         .distinctUntilChanged()
 
-    /** Persists [url]. It must already be normalized (see UrlNormalizer). */
-    suspend fun saveHomeUrl(url: String) {
-        dataStore.edit { prefs -> prefs[Keys.HOME_URL] = url }
+    /**
+     * Migration only: marks onboarding done and removes the legacy `home_url` in one atomic
+     * write, so the two can never disagree after a crash.
+     */
+    suspend fun clearLegacyHomeUrlAndFinishOnboarding() {
+        dataStore.edit { prefs ->
+            prefs[Keys.ONBOARDING_DONE] = true
+            prefs.remove(Keys.LEGACY_HOME_URL)
+        }
+    }
+
+    suspend fun setOnboardingDone(done: Boolean) {
+        dataStore.edit { prefs -> prefs[Keys.ONBOARDING_DONE] = done }
+    }
+
+    suspend fun setThemeMode(mode: ThemeMode) {
+        dataStore.edit { prefs -> prefs[Keys.THEME_MODE] = mode.name }
+    }
+
+    /** Writes the legacy key the way an old build did, so migration tests can start from it. */
+    internal suspend fun writeLegacyHomeUrl(url: String) {
+        dataStore.edit { prefs -> prefs[Keys.LEGACY_HOME_URL] = url }
     }
 
     /** Adds a registrable domain to the allowlist. edit() is atomic, so concurrent adds don't lose entries. */
@@ -89,7 +122,9 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     }
 
     private object Keys {
-        val HOME_URL = stringPreferencesKey("home_url")
+        val LEGACY_HOME_URL = stringPreferencesKey("home_url")
+        val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
         val ALLOWED_DOMAINS = stringSetPreferencesKey("allowed_domains")
         val DESKTOP_MODE = booleanPreferencesKey("desktop_mode")
         val DPAD_MODE = booleanPreferencesKey("dpad_mode")

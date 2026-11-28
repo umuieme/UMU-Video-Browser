@@ -14,12 +14,13 @@ import com.umuieme.videowebbrowser.input.InputTuning
  *
  * 4. close the topmost site popup (close-modal.js), or send Escape if it has no close control;
  * 5. otherwise WebView history back;
- * 6. otherwise "Press Back again to exit".
+ * 6. otherwise back to the sites (Home grid).
  *
  * Why one callback: whether a popup is open is only known after the script answers, and a
  * dispatcher callback can't hand a press it already took to the next one. So this callback is
- * always enabled (the lowest one in the chain, added in MainActivity.onCreate) and walks the
- * three steps itself.
+ * always enabled and walks the three steps itself. BrowserScreen adds it to the dispatcher
+ * before anything else the page registers, so it is the lowest step of the chain while a site is
+ * shown (only Navigation 3's own handler is older).
  *
  * **Async:** `evaluateJavascript` answers later, on the main thread. While an answer is pending,
  * further Back presses are ignored (a frozen page can't queue up a burst of navigations), and a
@@ -29,17 +30,15 @@ import com.umuieme.videowebbrowser.input.InputTuning
  *
  * Main thread only.
  *
- * @param onExit finishes the Activity.
- * @param onExitHint shows "Press Back again to exit".
+ * @param onNoHistory the page has no history left: leave the site for the Home grid.
  */
 class PageBackCallback(
     private val scripts: PageScripts,
-    private val onExit: () -> Unit,
-    private val onExitHint: () -> Unit,
+    private val onNoHistory: () -> Unit,
     private val clock: () -> Long = SystemClock::uptimeMillis,
 ) : OnBackPressedCallback(true) {
 
-    /** The page's WebView while the browser screen shows one; null on other screens. */
+    /** The page's WebView while the browser screen shows one; null while it has none (e.g. WebView unavailable). */
     var webView: WebView? = null
         set(value) {
             if (field !== value) cancelPending()
@@ -47,7 +46,6 @@ class PageBackCallback(
         }
 
     private val popups = PopupBackPolicy()
-    private val exit = ExitConfirmation()
     private val handler = Handler(Looper.getMainLooper())
 
     private var pendingToken = 0
@@ -58,7 +56,7 @@ class PageBackCallback(
         val view = webView
         // No page, or the page is hidden behind the error panel: no popups to close.
         if (view == null || !view.isShown) {
-            goBackOrExit(view)
+            goBackOrLeave(view)
             return
         }
         val token = ++pendingToken
@@ -76,18 +74,12 @@ class PageBackCallback(
         when (popups.decide(result, clock())) {
             PageBackAction.Done -> Unit
             PageBackAction.SendEscape -> webView?.let(::sendEscape)
-            PageBackAction.GoBack -> goBackOrExit(webView)
+            PageBackAction.GoBack -> goBackOrLeave(webView)
         }
     }
 
-    private fun goBackOrExit(view: WebView?) {
-        if (view != null && view.canGoBack()) {
-            view.goBack()
-        } else if (exit.onBack(clock())) {
-            onExit()
-        } else {
-            onExitHint()
-        }
+    private fun goBackOrLeave(view: WebView?) {
+        if (view != null && view.canGoBack()) view.goBack() else onNoHistory()
     }
 
     /**

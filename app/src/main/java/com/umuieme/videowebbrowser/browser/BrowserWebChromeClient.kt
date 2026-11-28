@@ -12,7 +12,7 @@ import androidx.core.graphics.createBitmap
 import com.umuieme.videowebbrowser.browser.policy.NavigationGuard
 
 /**
- * WebChromeClient: load progress, full-screen video, pop-up windows and web permission requests.
+ * WebChromeClient: load progress, favicon, full-screen video, pop-up windows and web permission requests.
  */
 class BrowserWebChromeClient(
     private val listener: PageListener,
@@ -26,6 +26,10 @@ class BrowserWebChromeClient(
 
     override fun onProgressChanged(view: WebView, newProgress: Int) {
         listener.onProgressChanged(newProgress)
+    }
+
+    override fun onReceivedIcon(view: WebView, icon: Bitmap) {
+        listener.onIcon(icon)
     }
 
     override fun getDefaultVideoPoster(): Bitmap = transparentPoster

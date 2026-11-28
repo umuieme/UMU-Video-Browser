@@ -71,7 +71,7 @@ sealed interface NavigationDecision {
  *    iframes; they are governed by ad-domain request blocking only.
  * 3. Same site as home, allowlisted, or allowed once → Allow.
  * 4. New window to another site → Block (no question for pop-ups).
- * 5. Server redirect of a load the app started → Allow (e.g. home URL `site.com` → `site.tv`,
+ * 5. Server redirect of a load the app started → Allow (e.g. start URL `site.com` → `site.tv`,
  *    or an approved short link redirecting to its target).
  * 6. Another site, user gesture, not a redirect → Ask.
  * 7. Anything else (no gesture, or a redirect chain) → Block.

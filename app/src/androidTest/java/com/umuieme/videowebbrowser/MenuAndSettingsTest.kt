@@ -32,8 +32,7 @@ class MenuAndSettingsTest : BrowserTestHarness() {
     private fun settings() = runBlocking { repository.browserSettings.first() }
 
     private fun launchOnPage() {
-        launch()
-        awaitWebView()
+        launchOnSite()
     }
 
     // 1
@@ -44,7 +43,7 @@ class MenuAndSettingsTest : BrowserTestHarness() {
         waitUntil("Reload is focused") { focusedTag(UiTags.MENU_RELOAD) }
 
         press(KeyEvent.KEYCODE_DPAD_DOWN)
-        waitUntil("Home page is focused") { focusedTag(UiTags.MENU_HOME) }
+        waitUntil("Site start page is focused") { focusedTag(UiTags.MENU_START_PAGE) }
 
         closeMenuWithBack()
 
@@ -55,9 +54,9 @@ class MenuAndSettingsTest : BrowserTestHarness() {
 
     // 2
     @Test
-    fun holdBackOnSetupScreenDoesNothing() {
-        launch(homeUrl = null)
-        waitUntil("setup screen is shown") { findWebView() == null && scenario != null }
+    fun holdBackOnOnboardingDoesNothing() {
+        launchOnboarding()
+        awaitNode(UiTags.ONBOARDING)
         holdBackExpectingNothing()
         assertFalse(nodeExists(UiTags.MENU))
         assertTrue(scenario!!.state != Lifecycle.State.DESTROYED)
@@ -179,14 +178,14 @@ class MenuAndSettingsTest : BrowserTestHarness() {
     // 8
     @Test
     fun settingsSurviveRelaunch() {
-        launchOnPage()
+        val siteId = launchOnSite()
         openMenu()
         click(UiTags.MENU_DESKTOP)
         click(UiTags.MENU_DPAD)
         waitUntil("both saved") { settings().desktopMode && settings().dpadMode }
 
         relaunch()
-        awaitWebView()
+        openSiteFromHome(siteId)
         openMenu()
         compose.onNodeWithTag(UiTags.MENU_DESKTOP).assertIsOn()
         compose.onNodeWithTag(UiTags.MENU_DPAD).assertIsOn()

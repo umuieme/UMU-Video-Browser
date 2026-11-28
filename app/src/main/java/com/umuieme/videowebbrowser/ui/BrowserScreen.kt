@@ -3,11 +3,13 @@ package com.umuieme.videowebbrowser.ui
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.graphics.Bitmap
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
 import android.webkit.WebSettings
 import android.webkit.WebView
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -63,9 +65,11 @@ import com.umuieme.videowebbrowser.browser.DesktopUserAgent
 import com.umuieme.videowebbrowser.browser.PageScripts
 import com.umuieme.videowebbrowser.browser.PageZoom
 import com.umuieme.videowebbrowser.browser.WebViewFactory
+import com.umuieme.videowebbrowser.browser.back.PageBackCallback
 import com.umuieme.videowebbrowser.browser.media.MediaController
 import com.umuieme.videowebbrowser.browser.policy.AdBlockerHolder
 import com.umuieme.videowebbrowser.browser.policy.NavigationGuard
+import com.umuieme.videowebbrowser.browser.policy.NavigationPolicy
 import com.umuieme.videowebbrowser.browser.policy.SitePermissions
 import com.umuieme.videowebbrowser.data.BrowserSettings
 import com.umuieme.videowebbrowser.input.KeyRouter
@@ -79,13 +83,23 @@ import com.umuieme.videowebbrowser.ui.video.OsdState
 import com.umuieme.videowebbrowser.ui.video.VideoOsd
 
 /**
- * Full-screen WebView showing [url], with a thin progress bar and a main-frame error panel.
+ * Full-screen WebView showing one site, with a thin progress bar and a main-frame error panel.
+ * Composed only while the Browser route is on top: leaving it destroys the WebView, and the next
+ * visit resumes from the saved last page.
  *
+ * Back while a site is shown is handled here: [PageBackCallback] (close popup, then history, then
+ * back to the Home grid) is registered before the WebView host, see the comment at its
+ * registration.
+ *
+ * @param siteUrl the site's start URL; "Site start page" loads it, and its domain is "home" for
+ *   the navigation policy.
+ * @param openUrl where this visit starts: the last page saved for the site, or [siteUrl].
  * @param keyRouter where pointer mode registers for remote keys while the page is shown.
- * @param onWebViewChanged receives the live WebView (or null when it goes away) so the
- *   Activity's Back handling can close site popups and go back in history.
- * @param onChangeSite offered on every error panel, so a site that never loads can't trap the
- *   user (the URL is saved, so restarting the app would just open it again).
+ * @param onShowSites leaves the site for the Home grid. Offered on every error panel and in the
+ *   menu, so a site that never loads can't trap the user.
+ * @param onPageVisited the page URL may have changed (with this visit's home domains); the
+ *   ViewModel decides whether to save it as the resume page.
+ * @param onFavicon the page reported its icon.
  * @param sitePermissions latest allowlist and allowed-once sets, from the ViewModel.
  * @param onAllowSite the user allowed a domain in the ask dialog (`always` = Always allow).
  * @param adBlockerHolder the app-wide ad list, empty until loaded.
@@ -101,10 +115,12 @@ import com.umuieme.videowebbrowser.ui.video.VideoOsd
  */
 @Composable
 fun BrowserScreen(
-    url: String,
+    siteUrl: String,
+    openUrl: String,
     keyRouter: KeyRouter,
-    onWebViewChanged: (WebView?) -> Unit,
-    onChangeSite: () -> Unit,
+    onShowSites: () -> Unit,
+    onPageVisited: (url: String, homeDomains: Set<String>) -> Unit,
+    onFavicon: (Bitmap) -> Unit,
     sitePermissions: SitePermissions,
     onAllowSite: (domain: String, always: Boolean) -> Unit,
     adBlockerHolder: AdBlockerHolder,
@@ -137,12 +153,21 @@ fun BrowserScreen(
     // AndroidView's update block or the composable body: that would rebuild it and reload the page.
     val pageZoom = remember(creationAttempt) { PageZoom(pageScripts) }
     // Page events for this WebView: the shared page state, plus the zoom fallback after a load.
-    val pageListener = remember(pageState, pageZoom) {
+    val currentOnPageVisited by rememberUpdatedState(onPageVisited)
+    val currentOnFavicon by rememberUpdatedState(onFavicon)
+    val pageListener = remember(pageState, pageZoom, guard) {
         object : PageListener by pageState {
             override fun onPageFinished(url: String) {
                 pageState.onPageFinished(url)
                 pageZoom.onPageFinished()
             }
+
+            // A page that failed to load is not somewhere to resume from.
+            override fun onUrlChanged(url: String) {
+                if (pageState.mainFrameError == null) currentOnPageVisited(url, guard.homeDomains)
+            }
+
+            override fun onIcon(icon: Bitmap) = currentOnFavicon(icon)
         }
     }
     val webViewResult = remember(creationAttempt) {
@@ -150,6 +175,20 @@ fun BrowserScreen(
         WebViewFactory.create(
             context, pageListener, fullscreen, mediaController, guard, browserSettings, policyUi::onDownloadBlocked,
         )
+    }
+
+    // The Back chain of a site: close popup, then history, then Home. Registered here, before the
+    // WebView host below, on purpose. OnBackPressedDispatcher asks the newest enabled callback
+    // first, and effects run in composition order, so this callback is newer than Navigation 3's
+    // own Back handler (which would pop the route straight away) but older than everything the
+    // page adds later (scroll mode, full screen, dialogs, menu, Settings).
+    val currentOnShowSites by rememberUpdatedState(onShowSites)
+    val backCallback = remember { PageBackCallback(pageScripts, onNoHistory = { currentOnShowSites() }) }
+    val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(dispatcher, lifecycleOwner) {
+        dispatcher?.addCallback(lifecycleOwner, backCallback)
+        onDispose { backCallback.remove() }
     }
 
     // The menu opens "from Settings" when Back leaves Settings: focus then starts on "Settings".
@@ -174,7 +213,7 @@ fun BrowserScreen(
                 title = stringResource(R.string.webview_unavailable_title),
                 message = stringResource(R.string.webview_unavailable_message),
                 onRetry = { creationAttempt++ },
-                onChangeSite = onChangeSite,
+                onShowSites = onShowSites,
             )
         } else if (pageState.rendererGone) {
             // Leaving WebViewHost out of composition runs its onDispose, which removes and
@@ -187,14 +226,14 @@ fun BrowserScreen(
                     pageState.rendererGone = false
                     creationAttempt++
                 },
-                onChangeSite = onChangeSite,
+                onShowSites = onShowSites,
             )
         } else {
             key(webView) {
                 WebViewHost(
-                    webView, url, pageState, fullscreen, mediaController, guard, policyUi, keyRouter,
+                    webView, siteUrl, openUrl, pageState, fullscreen, mediaController, guard, policyUi, keyRouter,
                     pageScripts, pageZoom, browserSettings, overlay != AppOverlay.None,
-                    onWebViewChanged, onChangeSite, onAllowSite,
+                    backCallback, onShowSites, onAllowSite,
                 )
             }
         }
@@ -206,18 +245,19 @@ fun BrowserScreen(
                 settings = browserSettings,
                 actions = settingsActions,
                 onReload = {
-                    reloadPage(webView, pageState, guard, url, onRecreate = { creationAttempt++ })
+                    reloadPage(webView, pageState, guard, siteUrl, onRecreate = { creationAttempt++ })
                     onCloseOverlay()
                 },
-                onHome = {
+                onStartPage = {
                     if (webView == null || pageState.rendererGone) {
                         pageState.rendererGone = false
                         creationAttempt++
                     } else {
-                        guard.loadTrusted(webView, url, isHome = true)
+                        guard.loadSite(webView, siteUrl, siteUrl)
                     }
                     onCloseOverlay()
                 },
+                onAllSites = onShowSites,
                 onOpenSettings = onOpenSettings,
                 onBack = onOverlayBack,
                 focusSettingsFirst = cameFromSettings,
@@ -234,7 +274,7 @@ private fun reloadPage(
     webView: WebView?,
     pageState: PageState,
     guard: NavigationGuard,
-    homeUrl: String,
+    siteUrl: String,
     onRecreate: () -> Unit,
 ) {
     val error = pageState.mainFrameError
@@ -246,16 +286,29 @@ private fun reloadPage(
         }
         error != null -> {
             pageState.mainFrameError = null
-            guard.loadTrusted(webView, error.failedUrl, isHome = error.failedUrl == homeUrl)
+            retryPage(webView, guard, error.failedUrl, siteUrl)
         }
         else -> webView.reload()
+    }
+}
+
+/**
+ * Loads a page that failed again. A page on the site goes through [NavigationGuard.loadSite], so
+ * the site stays home; any other page (allowed once) is just a trusted load.
+ */
+private fun retryPage(webView: WebView, guard: NavigationGuard, failedUrl: String, siteUrl: String) {
+    if (NavigationPolicy.domainOf(failedUrl) in guard.homeDomains) {
+        guard.loadSite(webView, failedUrl, siteUrl)
+    } else {
+        guard.loadTrusted(webView, failedUrl)
     }
 }
 
 @Composable
 private fun BoxScope.WebViewHost(
     webView: WebView,
-    url: String,
+    siteUrl: String,
+    openUrl: String,
     pageState: PageState,
     fullscreen: FullscreenVideoState,
     mediaController: MediaController,
@@ -266,8 +319,8 @@ private fun BoxScope.WebViewHost(
     pageZoom: PageZoom,
     browserSettings: BrowserSettings,
     overlayOpen: Boolean,
-    onWebViewChanged: (WebView?) -> Unit,
-    onChangeSite: () -> Unit,
+    backCallback: PageBackCallback,
+    onShowSites: () -> Unit,
     onAllowSite: (domain: String, always: Boolean) -> Unit,
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -278,7 +331,6 @@ private fun BoxScope.WebViewHost(
     // Remembered here (per WebView), not inside RemoteInputLayer: the pointer keeps its position
     // across page loads and across an error panel coming and going.
     val pointerState = remember(webView) { PointerState() }
-    val currentOnWebViewChanged by rememberUpdatedState(onWebViewChanged)
     val error = pageState.mainFrameError
     val askOpen = policyUi.pendingAsk != null
     // The ask dialog and the menu/Settings each take D-pad focus; while either is up the page
@@ -304,11 +356,12 @@ private fun BoxScope.WebViewHost(
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        currentOnWebViewChanged(webView)
+        // Back's popup and history steps act on this WebView while it is shown.
+        backCallback.webView = webView
 
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            currentOnWebViewChanged(null)
+            backCallback.webView = null
             // Never destroy a WebView that is still in full screen: end it first (detaches the
             // custom view and tells WebView).
             fullscreen.exitByUser()
@@ -340,8 +393,8 @@ private fun BoxScope.WebViewHost(
     }
 
     // Load only when the WebView or the URL changes, not on every recomposition. Through the
-    // guard, so this URL becomes the home site and its server redirects are trusted.
-    LaunchedEffect(webView, url) { guard.loadTrusted(webView, url, isHome = true) }
+    // guard, so the site's domain becomes home and this load's server redirects are trusted.
+    LaunchedEffect(webView, openUrl) { guard.loadSite(webView, openUrl, siteUrl) }
 
     AndroidView(
         // Return the already-created WebView rather than building one here, so its lifetime
@@ -409,9 +462,9 @@ private fun BoxScope.WebViewHost(
             message = error.description,
             onRetry = {
                 pageState.mainFrameError = null
-                guard.loadTrusted(webView, error.failedUrl, isHome = error.failedUrl == url)
+                retryPage(webView, guard, error.failedUrl, siteUrl)
             },
-            onChangeSite = onChangeSite,
+            onShowSites = onShowSites,
         )
     }
 
@@ -502,16 +555,16 @@ private fun LoadingBar(progress: Int, visible: Boolean, modifier: Modifier = Mod
 }
 
 /**
- * Centered title, message, a focused Retry button and a Change site button next to it.
+ * Centered title, message, a focused Retry button and an All sites button next to it.
  * Used for load errors, renderer crashes and a missing WebView.
  */
 @Composable
-private fun MessagePanel(title: String, message: String, onRetry: () -> Unit, onChangeSite: () -> Unit) {
+private fun MessagePanel(title: String, message: String, onRetry: () -> Unit, onShowSites: () -> Unit) {
     val retryFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { retryFocus.requestFocus() }
 
     Box(
-        modifier = Modifier.fillMaxSize().background(Color.Black).padding(58.dp),
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).padding(58.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(
@@ -538,8 +591,8 @@ private fun MessagePanel(title: String, message: String, onRetry: () -> Unit, on
                 Button(onClick = onRetry, modifier = Modifier.focusRequester(retryFocus)) {
                     Text(stringResource(R.string.browser_retry))
                 }
-                Button(onClick = onChangeSite) {
-                    Text(stringResource(R.string.browser_change_site))
+                Button(onClick = onShowSites) {
+                    Text(stringResource(R.string.browser_all_sites))
                 }
             }
         }

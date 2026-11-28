@@ -7,4 +7,7 @@
 - [x] 5. Navigation policy: popup/redirect/intent:// blocking, domain allowlist, ad-domain blocking
 - [x] 6. Scroll mode + Back handling (close site popups, go back, hold Back detection)
 - [x] 7. Settings screen and menu, zoom, desktop UA, D-pad mode, icon and banner — hold-Back menu, Settings screen, CSS zoom 50–200 %, desktop UA, D-pad mode, vector icon and banner, first UI tests
-- [ ] 8. Tests, signed release workflow (GitHub Releases), README with GIF, tag v1.0
+- [x] 8. Onboarding, sites & home screen — 3-step onboarding (mode, theme, first site), Room sites table, Home grid with add/edit/move/delete and favicon or letter tiles, per-site resume and Back to Home, policy trusts the current site, home_url migration, Navigation 3, Dark/Light/System theme
+- [ ] 9. D-pad spatial navigation
+- [ ] 10. Address bar, history, bookmarks
+- [ ] 11. Settings additions & polish

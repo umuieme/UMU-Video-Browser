@@ -11,7 +11,9 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -19,6 +21,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.umuieme.videowebbrowser.data.SettingsRepository
+import com.umuieme.videowebbrowser.data.sites.SitesRepository
 import com.umuieme.videowebbrowser.data.settingsDataStore
 import com.umuieme.videowebbrowser.input.InputTuning
 import com.umuieme.videowebbrowser.ui.UiTags
@@ -32,8 +35,9 @@ import org.junit.Rule
 /**
  * Shared setup for the UI tests.
  *
- * - Starts every test from clean settings (the DataStore is cleared, not the process, so the
- *   instrumentation survives) and launches [MainActivity] itself, so a test can seed settings first.
+ * - Starts every test from clean settings and an empty sites table (the DataStore and the database
+ *   are cleared, not the process, so the instrumentation survives) and launches [MainActivity]
+ *   itself, so a test can seed settings and sites first.
  * - Drives the app like a remote: real key events through [Instrumentation.sendKeySync], which pass
  *   through MainActivity.dispatchKeyEvent. Hold Back = DOWN, wait for the menu, UP.
  * - Loads fixture pages from the *test* APK's assets with loadDataWithBaseURL: the app's WebView
@@ -49,11 +53,20 @@ abstract class BrowserTestHarness {
     protected val repository: SettingsRepository
         get() = (targetContext.applicationContext as VideoWebBrowserApp).container.settingsRepository
 
+    protected val sitesRepository: SitesRepository
+        get() = (targetContext.applicationContext as VideoWebBrowserApp).container.sitesRepository
+
     protected var scenario: ActivityScenario<MainActivity>? = null
 
+    /** A site to put in the database before launching. */
+    protected data class SeedSite(val name: String, val url: String, val lastUrl: String? = null)
+
     @Before
-    fun clearSettings() {
-        runBlocking { targetContext.settingsDataStore.edit { it.clear() } }
+    fun clearSettingsAndSites() {
+        runBlocking {
+            targetContext.settingsDataStore.edit { it.clear() }
+            (targetContext.applicationContext as VideoWebBrowserApp).container.database.clearAllTables()
+        }
     }
 
     @After
@@ -62,11 +75,41 @@ abstract class BrowserTestHarness {
         scenario = null
     }
 
-    /** Saves [homeUrl] (null = first run, setup screen) and launches the Activity. */
-    protected fun launch(homeUrl: String? = ABOUT_BLANK) {
-        if (homeUrl != null) runBlocking { repository.saveHomeUrl(homeUrl) }
+    /** Fresh install: nothing seeded, so the app starts on onboarding. */
+    protected fun launchOnboarding() {
         scenario = ActivityScenario.launch(MainActivity::class.java)
     }
+
+    /** Seeds [sites] (in order) and marks onboarding done, then launches on the Home grid. Returns the site ids. */
+    protected fun launchHome(vararg sites: SeedSite): List<Long> {
+        val ids = runBlocking {
+            repository.setOnboardingDone(true)
+            sites.map { seed ->
+                val site = sitesRepository.add(seed.name, seed.url)
+                seed.lastUrl?.let { sitesRepository.rememberPage(site.id, it) }
+                site.id
+            }
+        }
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        return ids
+    }
+
+    /** Seeds one site, launches, opens it from Home with OK and waits for the WebView. */
+    protected fun launchOnSite(url: String = ABOUT_BLANK): Long {
+        val id = launchHome(SeedSite(name = "Test site", url = url)).single()
+        openSiteFromHome(id)
+        return id
+    }
+
+    /** On Home: waits for the tile of [siteId] to be focused, presses OK and waits for the WebView. */
+    protected fun openSiteFromHome(siteId: Long) {
+        awaitNode(UiTags.homeTile(siteId))
+        waitUntil("tile $siteId is focused") { isFocused(UiTags.homeTile(siteId)) }
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        awaitWebView()
+    }
+
+    protected fun isFocused(tag: String) = runCatching { compose.onNodeWithTag(tag).assertIsFocused() }.isSuccess
 
     protected fun relaunch() {
         scenario?.close()

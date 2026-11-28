@@ -1,21 +1,59 @@
 <resources>
     <string name="app_name">VideoWebBrowser</string>
 
-    <!-- First-run setup -->
-    <string name="setup_title">Choose your website</string>
-    <string name="setup_explanation">Enter the address of the site you want to watch. It opens full screen every time you start the app.</string>
-    <string name="setup_url_label">Website address</string>
-    <string name="setup_url_placeholder">example.com</string>
-    <string name="setup_url_hint">Press OK to type</string>
-    <string name="setup_open">Open</string>
-    <string name="setup_error_blank">Enter a website address.</string>
-    <string name="setup_error_invalid">That doesn\'t look like a website address. Try something like example.com.</string>
-    <string name="setup_error_unsupported_scheme">Only http and https addresses are supported.</string>
+    <!-- Site address and name fields (editor and onboarding) -->
+    <string name="field_press_ok_to_type">Press OK to type</string>
+    <string name="site_url_label">Website address</string>
+    <string name="site_url_placeholder">example.com</string>
+    <string name="site_url_error_blank">Enter a website address.</string>
+    <string name="site_url_error_invalid">That doesn\'t look like a website address. Try something like example.com.</string>
+    <string name="site_url_error_unsupported_scheme">Only http and https addresses are supported.</string>
+    <string name="site_url_error_duplicate">This site is already in your sites.</string>
+    <string name="site_name_label">Name (optional)</string>
+    <string name="site_name_placeholder">The website\'s name</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_step">Step %1$d of %2$d</string>
+    <string name="onboarding_selected">Selected</string>
+    <string name="onboarding_continue">Continue</string>
+    <string name="onboarding_mode_title">How do you want to use the remote?</string>
+    <string name="onboarding_mode_pointer">Pointer</string>
+    <string name="onboarding_mode_pointer_summary">The arrows move a pointer and OK clicks. Works on most sites.</string>
+    <string name="onboarding_mode_dpad">D-pad</string>
+    <string name="onboarding_mode_dpad_summary">The arrows and OK go to the site. For sites with their own TV navigation.</string>
+    <string name="onboarding_theme_title">Choose a theme</string>
+    <string name="onboarding_theme_dark">Dark</string>
+    <string name="onboarding_theme_light">Light</string>
+    <string name="onboarding_theme_system">System</string>
+    <string name="onboarding_theme_system_summary">Follows the TV\'s setting. Many TVs report light.</string>
+    <string name="onboarding_site_title">Add your first site</string>
+    <string name="onboarding_site_explanation">Enter the address of a site you want to watch. You can add more later.</string>
+    <string name="onboarding_open">Open</string>
+
+    <!-- Home -->
+    <string name="home_title">Your sites</string>
+    <string name="home_settings">Settings</string>
+    <string name="home_add_site">Add site</string>
+    <string name="home_hint">Hold OK on a site to edit, move or delete it</string>
+    <string name="home_move_hint">Use the arrows to move the site, then press OK</string>
+    <string name="home_move_marks">◀  ▶</string>
+    <string name="site_options_open">Open</string>
+    <string name="site_options_edit">Edit</string>
+    <string name="site_options_move">Move</string>
+    <string name="site_options_delete">Delete</string>
+    <string name="site_options_delete_confirm">Delete %1$s?</string>
+    <string name="site_options_keep">Keep</string>
+
+    <!-- Site editor -->
+    <string name="site_editor_add_title">Add site</string>
+    <string name="site_editor_edit_title">Edit site</string>
+    <string name="site_editor_save">Save</string>
+    <string name="site_editor_cancel">Cancel</string>
 
     <!-- Browser -->
     <string name="browser_load_error_title">Couldn\'t load this page</string>
     <string name="browser_retry">Retry</string>
-    <string name="browser_change_site">Change site</string>
+    <string name="browser_all_sites">All sites</string>
     <string name="webview_unavailable_title">Web browser component unavailable</string>
     <string name="webview_unavailable_message">Android System WebView is missing, disabled or being updated. Wait a minute and try again, or check it under Settings › Apps.</string>
     <string name="back_again_to_exit">Press Back again to exit</string>
@@ -44,7 +82,8 @@
     <!-- Menu -->
     <string name="menu_title">Menu</string>
     <string name="menu_reload">Reload</string>
-    <string name="menu_home">Home page</string>
+    <string name="menu_start_page">Site start page</string>
+    <string name="menu_all_sites">All sites</string>
     <string name="menu_zoom">Page zoom</string>
     <string name="menu_zoom_value">%1$d %%</string>
     <string name="zoom_out_glyph">−</string>
@@ -57,8 +96,6 @@
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
-    <string name="settings_section_website">Website</string>
-    <string name="settings_change_site">Change site</string>
     <string name="settings_section_browsing">Playback and browsing</string>
     <string name="settings_section_allowed">Always-allowed sites</string>
     <string name="settings_no_sites">No sites yet</string>

@@ -42,12 +42,19 @@ class NavigationGuard(
     private val adBlockerHolder: AdBlockerHolder,
     private val listener: PolicyListener,
 ) {
-    private var homeDomains: Set<String> = emptySet()
+    /**
+     * Registrable domains that count as "the site itself" for this WebView: the current site's
+     * domain, plus domains its loads redirected to. Read by the resume check; other saved sites
+     * are deliberately not in it.
+     */
+    var homeDomains: Set<String> = emptySet()
+        private set
     private var permissions = SitePermissions()
 
     /**
-     * Set by [loadTrusted] until the page finishes. While set, server redirects are allowed
-     * (see NavigationPolicy rule 5). `isHome` also adds the landing domain to [homeDomains].
+     * Set by [loadSite] and [loadTrusted] until the page finishes. While set, server redirects are
+     * allowed (see NavigationPolicy rule 5). For [loadSite] the landing domain is also added to
+     * [homeDomains].
      */
     private var trustedLoad: TrustedLoad? = null
 
@@ -58,7 +65,7 @@ class NavigationGuard(
 
     private val popupCatcher = PopupCatcher(::onNewWindowUrl)
 
-    /** The WebView this guard serves; set by [loadTrusted], used to open same-site pop-ups. */
+    /** The WebView this guard serves; set by [loadSite] and [loadTrusted], used to open same-site pop-ups. */
     private var webView: WebView? = null
 
     /** Latest allowlist and allowed-once sets. Takes effect for the next navigation and request. */
@@ -78,17 +85,27 @@ class NavigationGuard(
     }
 
     /**
-     * Loads [url] as an app-started load: its server redirects are trusted. Use for the home
-     * page ([isHome] = true), Retry, approved Ask targets and same-site pop-ups. Note that
-     * loadUrl() itself never goes through shouldOverrideUrlLoading; only its redirects do.
+     * Loads a page of the current site, e.g. the saved last page or its start page. The site's
+     * domain (and [url]'s, see [HomeDomains.initial]) becomes home, and the load's server
+     * redirects are trusted and add their landing domain to home.
      */
-    fun loadTrusted(webView: WebView, url: String, isHome: Boolean = false) {
+    fun loadSite(webView: WebView, url: String, siteUrl: String) {
         this.webView = webView
-        if (isHome) {
-            homeDomains = setOfNotNull(NavigationPolicy.domainOf(url))
-            refreshExemptions()
-        }
-        trustedLoad = TrustedLoad(isHome)
+        homeDomains = HomeDomains.initial(siteUrl, url)
+        refreshExemptions()
+        trustedLoad = TrustedLoad(isHome = true)
+        webView.loadUrl(url)
+    }
+
+    /**
+     * Loads [url] as an app-started load: its server redirects are trusted. Use for approved Ask
+     * targets, same-site pop-ups and a Retry of a page that isn't on the site (a Retry on the
+     * site goes through [loadSite]). Note that loadUrl() itself never goes through
+     * shouldOverrideUrlLoading; only its redirects do.
+     */
+    fun loadTrusted(webView: WebView, url: String) {
+        this.webView = webView
+        trustedLoad = TrustedLoad(isHome = false)
         webView.loadUrl(url)
     }
 

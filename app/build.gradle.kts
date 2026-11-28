@@ -1,6 +1,10 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    // KSP (Kotlin Symbol Processing) runs code generators at compile time; Room uses it to write
+    // the DAO and database implementations from the annotated interfaces.
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.room3)
 }
 
 android {
@@ -47,6 +51,12 @@ android {
     }
 }
 
+// Room writes the database schema to schemas/<version>.json on every build. The files are
+// committed, so a later schema change can be checked against them with a migration.
+room3 {
+    schemaDirectory("$projectDir/schemas")
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -61,6 +71,15 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.datastore.preferences)
+    // Sites database. Room 3 needs a SQLite driver; sqlite-framework wraps the platform SQLite,
+    // so the APK doesn't grow.
+    implementation(libs.androidx.room3.runtime)
+    implementation(libs.androidx.sqlite.framework)
+    ksp(libs.androidx.room3.compiler)
+    // Navigation 3: the app owns the back stack as a list of route keys (kept in the ViewModel's
+    // state) and NavDisplay draws the top entry.
+    implementation(libs.androidx.navigation3.runtime)
+    implementation(libs.androidx.navigation3.ui)
     // Document-start script injection and a per-frame message channel for the media agent.
     implementation(libs.androidx.webkit)
 

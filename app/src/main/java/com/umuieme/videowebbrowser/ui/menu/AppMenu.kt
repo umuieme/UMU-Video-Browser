@@ -50,6 +50,8 @@ private val MENU_ZOOM_TAGS = ZoomTags(UiTags.MENU_ZOOM_OUT, UiTags.MENU_ZOOM_VAL
  * (see BrowserScreen). Back runs [onBack] through a BackHandler, which, being the newest
  * OnBackPressedCallback, wins over the page's Back chain.
  *
+ * @param onStartPage loads the site's start page.
+ * @param onAllSites leaves the site for the Home grid.
  * @param focusSettingsFirst focus "Settings" instead of "Reload" on open (coming back from Settings).
  */
 // FocusProperties.exit is still marked experimental, but is the supported way to trap D-pad focus.
@@ -59,7 +61,8 @@ fun AppMenu(
     settings: BrowserSettings,
     actions: SettingsActions,
     onReload: () -> Unit,
-    onHome: () -> Unit,
+    onStartPage: () -> Unit,
+    onAllSites: () -> Unit,
     onOpenSettings: () -> Unit,
     onBack: () -> Unit,
     focusSettingsFirst: Boolean,
@@ -99,9 +102,14 @@ fun AppMenu(
                 modifier = Modifier.focusRequester(reloadFocus).testTag(UiTags.MENU_RELOAD),
             )
             ActionRow(
-                title = stringResource(R.string.menu_home),
-                onClick = onHome,
-                modifier = Modifier.testTag(UiTags.MENU_HOME),
+                title = stringResource(R.string.menu_start_page),
+                onClick = onStartPage,
+                modifier = Modifier.testTag(UiTags.MENU_START_PAGE),
+            )
+            ActionRow(
+                title = stringResource(R.string.menu_all_sites),
+                onClick = onAllSites,
+                modifier = Modifier.testTag(UiTags.MENU_ALL_SITES),
             )
             Text(
                 text = stringResource(R.string.menu_zoom),

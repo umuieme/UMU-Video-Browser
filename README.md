@@ -10,7 +10,7 @@ The site URL is chosen at first run; nothing is hardcoded.
 
 ## Status
 
-In development. Milestones 1–7 are done:
+In development. Milestones 1–8 are done:
 
 | # | Milestone | Status |
 |---|-----------|--------|
@@ -21,7 +21,10 @@ In development. Milestones 1–7 are done:
 | 5 | Navigation policy: pop-up, redirect and intent:// blocking, domain allowlist, ad-domain blocking | Done |
 | 6 | Scroll mode, Back handling (closes site popups, goes back), hold Back detection | Done |
 | 7 | Settings screen and menu, zoom, desktop user agent, D-pad mode, icon and banner | Done |
-| 8 | Tests, signed releases, README with GIF, tag v1.0 | Next |
+| 8 | Onboarding, sites and home screen: first-run setup, home grid of sites, resume last page | Done |
+| 9 | D-pad spatial navigation | Next |
+| 10 | Address bar, history, bookmarks | Planned |
+| 11 | Settings additions and polish | Planned |
 
 ### Remote controls so far
 
@@ -30,19 +33,27 @@ In development. Milestones 1–7 are done:
 | Arrows | Move the pointer; pushing it against an edge scrolls the page | Left/Right seek 10 s (30 s when held); Up/Down show the pointer |
 | OK | Click under the pointer | Play/pause |
 | Hold OK | Scroll mode: arrows scroll whatever is under the pointer (dialogs, lists, rows, the page). OK, hold OK or Back leaves it | — |
-| Back | Close the site's popup; otherwise previous page; on the first page, press twice to exit | Hide the pointer, then leave full screen |
-| Hold Back | App menu: reload, home, zoom, desktop site, D-pad mode, settings | App menu |
+| Back | Close the site's popup; otherwise previous page; on the first page, back to the home grid (on the grid, press twice to exit) | Hide the pointer, then leave full screen |
+| Hold Back | App menu: reload, site start page, all sites, zoom, desktop site, D-pad mode, settings (on the home grid: Settings) | App menu |
 | Play/Pause | Controls the video on the page | Play/pause |
+
+### Sites and home screen
+
+On first run the app asks how the remote should work (pointer or D-pad), which theme to use
+(dark, light or system) and your first site. After that it opens on a grid of your sites, each with
+its favicon or a coloured letter tile. Hold OK on a tile to edit, move or delete it. Opening a site
+resumes the page you were last on there; Back on the site's first page returns to the grid.
+Existing installs keep their saved site as the first tile.
 
 ### Settings
 
-The app menu (hold Back) has quick actions: **Reload**, **Home page**, page **zoom** (50 % to
+The app menu (hold Back) has quick actions: **Reload**, **Site start page**, **All sites**, page **zoom** (50 % to
 200 %), **Desktop site** (sends a desktop Chrome user agent), **D-pad mode** (arrows and OK go to
 sites that have their own TV navigation, no pointer) and **Settings**. The Settings screen adds
-the saved site (with **Change site**), the "Always allow" list (with remove) and the app version.
+the "Always allow" list (with remove) and the app version.
 Everything is stored on the device and applied on the next launch.
 
-If the site won't load, the error screen offers **Retry** and **Change site**.
+If the site won't load, the error screen offers **Retry** and **All sites**.
 
 The manual test checklist for the TV is in [docs/TESTING.md](docs/TESTING.md).
 

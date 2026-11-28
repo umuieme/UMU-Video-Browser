@@ -3,11 +3,19 @@ package com.umuieme.videowebbrowser
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
+import androidx.room3.Room
+import androidx.sqlite.driver.AndroidSQLiteDriver
 import com.umuieme.videowebbrowser.browser.PageScripts
 import com.umuieme.videowebbrowser.browser.policy.AdBlocker
 import com.umuieme.videowebbrowser.browser.policy.AdBlockerHolder
 import com.umuieme.videowebbrowser.data.SettingsRepository
 import com.umuieme.videowebbrowser.data.settingsDataStore
+import com.umuieme.videowebbrowser.data.sites.AppDatabase
+import com.umuieme.videowebbrowser.data.sites.FaviconStore
+import com.umuieme.videowebbrowser.data.sites.FileFaviconStore
+import com.umuieme.videowebbrowser.data.sites.LegacyHomeUrlMigration
+import com.umuieme.videowebbrowser.data.sites.SitesRepository
+import com.umuieme.videowebbrowser.data.sites.SiteDao
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +36,27 @@ class AppContainer(private val context: Context) {
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     val settingsRepository: SettingsRepository by lazy { SettingsRepository(context.applicationContext.settingsDataStore) }
+
+    /**
+     * The sites database. Room 3 needs an explicit SQLite driver; [AndroidSQLiteDriver] uses the
+     * platform's SQLite. Built on first use, and Room opens the file lazily on the first query.
+     */
+    val database: AppDatabase by lazy {
+        Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "vwb.db")
+            .setDriver(AndroidSQLiteDriver())
+            .build()
+    }
+
+    val siteDao: SiteDao get() = database.siteDao()
+
+    val faviconStore: FaviconStore by lazy { FileFaviconStore(context) }
+
+    val sitesRepository: SitesRepository by lazy { SitesRepository(siteDao, faviconStore) }
+
+    /** Turns a pre-sites `home_url` into the first site; run once at startup. */
+    val legacyHomeUrlMigration: LegacyHomeUrlMigration by lazy {
+        LegacyHomeUrlMigration(settingsRepository, sitesRepository)
+    }
 
     /** On-demand page scripts (scroll locator, close popup), shared by Back handling and scroll mode. */
     val pageScripts: PageScripts by lazy { PageScripts(context.assets) }
