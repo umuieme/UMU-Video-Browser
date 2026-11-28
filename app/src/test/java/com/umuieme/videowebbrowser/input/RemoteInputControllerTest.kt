@@ -5,7 +5,10 @@ import com.umuieme.videowebbrowser.input.InputCommand.DirectionsChanged
 import com.umuieme.videowebbrowser.input.InputCommand.Media
 import com.umuieme.videowebbrowser.input.InputCommand.ModeChanged
 import com.umuieme.videowebbrowser.input.InputCommand.PointerVisibility
+import com.umuieme.videowebbrowser.input.InputCommand.PointerModeChosen
 import com.umuieme.videowebbrowser.input.InputCommand.ScrollGestureStarted
+import com.umuieme.videowebbrowser.input.InputCommand.SpatialActivate
+import com.umuieme.videowebbrowser.input.InputCommand.SpatialMove
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -158,24 +161,92 @@ class RemoteInputControllerTest {
     private fun dpadController() = RemoteInputController(longPressMs = 500).also { it.setDPadMode(true) }
 
     @Test
-    fun `D-pad mode passes arrows and OK to the page`() {
+    fun `D-pad arrow down emits a spatial move and is consumed`() {
         val c = dpadController()
-        assertEquals(InputMode.DPad, c.mode)
-        for (key in listOf(RemoteKey.Up, RemoteKey.Down, RemoteKey.Left, RemoteKey.Right, RemoteKey.Ok)) {
-            assertFalse(c.onKeyDown(key, 0).consumed)
-            assertFalse(c.onKeyDown(key, 50, isRepeat = true).consumed)
-            assertFalse(c.onKeyUp(key, 100).consumed)
-        }
+        val down = c.onKeyDown(RemoteKey.Down, 0)
+        assertTrue(down.consumed)
+        assertEquals(listOf(SpatialMove(Direction.Down, isRepeat = false)), down.commands)
+
+        val repeat = c.onKeyDown(RemoteKey.Down, 50, isRepeat = true)
+        assertTrue(repeat.consumed)
+        assertEquals(listOf(SpatialMove(Direction.Down, isRepeat = true)), repeat.commands)
     }
 
     @Test
-    fun `holding OK in D-pad mode never enters scroll mode`() {
+    fun `D-pad repeat for an arrow never seen going down is consumed without a command`() {
+        val c = dpadController()
+        val repeat = c.onKeyDown(RemoteKey.Left, 0, isRepeat = true)
+        assertTrue(repeat.consumed)
+        assertTrue(repeat.commands.isEmpty())
+    }
+
+    @Test
+    fun `D-pad arrow up is consumed without a command and arms no timer`() {
+        val c = dpadController()
+        c.onKeyDown(RemoteKey.Right, 0)
+        val up = c.onKeyUp(RemoteKey.Right, 50)
+        assertTrue(up.consumed)
+        assertTrue(up.commands.isEmpty())
+        assertNull(c.nextDeadlineMs)
+    }
+
+    @Test
+    fun `short OK in D-pad mode activates on key up`() {
+        val c = dpadController()
+        val down = c.onKeyDown(RemoteKey.Ok, 0)
+        assertTrue(down.consumed)
+        assertTrue(down.commands.isEmpty())
+        assertEquals(listOf(SpatialActivate), c.onKeyUp(RemoteKey.Ok, 100).commands)
+        assertEquals(InputMode.DPad, c.mode)
+    }
+
+    @Test
+    fun `OK held past the long press switches to the pointer once`() {
         val c = dpadController()
         c.onKeyDown(RemoteKey.Ok, 0)
-        assertNull(c.nextDeadlineMs)
+        assertEquals(500L, c.nextDeadlineMs)
+        assertEquals(listOf(PointerModeChosen, ModeChanged(InputMode.Pointer)), c.onTick(500))
+        assertEquals(InputMode.Pointer, c.mode)
+
+        // The rest of that OK is swallowed: no click, and no scroll mode.
+        assertTrue(c.onKeyDown(RemoteKey.Ok, 600, isRepeat = true).commands.isEmpty())
         assertTrue(c.onTick(1_000).isEmpty())
-        assertFalse(c.onKeyUp(RemoteKey.Ok, 1_000).consumed)
-        assertEquals(InputMode.DPad, c.mode)
+        assertTrue(c.onKeyUp(RemoteKey.Ok, 1_000).commands.isEmpty())
+        assertEquals(InputMode.Pointer, c.mode)
+    }
+
+    @Test
+    fun `a late OK up with a long timestamp switches to the pointer`() {
+        val c = dpadController()
+        c.onKeyDown(RemoteKey.Ok, 0)
+        val up = c.onKeyUp(RemoteKey.Ok, 700)
+        assertEquals(listOf(PointerModeChosen, ModeChanged(InputMode.Pointer)), up.commands)
+        assertEquals(InputMode.Pointer, c.mode)
+    }
+
+    @Test
+    fun `after the hold switch full screen returns to the pointer`() {
+        val c = dpadController()
+        c.onKeyDown(RemoteKey.Ok, 0)
+        c.onTick(500)
+        c.enterFullscreen()
+        c.exitFullscreen()
+        assertEquals(InputMode.Pointer, c.mode)
+    }
+
+    @Test
+    fun `holding OK in pointer mode is still scroll mode`() {
+        controller.onKeyDown(RemoteKey.Ok, 0)
+        assertEquals(listOf(ModeChanged(InputMode.Scroll)), controller.onTick(500))
+    }
+
+    @Test
+    fun `turning D-pad mode on while OK is held leaves no stale long press`() {
+        controller.onKeyDown(RemoteKey.Ok, 0)
+        controller.setDPadMode(true)
+        assertNull(controller.nextDeadlineMs)
+        assertTrue(controller.onTick(1_000).isEmpty())
+        assertEquals(InputMode.DPad, controller.mode)
     }
 
     @Test

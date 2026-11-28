@@ -18,6 +18,9 @@ import androidx.room3.PrimaryKey
  * @property faviconSizePx width of the stored icon, used to keep the larger of two icons.
  * @property createdAt epoch milliseconds when the site was added.
  * @property lastOpenedAt epoch milliseconds of the last time it was opened, or null if never.
+ * @property navigationMode `"Pointer"` or `"DPad"`: how the remote was last used on this site, or
+ *   null = the default from Settings. Stored as text and mapped in Kotlin (see NavigationMode), so
+ *   an unknown value can never crash.
  */
 @Entity(tableName = "sites", indices = [Index(value = ["url"], unique = true)])
 data class Site(
@@ -30,4 +33,5 @@ data class Site(
     val faviconSizePx: Int? = null,
     val createdAt: Long,
     val lastOpenedAt: Long? = null,
+    val navigationMode: String? = null,
 )

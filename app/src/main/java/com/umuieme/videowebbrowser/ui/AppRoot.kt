@@ -18,6 +18,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import com.umuieme.videowebbrowser.browser.PageScripts
 import com.umuieme.videowebbrowser.browser.policy.AdBlockerHolder
+import com.umuieme.videowebbrowser.data.NavigationMode
 import com.umuieme.videowebbrowser.data.ThemeMode
 import com.umuieme.videowebbrowser.input.KeyRouter
 import com.umuieme.videowebbrowser.ui.home.HomeScreen
@@ -103,7 +104,12 @@ fun AppRoot(
                             )
                         }
                         entry<AppRoute.Browser> { route ->
-                            val siteUrl = state.sites.firstOrNull { it.id == route.siteId }?.url ?: route.openUrl
+                            val site = state.sites.firstOrNull { it.id == route.siteId }
+                            val siteUrl = site?.url ?: route.openUrl
+                            val navigationMode = NavigationMode.effective(
+                                site?.navigationMode?.let(NavigationMode::fromStored),
+                                state.settings.dpadMode,
+                            )
                             BrowserScreen(
                                 siteUrl = siteUrl,
                                 openUrl = route.openUrl,
@@ -116,6 +122,8 @@ fun AppRoot(
                                 adBlockerHolder = adBlockerHolder,
                                 pageScripts = pageScripts,
                                 browserSettings = state.settings,
+                                navigationMode = navigationMode,
+                                onNavigationModeChange = { viewModel.setSiteNavigationMode(route.siteId, it) },
                                 overlay = state.overlay,
                                 settingsActions = settingsActions,
                                 onOverlayBack = viewModel::onOverlayBack,

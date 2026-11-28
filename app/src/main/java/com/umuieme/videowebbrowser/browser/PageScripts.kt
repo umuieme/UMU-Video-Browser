@@ -1,6 +1,8 @@
 package com.umuieme.videowebbrowser.browser
 
 import android.content.res.AssetManager
+import com.umuieme.videowebbrowser.input.Direction
+import com.umuieme.videowebbrowser.input.InputTuning
 import org.json.JSONObject
 
 /**
@@ -17,7 +19,8 @@ import org.json.JSONObject
  *   properly quoted; nothing user- or page-controlled is spliced into the code as text.
  * - evaluateJavascript hands back the wrapper's return value JSON-encoded, which the parsers
  *   ([com.umuieme.videowebbrowser.browser.scroll.ScrollTarget],
- *   [com.umuieme.videowebbrowser.browser.back.CloseModalResult]) read.
+ *   [com.umuieme.videowebbrowser.browser.back.CloseModalResult],
+ *   [com.umuieme.videowebbrowser.browser.spatial.SpatialSnapshot]) read.
  *
  * Assets are read on first use and cached (a few KB). App-wide; lives in AppContainer.
  */
@@ -30,6 +33,7 @@ class PageScripts(private val readAsset: (path: String) -> String) {
     private val scrollLocator by lazy { read("js/scroll-locator.js") }
     private val closeModal by lazy { read("js/close-modal.js") }
     private val zoom by lazy { read("js/zoom.js") }
+    private val spatialNav by lazy { read("js/spatial-nav.js") }
 
     /**
      * scroll-locator.js for a pointer at ([fx], [fy]) (fractions of the viewport) and a gesture
@@ -49,6 +53,30 @@ class PageScripts(private val readAsset: (path: String) -> String) {
         entry = "vwbCloseTopModal",
         args = JSONObject().put("stuckKey", stuckKey ?: JSONObject.NULL),
     )
+
+    /** spatial-nav.js: everything clickable on screen, and where to scroll if [direction] has nothing. */
+    fun spatialQuery(direction: Direction): String = spatial(
+        "vwbSpatialQuery",
+        JSONObject().put("dir", direction.name.lowercase()),
+    )
+
+    /** spatial-nav.js: highlight candidate [index] of the last query; [reveal] scrolls it into view. */
+    fun spatialFocus(index: Int, reveal: Boolean): String = spatial(
+        "vwbSpatialFocus",
+        JSONObject()
+            .put("i", index)
+            .put("reveal", reveal)
+            // Via the string: a Float widened to Double would print as 0.10000000149011612.
+            .put("marginFraction", InputTuning.SPATIAL_REVEAL_MARGIN_FRACTION.toString().toDouble()),
+    )
+
+    /** spatial-nav.js: the highlighted element's rect; [flash] also pulses the ring. */
+    fun spatialCurrent(flash: Boolean): String = spatial("vwbSpatialCurrent", JSONObject().put("flash", flash))
+
+    /** spatial-nav.js: remove the ring and forget the highlighted element. */
+    fun spatialClear(): String = spatial("vwbSpatialClear", JSONObject())
+
+    private fun spatial(entry: String, args: JSONObject): String = wrap(modals, spatialNav, entry, args)
 
     /**
      * zoom.js for page zoom of [percent] (100 = normal). Also used as the document-start script

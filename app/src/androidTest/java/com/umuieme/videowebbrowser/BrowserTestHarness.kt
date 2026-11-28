@@ -20,6 +20,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.datastore.preferences.core.edit
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import com.umuieme.videowebbrowser.data.NavigationMode
 import com.umuieme.videowebbrowser.data.SettingsRepository
 import com.umuieme.videowebbrowser.data.sites.SitesRepository
 import com.umuieme.videowebbrowser.data.settingsDataStore
@@ -59,7 +60,12 @@ abstract class BrowserTestHarness {
     protected var scenario: ActivityScenario<MainActivity>? = null
 
     /** A site to put in the database before launching. */
-    protected data class SeedSite(val name: String, val url: String, val lastUrl: String? = null)
+    protected data class SeedSite(
+        val name: String,
+        val url: String,
+        val lastUrl: String? = null,
+        val navigationMode: NavigationMode? = null,
+    )
 
     @Before
     fun clearSettingsAndSites() {
@@ -87,6 +93,7 @@ abstract class BrowserTestHarness {
             sites.map { seed ->
                 val site = sitesRepository.add(seed.name, seed.url)
                 seed.lastUrl?.let { sitesRepository.rememberPage(site.id, it) }
+                seed.navigationMode?.let { sitesRepository.setNavigationMode(site.id, it) }
                 site.id
             }
         }
@@ -95,8 +102,8 @@ abstract class BrowserTestHarness {
     }
 
     /** Seeds one site, launches, opens it from Home with OK and waits for the WebView. */
-    protected fun launchOnSite(url: String = ABOUT_BLANK): Long {
-        val id = launchHome(SeedSite(name = "Test site", url = url)).single()
+    protected fun launchOnSite(url: String = ABOUT_BLANK, navigationMode: NavigationMode? = null): Long {
+        val id = launchHome(SeedSite(name = "Test site", url = url, navigationMode = navigationMode)).single()
         openSiteFromHome(id)
         return id
     }
@@ -223,9 +230,23 @@ abstract class BrowserTestHarness {
     }
 
     protected fun press(code: Int) {
+        awaitWindowFocus()
         val downTime = SystemClock.uptimeMillis()
         sendKey(code, KeyEvent.ACTION_DOWN, downTime)
         sendKey(code, KeyEvent.ACTION_UP, downTime)
+    }
+
+    /**
+     * Instrumentation.sendKeySync goes to the window that has input focus. Right after a screen
+     * change (opening a site, closing the menu) the Activity's window can briefly not have it, and
+     * a key sent then is dropped silently, which showed up as a rare timeout waiting for a Back to act.
+     */
+    protected fun awaitWindowFocus() {
+        waitUntil("the Activity window has input focus") {
+            var focused = false
+            scenario?.onActivity { focused = it.hasWindowFocus() }
+            focused
+        }
     }
 
     /**
@@ -246,6 +267,32 @@ abstract class BrowserTestHarness {
             }
         }
     }
+
+    /**
+     * A key held like a real remote: DOWN through the Activity's dispatchKeyEvent with a real device
+     * id, held for longer than the long-press time, then UP, and finally waits for [until]. The app's
+     * own timer may fire while held; if it doesn't (Compose's test clock can hold back LaunchedEffect
+     * delays), the UP's timestamp decides the long press, which the controller handles the same way.
+     */
+    protected fun holdRemote(code: Int, until: () -> Boolean) {
+        val downTime = SystemClock.uptimeMillis()
+        dispatchRemote(code, KeyEvent.ACTION_DOWN, downTime)
+        awaitMainLooper(InputTuning.LONG_PRESS_MS + 300)
+        dispatchRemote(code, KeyEvent.ACTION_UP, downTime)
+        waitUntil("hold of key $code took effect") { until() }
+    }
+
+    private fun dispatchRemote(code: Int, action: Int, downTime: Long) {
+        scenario!!.onActivity { activity ->
+            activity.dispatchKeyEvent(
+                KeyEvent(downTime, SystemClock.uptimeMillis(), action, code, 0, 0, REMOTE_DEVICE_ID, 0, 0, InputDevice.SOURCE_DPAD),
+            )
+        }
+    }
+
+    /** The id of the page's focused element ("" for none), the way spatial navigation tests read the highlight. */
+    protected fun activeId(): String? =
+        evalJs("document.activeElement && document.activeElement.id")?.trim('"')
 
     /** DOWN, wait until [menuStateReached] (the app's own timer fires while held), then UP. */
     protected fun holdBack(menuStateReached: () -> Boolean) {

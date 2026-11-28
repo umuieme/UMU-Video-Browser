@@ -50,6 +50,8 @@ private val MENU_ZOOM_TAGS = ZoomTags(UiTags.MENU_ZOOM_OUT, UiTags.MENU_ZOOM_VAL
  * (see BrowserScreen). Back runs [onBack] through a BackHandler, which, being the newest
  * OnBackPressedCallback, wins over the page's Back chain.
  *
+ * @param dpadMode whether this site uses D-pad navigation (its own mode, not the global default).
+ * @param onDPadMode the user flipped the toggle; the caller stores it for this site.
  * @param onStartPage loads the site's start page.
  * @param onAllSites leaves the site for the Home grid.
  * @param focusSettingsFirst focus "Settings" instead of "Reload" on open (coming back from Settings).
@@ -60,6 +62,8 @@ private val MENU_ZOOM_TAGS = ZoomTags(UiTags.MENU_ZOOM_OUT, UiTags.MENU_ZOOM_VAL
 fun AppMenu(
     settings: BrowserSettings,
     actions: SettingsActions,
+    dpadMode: Boolean,
+    onDPadMode: (Boolean) -> Unit,
     onReload: () -> Unit,
     onStartPage: () -> Unit,
     onAllSites: () -> Unit,
@@ -133,8 +137,8 @@ fun AppMenu(
             ToggleRow(
                 title = stringResource(R.string.menu_dpad_mode),
                 subtitle = stringResource(R.string.menu_dpad_mode_summary),
-                checked = settings.dpadMode,
-                onToggle = actions.onDPadMode,
+                checked = dpadMode,
+                onToggle = onDPadMode,
                 modifier = Modifier.testTag(UiTags.MENU_DPAD),
             )
             ActionRow(

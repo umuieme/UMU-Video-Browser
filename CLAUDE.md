@@ -25,7 +25,7 @@ public portfolio repo, so code quality, README and CI matter.
   needs a redesign.
 - The repo is generic ("tv-web-shell"): the site URL is set at first run, never hardcoded.
 - Only rely on remote keys every remote has: arrows, OK, Back, Play/Pause.
-  Hold OK = scroll mode, hold Back = app menu.
+  Hold OK = scroll mode in Pointer mode and switch to Pointer in D-pad mode; hold Back = app menu.
 
 
 ## Planned packages

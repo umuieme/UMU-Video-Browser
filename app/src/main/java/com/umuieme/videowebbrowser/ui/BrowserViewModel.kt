@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.umuieme.videowebbrowser.VideoWebBrowserApp
 import com.umuieme.videowebbrowser.browser.policy.ResumePolicy
 import com.umuieme.videowebbrowser.browser.policy.SitePermissions
+import com.umuieme.videowebbrowser.data.NavigationMode
 import com.umuieme.videowebbrowser.data.SettingsRepository
 import com.umuieme.videowebbrowser.data.ThemeMode
 import com.umuieme.videowebbrowser.data.ZoomLevels
@@ -286,6 +287,11 @@ class BrowserViewModel(
 
     fun setDPadMode(enabled: Boolean) {
         viewModelScope.launch { settings.setDPadMode(enabled) }
+    }
+
+    /** Remembers how the remote works on [siteId] (menu toggle, or hold OK in D-pad mode). */
+    fun setSiteNavigationMode(siteId: Long, mode: NavigationMode) {
+        viewModelScope.launch { sites.setNavigationMode(siteId, mode) }
     }
 
     fun zoomIn() = setZoom(ZoomLevels::next)

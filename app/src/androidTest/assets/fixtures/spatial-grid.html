@@ -1,0 +1,32 @@
+<!doctype html><html><head><meta charset="utf-8"><title>spatial-grid</title>
+<style>
+  body { margin: 0; padding: 20px; font: 16px sans-serif; }
+  #grid { display: grid; grid-template-columns: repeat(3, 160px); gap: 20px; }
+  #grid button { height: 50px; }
+  #c1 { cursor: pointer; width: 160px; height: 40px; margin-top: 20px; background: #ddd; }
+  #hidden { display: none; }
+  #covered { margin-top: 20px; }
+  #coverbox { position: relative; display: inline-block; }
+  #cover { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.2); }
+  #q { display: block; margin-top: 20px; width: 300px; height: 40px; }
+</style></head>
+<body>
+<div id="grid">
+  <button id="b1">1</button><button id="b2">2</button><button id="b3">3</button>
+  <button id="b4">4</button><button id="b5">5</button><button id="b6">6</button>
+  <button id="b7">7</button><button id="b8">8</button><button id="b9">9</button>
+</div>
+<div id="c1">clickable div</div>
+<button id="hidden">hidden</button>
+<button id="disabled" disabled>disabled</button>
+<div id="coverbox"><button id="covered">covered</button><div id="cover"></div></div>
+<input id="q" type="text" placeholder="search">
+<script>
+  window.__clicks = [];
+  window.__keys = [];
+  document.querySelectorAll('button, #c1').forEach(function (el) {
+    el.addEventListener('click', function (e) { window.__clicks.push({ id: el.id, trusted: e.isTrusted }); });
+  });
+  document.addEventListener('keydown', function (e) { window.__keys.push(e.key); });
+</script>
+</body></html>

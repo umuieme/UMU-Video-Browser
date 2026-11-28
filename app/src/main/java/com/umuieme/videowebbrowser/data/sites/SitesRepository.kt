@@ -1,6 +1,7 @@
 package com.umuieme.videowebbrowser.data.sites
 
 import android.graphics.Bitmap
+import com.umuieme.videowebbrowser.data.NavigationMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
@@ -54,6 +55,9 @@ class SitesRepository(
     suspend fun reorder(ids: List<Long>) = dao.reorder(ids)
 
     suspend fun rememberPage(id: Long, url: String) = dao.updateLastUrl(id, url)
+
+    /** Remembers how the remote works on this site. */
+    suspend fun setNavigationMode(id: Long, mode: NavigationMode) = dao.updateNavigationMode(id, mode.name)
 
     suspend fun markOpened(id: Long) = dao.updateLastOpened(id, clock())
 

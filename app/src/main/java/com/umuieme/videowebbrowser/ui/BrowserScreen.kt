@@ -72,6 +72,7 @@ import com.umuieme.videowebbrowser.browser.policy.NavigationGuard
 import com.umuieme.videowebbrowser.browser.policy.NavigationPolicy
 import com.umuieme.videowebbrowser.browser.policy.SitePermissions
 import com.umuieme.videowebbrowser.data.BrowserSettings
+import com.umuieme.videowebbrowser.data.NavigationMode
 import com.umuieme.videowebbrowser.input.KeyRouter
 import com.umuieme.videowebbrowser.ui.menu.AppMenu
 import com.umuieme.videowebbrowser.ui.pointer.PointerState
@@ -104,7 +105,9 @@ import com.umuieme.videowebbrowser.ui.video.VideoOsd
  * @param onAllowSite the user allowed a domain in the ask dialog (`always` = Always allow).
  * @param adBlockerHolder the app-wide ad list, empty until loaded.
  * @param pageScripts on-demand page scripts; scroll mode uses the scroll locator, zoom uses zoom.js.
- * @param browserSettings desktop site, D-pad mode and zoom; changes apply live.
+ * @param browserSettings desktop site and zoom; changes apply live.
+ * @param navigationMode how the remote works on this site (the site's own choice or the default).
+ * @param onNavigationModeChange the user switched this site's mode (menu toggle, or hold OK).
  * @param overlay the menu or Settings over the page. While one is open the pointer layer and the
  *   WebView's focus are suspended so arrows and OK reach the overlay. Settings itself is drawn by
  *   AppRoot above this screen; this screen draws the menu.
@@ -126,6 +129,8 @@ fun BrowserScreen(
     adBlockerHolder: AdBlockerHolder,
     pageScripts: PageScripts,
     browserSettings: BrowserSettings,
+    navigationMode: NavigationMode,
+    onNavigationModeChange: (NavigationMode) -> Unit,
     overlay: AppOverlay,
     settingsActions: SettingsActions,
     onOverlayBack: () -> Unit,
@@ -232,8 +237,8 @@ fun BrowserScreen(
             key(webView) {
                 WebViewHost(
                     webView, siteUrl, openUrl, pageState, fullscreen, mediaController, guard, policyUi, keyRouter,
-                    pageScripts, pageZoom, browserSettings, overlay != AppOverlay.None,
-                    backCallback, onShowSites, onAllowSite,
+                    pageScripts, pageZoom, browserSettings, navigationMode, onNavigationModeChange,
+                    overlay != AppOverlay.None, backCallback, onShowSites, onAllowSite,
                 )
             }
         }
@@ -244,6 +249,8 @@ fun BrowserScreen(
             AppMenu(
                 settings = browserSettings,
                 actions = settingsActions,
+                dpadMode = navigationMode == NavigationMode.DPad,
+                onDPadMode = { dpad -> onNavigationModeChange(if (dpad) NavigationMode.DPad else NavigationMode.Pointer) },
                 onReload = {
                     reloadPage(webView, pageState, guard, siteUrl, onRecreate = { creationAttempt++ })
                     onCloseOverlay()
@@ -318,6 +325,8 @@ private fun BoxScope.WebViewHost(
     pageScripts: PageScripts,
     pageZoom: PageZoom,
     browserSettings: BrowserSettings,
+    navigationMode: NavigationMode,
+    onNavigationModeChange: (NavigationMode) -> Unit,
     overlayOpen: Boolean,
     backCallback: PageBackCallback,
     onShowSites: () -> Unit,
@@ -453,7 +462,8 @@ private fun BoxScope.WebViewHost(
             state = pointerState,
             keyRouter = keyRouter,
             pageScripts = pageScripts,
-            dpadMode = browserSettings.dpadMode,
+            dpadMode = navigationMode == NavigationMode.DPad,
+            onNavigationModeChange = onNavigationModeChange,
             modifier = Modifier.fillMaxSize(),
         )
     } else if (error != null) {

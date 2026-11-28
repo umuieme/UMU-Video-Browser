@@ -22,19 +22,19 @@ In development. Milestones 1–8 are done:
 | 6 | Scroll mode, Back handling (closes site popups, goes back), hold Back detection | Done |
 | 7 | Settings screen and menu, zoom, desktop user agent, D-pad mode, icon and banner | Done |
 | 8 | Onboarding, sites and home screen: first-run setup, home grid of sites, resume last page | Done |
-| 9 | D-pad spatial navigation | Next |
-| 10 | Address bar, history, bookmarks | Planned |
+| 9 | D-pad spatial navigation | Done |
+| 10 | Address bar, history, bookmarks | Next |
 | 11 | Settings additions and polish | Planned |
 
 ### Remote controls so far
 
 | Key | On a page | Video in full screen |
 |-----|-----------|----------------------|
-| Arrows | Move the pointer; pushing it against an edge scrolls the page | Left/Right seek 10 s (30 s when held); Up/Down show the pointer |
-| OK | Click under the pointer | Play/pause |
-| Hold OK | Scroll mode: arrows scroll whatever is under the pointer (dialogs, lists, rows, the page). OK, hold OK or Back leaves it | — |
+| Arrows | Pointer mode: move the pointer; pushing it against an edge scrolls the page. D-pad mode: jump the highlight between links and buttons | Left/Right seek 10 s (30 s when held); Up/Down show the pointer |
+| OK | Pointer mode: click under the pointer. D-pad mode: tap the highlighted item | Play/pause |
+| Hold OK | Pointer mode: scroll mode, where arrows scroll whatever is under the pointer (dialogs, lists, rows, the page); OK, hold OK or Back leaves it. D-pad mode: switch to the pointer | — |
 | Back | Close the site's popup; otherwise previous page; on the first page, back to the home grid (on the grid, press twice to exit) | Hide the pointer, then leave full screen |
-| Hold Back | App menu: reload, site start page, all sites, zoom, desktop site, D-pad mode, settings (on the home grid: Settings) | App menu |
+| Hold Back | App menu: reload, site start page, all sites, zoom, desktop site, D-pad mode (for this site), settings (on the home grid: Settings) | App menu |
 | Play/Pause | Controls the video on the page | Play/pause |
 
 ### Sites and home screen
@@ -45,11 +45,20 @@ its favicon or a coloured letter tile. Hold OK on a tile to edit, move or delete
 resumes the page you were last on there; Back on the site's first page returns to the grid.
 Existing installs keep their saved site as the first tile.
 
+### D-pad navigation
+
+In D-pad mode the arrows jump a visible ring between the page's links, buttons and other clickable
+things, picking the nearest one in that direction (the W3C CSS Spatial Navigation rules). The page
+scrolls to keep the ring in view, and while a site popup is open the ring stays inside it. Where
+there is nothing to jump to, the page (or the popup) scrolls instead. OK taps the highlighted item
+like a finger would, and holding OK switches to the pointer. Each site remembers whether you last
+used the pointer or the D-pad; sites you haven't switched follow "D-pad by default" in Settings.
+
 ### Settings
 
 The app menu (hold Back) has quick actions: **Reload**, **Site start page**, **All sites**, page **zoom** (50 % to
-200 %), **Desktop site** (sends a desktop Chrome user agent), **D-pad mode** (arrows and OK go to
-sites that have their own TV navigation, no pointer) and **Settings**. The Settings screen adds
+200 %), **Desktop site** (sends a desktop Chrome user agent), **D-pad mode** (for the
+current site, see below) and **Settings**. The Settings screen adds
 the "Always allow" list (with remove) and the app version.
 Everything is stored on the device and applied on the next launch.
 

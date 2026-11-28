@@ -130,32 +130,33 @@ class MenuAndSettingsTest : BrowserTestHarness() {
 
     // 6
     @Test
-    fun dpadModeSendsArrowsToThePageAndOffStopsIt() {
-        launchOnPage()
+    fun dpadModeMovesTheHighlightInsteadOfSendingKeysAndOffStopsIt() {
+        val siteId = launchOnSite()
+        fun siteMode() = runBlocking { sitesRepository.site(siteId)?.navigationMode }
         openMenu()
         click(UiTags.MENU_DPAD)
-        waitUntil("D-pad mode saved") { settings().dpadMode }
+        waitUntil("D-pad mode saved for the site") { siteMode() == "DPad" }
         closeMenuWithBack()
-        loadFixture("keys")
+        loadFixture("spatial-grid")
         val webView = awaitWebView()
         waitUntil("WebView focused again") { var f = false; onMain { f = webView.hasFocus() }; f }
 
+        // The first arrow press highlights the item nearest the top-left; the page never sees the key.
         pressRemote(KeyEvent.KEYCODE_DPAD_DOWN)
-        waitUntil("ArrowDown reached the page") { evalJs("JSON.stringify(window.__keys)")?.contains("ArrowDown") == true }
-        // The pointer overlay has no semantics or tag; "no pointer" is covered by the controller
-        // unit tests and manual case 7.24.
+        waitUntil("a grid button is highlighted") { activeId() == "b1" }
+        assertEquals("[]", evalJs("JSON.stringify(window.__keys)")?.trim('"'))
 
         openMenu()
         click(UiTags.MENU_DPAD)
-        waitUntil("D-pad mode off") { !settings().dpadMode }
+        waitUntil("pointer mode saved for the site") { siteMode() == "Pointer" }
         closeMenuWithBack()
         waitUntil("WebView focused again") { var f = false; onMain { f = webView.hasFocus() }; f }
-        evalJs("window.__keys.length = 0")
+        val before = activeId()
 
         pressRemote(KeyEvent.KEYCODE_DPAD_DOWN)
         // The page is asked after the key was dispatched; give input a moment to travel first.
         awaitMainLooper(300)
-        assertEquals("[]", evalJs("JSON.stringify(window.__keys)")?.trim('"'))
+        assertEquals(before, activeId())
     }
 
     // 7
@@ -182,7 +183,9 @@ class MenuAndSettingsTest : BrowserTestHarness() {
         openMenu()
         click(UiTags.MENU_DESKTOP)
         click(UiTags.MENU_DPAD)
-        waitUntil("both saved") { settings().desktopMode && settings().dpadMode }
+        waitUntil("both saved") {
+            settings().desktopMode && runBlocking { sitesRepository.site(siteId)?.navigationMode } == "DPad"
+        }
 
         relaunch()
         openSiteFromHome(siteId)

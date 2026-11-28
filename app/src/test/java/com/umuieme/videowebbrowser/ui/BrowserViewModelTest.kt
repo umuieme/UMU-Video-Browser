@@ -1,6 +1,7 @@
 package com.umuieme.videowebbrowser.ui
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.umuieme.videowebbrowser.data.NavigationMode
 import com.umuieme.videowebbrowser.data.SettingsRepository
 import com.umuieme.videowebbrowser.data.ThemeMode
 import com.umuieme.videowebbrowser.data.sites.FakeFaviconStore
@@ -220,6 +221,15 @@ class BrowserViewModelTest {
         vm.onPageVisited(id, "https://example.com/a", setOf("example.com"))
         runBlocking { delay(100) }
         assertEquals("marker", runBlocking { sites.site(id)?.lastUrl })
+    }
+
+    @Test
+    fun `a site's navigation mode is stored on its row only`() {
+        val (vm, ids) = startOnHome("https://a.com", "https://b.com")
+        vm.setSiteNavigationMode(ids[0], NavigationMode.DPad)
+        eventually("stored") { dao.rows.first { it.id == ids[0] }.navigationMode == "DPad" }
+        assertNull(dao.rows.first { it.id == ids[1] }.navigationMode)
+        assertEquals(false, vm.ready().settings.dpadMode)
     }
 
     // ---- Onboarding ------------------------------------------------------------------------

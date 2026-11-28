@@ -23,9 +23,11 @@ enum class InputMode {
     FullscreenPointer,
 
     /**
-     * Arrows and OK (including a long OK press) go to the page unchanged, for sites with their
-     * own TV navigation; there is no pointer and no scroll mode. Media keys are still handled
-     * like in [Pointer]. A full-screen video still switches to [FullscreenVideo] and returns here.
+     * Spatial navigation: the arrows jump a highlight ring between the page's links and buttons
+     * ([InputCommand.SpatialMove]), OK taps the highlighted item ([InputCommand.SpatialActivate]),
+     * and a long OK press switches to [Pointer] ([InputCommand.PointerModeChosen]). There is no
+     * pointer and no scroll mode here. Media keys are handled like in [Pointer]. A full-screen
+     * video still switches to [FullscreenVideo] and returns here.
      */
     DPad,
 }
@@ -52,10 +54,26 @@ sealed interface InputCommand {
 
     /**
      * The controller switched between [InputMode.Pointer], [InputMode.Scroll] and [InputMode.DPad]
-     * itself (long OK, OK in scroll mode, or the D-pad setting). Full-screen switches are driven
-     * from outside and don't emit this.
+     * itself (long OK, including the hold-OK switch from D-pad mode to pointer, OK in scroll mode,
+     * or the D-pad setting). Full-screen switches are driven from outside and don't emit this.
      */
     data class ModeChanged(val mode: InputMode) : InputCommand
+
+    /**
+     * D-pad mode: an arrow went down. The UI highlights the next item in [direction]. [isRepeat] is
+     * true for the auto-repeats of a held arrow, which the UI paces.
+     */
+    data class SpatialMove(val direction: Direction, val isRepeat: Boolean) : InputCommand
+
+    /** D-pad mode: short OK press finished (on key UP). The UI taps the highlighted item. */
+    data object SpatialActivate : InputCommand
+
+    /**
+     * D-pad mode: a long OK press switched the base mode to [InputMode.Pointer]. Emitted right
+     * before the [ModeChanged]; the UI puts the pointer where the highlight was and remembers the
+     * choice for the site.
+     */
+    data object PointerModeChosen : InputCommand
 
     /**
      * Scroll mode: the first arrow went down while none was held. The UI locates the scroll
@@ -99,6 +117,9 @@ class RemoteInputController(
 
     private val held = LinkedHashSet<Direction>()
 
+    /** Arrows currently down in D-pad mode. Separate from [held]: D-pad mode never moves a pointer. */
+    private val dpadHeld = HashSet<Direction>()
+
     /** When OK went down, or null if OK isn't held (or its press started before we saw it). */
     private var okDownAtMs: Long? = null
     private var longPressFired = false
@@ -133,8 +154,7 @@ class RemoteInputController(
             InputMode.Pointer, InputMode.FullscreenPointer -> pointerKeyDown(key, timeMs, isRepeat)
             InputMode.FullscreenVideo -> videoKeyDown(key, timeMs, isRepeat)
             InputMode.Scroll -> scrollKeyDown(key, isRepeat)
-            // The page gets arrows and OK; no long-press timer is armed.
-            InputMode.DPad -> KeyResult.NotConsumed
+            InputMode.DPad -> dpadKeyDown(key, timeMs, isRepeat)
         }
     }
 
@@ -144,7 +164,7 @@ class RemoteInputController(
             InputMode.Pointer, InputMode.FullscreenPointer -> pointerKeyUp(key, timeMs)
             InputMode.FullscreenVideo -> videoKeyUp(key)
             InputMode.Scroll -> scrollKeyUp(key)
-            InputMode.DPad -> KeyResult.NotConsumed
+            InputMode.DPad -> dpadKeyUp(key, timeMs)
         }
     }
 
@@ -154,9 +174,14 @@ class RemoteInputController(
         val longPressAt = okDownAtMs?.takeIf { !longPressFired }?.plus(longPressMs)
         if (longPressAt != null && nowMs >= longPressAt) {
             longPressFired = true
-            // Long press only means something in pointer mode. Entering scroll mode while OK is
-            // still held: its repeats and UP then arrive in scroll mode, which ignores them.
-            if (mode == InputMode.Pointer) commands += enterScroll()
+            // Long press means something in pointer mode (scroll mode) and D-pad mode (switch to the
+            // pointer). The switch happens while OK is still held: its repeats and UP then arrive
+            // in the new mode, which ignores them.
+            when (mode) {
+                InputMode.Pointer -> commands += enterScroll()
+                InputMode.DPad -> commands += switchToPointerByHold()
+                else -> Unit
+            }
         }
         val seekAt = nextSeekAtMs
         if (seekAt != null && nowMs >= seekAt && seekSign != 0) {
@@ -179,6 +204,7 @@ class RemoteInputController(
     fun reset(): List<InputCommand> {
         val wasMoving = held.isNotEmpty()
         held.clear()
+        dpadHeld.clear()
         okDownAtMs = null
         longPressFired = false
         stopSeeking()
@@ -230,6 +256,56 @@ class RemoteInputController(
 
     private fun enterScroll(): List<InputCommand> =
         switchMode(InputMode.Scroll) + InputCommand.ModeChanged(InputMode.Scroll)
+
+    private fun switchToPointerByHold(): List<InputCommand> {
+        baseMode = InputMode.Pointer
+        return switchMode(InputMode.Pointer) + InputCommand.PointerModeChosen + InputCommand.ModeChanged(InputMode.Pointer)
+    }
+
+    // --- D-pad mode ---
+
+    private fun dpadKeyDown(key: RemoteKey, timeMs: Long, isRepeat: Boolean): KeyResult {
+        val direction = key.toDirection()
+        return when {
+            direction != null -> {
+                // A repeat for a key we never saw go down started before this screen took over.
+                if (isRepeat && direction !in dpadHeld) return KeyResult.ConsumedNoOp
+                dpadHeld += direction
+                KeyResult(true, listOf(InputCommand.SpatialMove(direction, isRepeat)))
+            }
+            key == RemoteKey.Ok -> {
+                if (!isRepeat && okDownAtMs == null) {
+                    okDownAtMs = timeMs
+                    longPressFired = false
+                }
+                KeyResult.ConsumedNoOp
+            }
+            else -> KeyResult.NotConsumed
+        }
+    }
+
+    private fun dpadKeyUp(key: RemoteKey, timeMs: Long): KeyResult {
+        val direction = key.toDirection()
+        return when {
+            direction != null -> {
+                dpadHeld -= direction
+                KeyResult.ConsumedNoOp
+            }
+            key == RemoteKey.Ok -> {
+                val downAt = okDownAtMs ?: return KeyResult.ConsumedNoOp
+                okDownAtMs = null
+                longPressFired = false
+                // The tick may run late; the UP's timestamp decides, so results are deterministic.
+                val commands = if (timeMs - downAt >= longPressMs) {
+                    switchToPointerByHold()
+                } else {
+                    listOf(InputCommand.SpatialActivate)
+                }
+                KeyResult(consumed = true, commands = commands)
+            }
+            else -> KeyResult.NotConsumed
+        }
+    }
 
     // --- Pointer mode (also the pointer over a full-screen video) ---
 

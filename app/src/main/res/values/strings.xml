@@ -20,7 +20,7 @@
     <string name="onboarding_mode_pointer">Pointer</string>
     <string name="onboarding_mode_pointer_summary">The arrows move a pointer and OK clicks. Works on most sites.</string>
     <string name="onboarding_mode_dpad">D-pad</string>
-    <string name="onboarding_mode_dpad_summary">The arrows and OK go to the site. For sites with their own TV navigation.</string>
+    <string name="onboarding_mode_dpad_summary">The arrows jump between links and buttons, OK opens. Hold OK for the pointer.</string>
     <string name="onboarding_theme_title">Choose a theme</string>
     <string name="onboarding_theme_dark">Dark</string>
     <string name="onboarding_theme_light">Light</string>
@@ -91,7 +91,9 @@
     <string name="menu_desktop_site">Desktop site</string>
     <string name="menu_desktop_site_summary">Ask sites for their desktop layout</string>
     <string name="menu_dpad_mode">D-pad mode</string>
-    <string name="menu_dpad_mode_summary">Send arrows and OK to the site; no pointer</string>
+    <string name="menu_dpad_mode_summary">For this site: arrows jump between links and buttons. Hold OK for the pointer</string>
+    <string name="settings_dpad_default">D-pad by default</string>
+    <string name="settings_dpad_default_summary">For sites you haven\'t switched. Hold OK on a site to switch to the pointer</string>
     <string name="menu_settings">Settings</string>
 
     <!-- Settings -->

@@ -425,13 +425,13 @@ it loads, or any site with keyboard-navigable tiles).
 
 | # | Steps | Expected result |
 |---|-------|-----------------|
-| 7.24 | Menu → D-pad mode on, close the menu. (UI) | The pointer disappears. Arrows move the site's own highlight (or scroll the page if the site has none); OK activates the highlighted item. |
-| 7.25 | In D-pad mode, hold OK. | No scroll mode; the site gets the OK key. |
+| 7.24 | *Superseded by 9.1–9.3: D-pad mode no longer passes keys to the site.* Menu → D-pad mode on, close the menu. (UI) | The pointer disappears. Arrows move the site's own highlight (or scroll the page if the site has none); OK activates the highlighted item. |
+| 7.25 | *Superseded by 9.1–9.3.* In D-pad mode, hold OK. | No scroll mode; the site gets the OK key. |
 | 7.26 | In D-pad mode, press Play/Pause on a page with a video. | The video pauses/resumes with the on-screen display, as in pointer mode. On a page with no video the key goes to the page. |
 | 7.27 | In D-pad mode, start a video full screen. | OK = play/pause, Left/Right = seek, Up = pointer over the video, as in 4.6–4.14. Back leaves full screen and you are back in D-pad mode (no pointer). |
 | 7.28 | In D-pad mode, press Back on a page. | Normal Back chain (site popup, history, exit toast). |
-| 7.29 | Turn D-pad mode off from the menu. | The pointer reappears where it was and works. |
-| 7.30 | Turn D-pad mode on, force-stop and relaunch. | The app starts in D-pad mode. |
+| 7.29 | *Superseded by 9.5–9.7: the menu toggle is per site now.* Turn D-pad mode off from the menu. | The pointer reappears where it was and works. |
+| 7.30 | *Superseded by 9.5–9.7.* Turn D-pad mode on, force-stop and relaunch. | The app starts in D-pad mode. |
 
 ### Settings
 
@@ -480,7 +480,7 @@ first page keeps that first page in history, so it takes one extra Back before H
 | 8.4 | On Theme, press Back. (UI) | Back to step 1 with D-pad still selected. |
 | 8.5 | On "Add your first site", press OK on the address field. | The keyboard opens with a URL layout; the field never opens the keyboard just by getting focus. |
 | 8.6 | Enter `youtube`, Open. (UI) | "That doesn't look like a website address…"; you stay on the step. |
-| 8.7 | Enter your site's address, leave Name empty, Open. (UI) | The site opens full screen in D-pad mode (no pointer). |
+| 8.7 | Enter your site's address, leave Name empty, Open. (UI) | The site opens full screen in D-pad mode (no pointer); *now with the highlight ring, see 9.8*. |
 | 8.8 | Press Back until the site has no history. (UI) | Home: one tile named after the site's domain, focused. The home screen is light. |
 | 8.9 | Force-stop and relaunch. | Home opens directly (no onboarding), light theme, D-pad mode still on. |
 | 8.10 | `pm clear`, launch, press Back on step 1. | The app closes. |
@@ -550,3 +550,67 @@ first page keeps that first page in history, so it takes one extra Back before H
 |---|-------|-----------------|
 | 8.45 | With Light chosen in onboarding, open the menu on a site and open Settings. | Menu panel and Settings are light and readable. The pointer and the video on-screen display keep their usual look over video. |
 | 8.46 | `pm clear`, choose System in onboarding. | The app follows the TV's system setting (on most TVs this means light). |
+
+## Milestone 9: D-pad spatial navigation
+
+Notes: use the physical remote. Good test pages: a news or video site with many links and
+thumbnails, a site with a cookie/consent popup, a long article, a page with an embedded
+(iframe) video player, and a search box. Cases covered by UI tests are marked (UI). Still run
+them once on the TV for feel.
+
+### Switching modes
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 9.1 | Open a site in Pointer mode. Menu → D-pad mode on, close the menu, press Down. (UI) | The pointer disappears. A ring highlights the link or button nearest to where the pointer was (the top-left corner if you never moved it). Nothing is clicked. |
+| 9.2 | Press the arrows around the page. (UI) | The ring jumps to the nearest item in that direction and slides smoothly. On grids and lists it moves row by row and column by column, never diagonally across the page. |
+| 9.3 | Hold OK about a second on a highlighted item. (UI) | Pointer mode: the pointer appears at the centre of that item, the ring disappears, nothing is clicked. Holding longer doesn't start scroll mode. |
+| 9.4 | Now in Pointer mode, hold OK. | Scroll mode, as in 6.x. Pointer behaviour is unchanged. |
+| 9.5 | Switch site A to D-pad. Go Home, open site B (never switched). Then open A again. (UI) | B opens with the pointer. A opens in D-pad mode. |
+| 9.6 | Force-stop and relaunch, open A. | Still D-pad mode. |
+| 9.7 | Settings → "D-pad by default" on. Add a new site and open it. (UI) | The new site opens in D-pad mode. A and B keep the modes you chose for them. |
+| 9.8 | `pm clear`, choose D-pad in onboarding, add a site. | The site opens in D-pad mode. The first arrow press shows the ring. |
+
+### Moving and scrolling
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 9.9 | On a page with a long grid or list of thumbnails, press Down repeatedly. (UI) | The ring moves item by item. The page scrolls to keep it visible, with some space below it (it doesn't sit on the screen edge). |
+| 9.10 | Hold Down. | The ring keeps stepping at a steady pace and stops as soon as you let go. It doesn't run on afterwards or skip items. |
+| 9.11 | Move along a horizontal row or carousel with Left/Right. | The ring moves along the visible items. The carousel's own arrow buttons can be highlighted and pressed. Items hidden by the carousel are skipped. |
+| 9.12 | On a long article, move past the last link into plain text with Down. (UI) | The page scrolls about a third of the screen per press. When the next link comes into view, the ring jumps to it. |
+| 9.13 | At the very bottom or top of a page with nothing further, press Down or Up. (UI) | Nothing happens. The ring stays, no error. |
+| 9.14 | From the first item of the content, press Up a few times. | The ring reaches the site's header and menu links. |
+| 9.15 | On a page whose layout changes while you look (lazy loading, a banner appearing). | The ring follows its item. If the item disappears, the next arrow press starts again from nearby. |
+| 9.16 | Open a link, so a new page loads. | No ring until you press an arrow. Then it shows near where it last was. |
+
+### OK
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 9.17 | Highlight a link and press OK. (UI) | It opens, exactly as a tap would. A short pulse on the ring shows the press. |
+| 9.18 | Highlight an inline video's play button (or the video) and press OK. | It plays, with sound. |
+| 9.19 | Highlight a search field and press OK. | The on-screen keyboard opens. Type, then close it with Done or Back. The arrows move the ring again (out of the field). |
+| 9.20 | Highlight a dropdown (`select`) and press OK. | The list opens. Pick an item with the arrows and OK. |
+| 9.21 | Scroll the highlighted item off screen (9.12), press OK. | Nothing is clicked. The ring reappears on a visible item. |
+| 9.22 | Highlight an embedded player from another site (iframe) and press OK. | The player gets a tap in its centre (usually starts playing). Its inner buttons need the pointer (hold OK). |
+
+### Popups
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 9.23 | Open a site that shows a cookie or consent popup, press arrows. (UI) | The ring stays inside the popup. Its buttons can be reached, and OK on "Accept" closes it. |
+| 9.24 | A popup with a long scrollable text: press Down past its last visible button. | The popup's text scrolls, not the page behind it. |
+| 9.25 | With a popup open, press Back. | The popup closes (6.18). The next arrow continues on the page near where the ring was. |
+| 9.26 | Click a link to another site so the "wants to open" dialog shows (5.8). | The dialog has focus and the ring doesn't move. Answer it, and the arrows move the ring again. |
+
+### With other features
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 9.27 | Start a video full screen from D-pad mode. | OK = play/pause, Left/Right = seek, Up = pointer over the video (4.6–4.14). Back leaves full screen, and you're in D-pad mode with the ring where it was. |
+| 9.28 | Press Play/Pause in D-pad mode on a page with a video. | The video pauses and resumes with the on-screen display (as 7.26). |
+| 9.29 | Hold Back in D-pad mode. | The menu opens and the arrows move in the menu. Close it, and the ring is still there and moves again. |
+| 9.30 | Zoom 150 % (menu), then navigate and press OK. | The ring lines up with the items, and OK opens the highlighted one. |
+| 9.31 | Desktop site on, navigate and press OK. | Same as 9.30. |
+| 9.32 | A site with its own TV/keyboard navigation (e.g. a "TV" version of a video site). | The ring navigates its links and buttons. If that is awkward on a site, hold OK for the pointer. |

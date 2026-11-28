@@ -1,5 +1,6 @@
 package com.umuieme.videowebbrowser.data.sites
 
+import com.umuieme.videowebbrowser.data.NavigationMode
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -37,6 +38,15 @@ class SitesRepositoryTest {
         val b = repository.add("B", "https://b.com")
         repository.delete(b.id)
         assertEquals(1, repository.add("C", "https://c.com").position)
+    }
+
+    @Test
+    fun `setNavigationMode stores the mode name and touches nothing else`() = runTest {
+        val a = repository.add("A", "https://a.com")
+        repository.setNavigationMode(a.id, NavigationMode.DPad)
+        assertEquals(a.copy(navigationMode = "DPad"), repository.site(a.id))
+        repository.setNavigationMode(a.id, NavigationMode.Pointer)
+        assertEquals(a.copy(navigationMode = "Pointer"), repository.site(a.id))
     }
 
     @Test

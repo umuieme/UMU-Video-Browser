@@ -1,6 +1,7 @@
-// Shared helpers for finding site popups (modals). Not run on its own: PageScripts places this
-// file and one entry script (scroll-locator.js or close-modal.js) inside one function wrapper,
-// so these declarations stay private to that call and never touch the page's globals.
+// Shared helpers: finding site popups (modals), visibility tests and scrollability. Not run on
+// its own: PageScripts places this file and one entry script (scroll-locator.js, close-modal.js
+// or spatial-nav.js) inside one function wrapper, so these declarations stay private to that
+// call and never touch the page's globals.
 
 // Common markers of an open popup: native <dialog>, ARIA dialogs, and the class names used by
 // Bootstrap (.show / .in), Foundation and many hand-made popups (.open / .active).
@@ -58,4 +59,30 @@ function vwbTopModal() {
     best = el; // Later in document order paints above earlier ones with equal stacking.
   }
   return best;
+}
+
+// The parent in the flat tree: steps out of a shadow DOM to its host.
+function vwbParentOf(el) {
+  if (el.parentElement) return el.parentElement;
+  var root = el.getRootNode && el.getRootNode();
+  return root && root.host ? root.host : null;
+}
+
+// Can this element scroll further in the direction (dx, dy each -1, 0 or +1; positive =
+// right/down)? Only elements with a scrollable overflow style count, so the document itself
+// (overflow: visible) needs its own test.
+function vwbCanScroll(el, dx, dy) {
+  function scrollableStyle(value) {
+    return value === 'auto' || value === 'scroll' || value === 'overlay';
+  }
+  var style = getComputedStyle(el);
+  if (dy !== 0 && scrollableStyle(style.overflowY) && el.scrollHeight > el.clientHeight + 1) {
+    if (dy > 0 ? el.scrollTop + el.clientHeight < el.scrollHeight - 1 : el.scrollTop > 0) return true;
+  }
+  if (dx !== 0 && scrollableStyle(style.overflowX) && el.scrollWidth > el.clientWidth + 1) {
+    // Math.abs: in right-to-left layouts scrollLeft runs from 0 down to negative values.
+    var left = Math.abs(el.scrollLeft);
+    if (dx > 0 ? left + el.clientWidth < el.scrollWidth - 1 : left > 0) return true;
+  }
+  return false;
 }

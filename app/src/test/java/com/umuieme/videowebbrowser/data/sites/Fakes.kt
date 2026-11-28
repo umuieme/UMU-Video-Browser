@@ -39,6 +39,8 @@ class FakeSiteDao : SiteDao {
     override suspend fun updateFavicon(id: Long, updatedAt: Long?, sizePx: Int?) =
         change(id) { it.copy(faviconUpdatedAt = updatedAt, faviconSizePx = sizePx) }
 
+    override suspend fun updateNavigationMode(id: Long, mode: String?) = change(id) { it.copy(navigationMode = mode) }
+
     override suspend fun updatePosition(id: Long, position: Int) = change(id) { it.copy(position = position) }
 
     private fun change(id: Long, transform: (Site) -> Site) {

@@ -114,6 +114,31 @@ class SiteDaoTest {
     }
 
     @Test
+    fun updateNavigationModeRoundTrip() = runBlocking {
+        val id = dao.insert(site("A", "https://a.com", 0))
+        assertNull(dao.get(id)?.navigationMode)
+
+        dao.updateNavigationMode(id, "DPad")
+        assertEquals("DPad", dao.get(id)?.navigationMode)
+        assertEquals("A", dao.get(id)?.name)
+
+        dao.updateNavigationMode(id, "Pointer")
+        assertEquals("Pointer", dao.get(id)?.navigationMode)
+
+        dao.updateNavigationMode(id, null)
+        assertNull(dao.get(id)?.navigationMode)
+    }
+
+    @Test
+    fun updateNavigationModeOnlyTouchesThatSite() = runBlocking {
+        val a = dao.insert(site("A", "https://a.com", 0))
+        val b = dao.insert(site("B", "https://b.com", 1))
+        dao.updateNavigationMode(a, "DPad")
+        assertEquals("DPad", dao.get(a)?.navigationMode)
+        assertNull(dao.get(b)?.navigationMode)
+    }
+
+    @Test
     fun updateReplacesTheRow() = runBlocking {
         val id = dao.insert(site("A", "https://a.com", 0))
         dao.update(dao.get(id)!!.copy(name = "Renamed"))

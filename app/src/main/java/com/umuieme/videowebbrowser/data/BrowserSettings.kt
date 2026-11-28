@@ -4,7 +4,7 @@ package com.umuieme.videowebbrowser.data
  * The user's browsing options, stored in DataStore and applied live.
  *
  * @param desktopMode send a desktop Chrome user agent instead of the WebView default.
- * @param dpadMode pass arrows and OK to the page instead of driving the pointer.
+ * @param dpadMode the default navigation mode for sites without their own saved one (true = D-pad, false = pointer).
  * @param zoomPercent page zoom, always one of [ZoomLevels.LEVELS].
  */
 data class BrowserSettings(

@@ -44,6 +44,10 @@ interface SiteDao {
     @Query("UPDATE sites SET faviconUpdatedAt = :updatedAt, faviconSizePx = :sizePx WHERE id = :id")
     suspend fun updateFavicon(id: Long, updatedAt: Long?, sizePx: Int?)
 
+    /** Stores how the remote works on this site: `"Pointer"`, `"DPad"`, or null for the default. */
+    @Query("UPDATE sites SET navigationMode = :mode WHERE id = :id")
+    suspend fun updateNavigationMode(id: Long, mode: String?)
+
     @Query("UPDATE sites SET position = :position WHERE id = :id")
     suspend fun updatePosition(id: Long, position: Int)
 

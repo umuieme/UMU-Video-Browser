@@ -93,8 +93,8 @@ fun SettingsScreen(
             }
             item {
                 ToggleRow(
-                    title = stringResource(R.string.menu_dpad_mode),
-                    subtitle = stringResource(R.string.menu_dpad_mode_summary),
+                    title = stringResource(R.string.settings_dpad_default),
+                    subtitle = stringResource(R.string.settings_dpad_default_summary),
                     checked = settings.dpadMode,
                     onToggle = actions.onDPadMode,
                     modifier = Modifier.testTag(UiTags.SETTINGS_DPAD),

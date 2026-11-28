@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -31,6 +32,8 @@ import com.umuieme.videowebbrowser.browser.media.MediaRoute
 import com.umuieme.videowebbrowser.browser.media.MediaRouter
 import com.umuieme.videowebbrowser.browser.media.NativeMediaKeyFallback
 import com.umuieme.videowebbrowser.browser.scroll.ScrollTarget
+import com.umuieme.videowebbrowser.browser.spatial.SpatialNavDriver
+import com.umuieme.videowebbrowser.data.NavigationMode
 import com.umuieme.videowebbrowser.input.Direction
 import com.umuieme.videowebbrowser.input.Edge
 import com.umuieme.videowebbrowser.input.InputCommand
@@ -62,12 +65,17 @@ private const val SCROLL_TAG = "VWB-Scroll"
 
 /**
  * Remote control for the browser screen while the page is shown: takes keys from [keyRouter],
- * runs the input state machine, moves and draws the pointer, injects clicks/hover/scrolling,
- * sends media commands, and owns the mode-specific steps of the Back chain.
+ * runs the input state machine, moves and draws the pointer (Pointer mode) or drives the
+ * highlight ring (D-pad mode, see [SpatialNavDriver]), injects clicks/hover/scrolling, sends
+ * media commands, and owns the mode-specific steps of the Back chain.
  *
  * The injection target is the full-screen video view while one is showing, otherwise
  * [webView]. Leaving composition unregisters the key handler and the Back callbacks, so other
  * screens keep normal focus navigation.
+ *
+ * @param dpadMode true for D-pad navigation, false for the pointer; follows the site's mode.
+ * @param onNavigationModeChange the user switched mode with the remote (hold OK in D-pad mode);
+ *   the caller stores it for the site.
  */
 @Composable
 fun RemoteInputLayer(
@@ -79,13 +87,16 @@ fun RemoteInputLayer(
     keyRouter: KeyRouter,
     pageScripts: PageScripts,
     dpadMode: Boolean,
+    onNavigationModeChange: (NavigationMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
+    // Read through the State, so the long-lived session always calls the latest callback.
+    val currentOnNavigationModeChange by rememberUpdatedState(onNavigationModeChange)
     val session = remember(state, mediaController) {
         InputSession(
             state, RemoteInputController(), InputInjector(), mediaController, osd, fullscreen, scope, webView,
-            pageScripts,
+            pageScripts, onNavigationModeChange = { currentOnNavigationModeChange(it) },
         )
     }
     val fullscreenView = fullscreen.current?.view
@@ -99,6 +110,7 @@ fun RemoteInputLayer(
         onDispose {
             keyRouter.unregister(session)
             session.resetInput()
+            session.spatial.release()
             session.injector.release()
         }
     }
@@ -207,9 +219,13 @@ private class InputSession(
     private val scope: CoroutineScope,
     private val webView: WebView,
     private val scripts: PageScripts,
+    private val onNavigationModeChange: (NavigationMode) -> Unit,
 ) : KeyHandler {
 
     var density = 1f
+
+    /** D-pad mode's page side: the highlight ring, its moves and taps. */
+    val spatial = SpatialNavDriver(webView, injector, scripts, scope)
 
     private val router = MediaRouter(media, NativeMediaKeyFallback { injector.target })
 
@@ -278,6 +294,9 @@ private class InputSession(
 
     fun setDPadMode(enabled: Boolean) {
         apply(controller.setDPadMode(enabled))
+        // Also when nothing changed here: this layer is created anew after the menu, and a ring
+        // left on the page by the D-pad mode the site just left must go.
+        if (!enabled) spatial.clear()
     }
 
     fun onFullscreenChanged(showing: Boolean) {
@@ -355,8 +374,10 @@ private class InputSession(
             when (command) {
                 is InputCommand.DirectionsChanged -> onDirectionsChanged(command)
                 InputCommand.Click -> onClick()
-                // Entering D-pad mode hides the pointer instead; the page has its own highlight.
-                is InputCommand.ModeChanged -> if (command.mode != InputMode.DPad) reveal()
+                is InputCommand.ModeChanged -> onModeChanged(command.mode)
+                is InputCommand.SpatialMove -> spatial.move(command.direction, command.isRepeat)
+                InputCommand.SpatialActivate -> spatial.activate()
+                InputCommand.PointerModeChosen -> onPointerModeChosen()
                 is InputCommand.ScrollGestureStarted -> startScrollGesture(command.held)
                 is InputCommand.Media -> if (!onMedia(command.action)) passThrough = true
                 is InputCommand.PointerVisibility -> if (command.visible) showPointerOverVideo() else hidePointer()
@@ -369,6 +390,37 @@ private class InputSession(
         if (controller.mode != InputMode.Scroll) abandonScrollGesture()
         if (controller.mode == InputMode.DPad && state.visible) hidePointer()
         return passThrough
+    }
+
+    /** The D-pad hides the pointer (the ring is its cursor); the other modes show it. */
+    private fun onModeChanged(mode: InputMode) {
+        if (mode != InputMode.DPad) {
+            reveal()
+            return
+        }
+        // The first ring press starts from where the pointer was, if it was ever used; a pointer
+        // still resting at its initial screen centre says nothing, so the driver keeps top-left.
+        state.bounds?.takeIf { state.activityCount > 0 }?.let { bounds ->
+            if (bounds.width > 0f && bounds.height > 0f) {
+                spatial.setAnchor(state.position.x / bounds.width, state.position.y / bounds.height)
+            }
+        }
+    }
+
+    /**
+     * Hold OK in D-pad mode: the pointer takes over at the highlighted item (if one is visible),
+     * the ring goes, and the site remembers the pointer.
+     */
+    private fun onPointerModeChosen() {
+        spatial.currentCentre { centre ->
+            val bounds = state.bounds
+            if (centre != null && bounds != null) {
+                state.position = Vec2(centre.fx * bounds.width, centre.fy * bounds.height)
+            }
+            reveal()
+        }
+        spatial.clear()
+        onNavigationModeChange(NavigationMode.Pointer)
     }
 
     /** Returns false when nothing handled the action (the key should pass through). */
