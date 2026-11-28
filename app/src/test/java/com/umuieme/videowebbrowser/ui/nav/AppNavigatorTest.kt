@@ -93,4 +93,16 @@ class AppNavigatorTest {
     fun `toHome without Home becomes just Home`() {
         assertEquals(listOf(AppRoute.Home), AppNavigator.toHome(listOf(AppRoute.Onboarding)))
     }
+
+    @Test
+    fun `replayOnboarding keeps Home underneath`() {
+        assertEquals(
+            listOf(AppRoute.Home, AppRoute.Onboarding),
+            AppNavigator.replayOnboarding(listOf(AppRoute.Home, AppRoute.Settings)),
+        )
+        assertEquals(
+            listOf(AppRoute.Home, AppRoute.Onboarding),
+            AppNavigator.replayOnboarding(listOf(AppRoute.Home, AppRoute.Browser(1, "x"))),
+        )
+    }
 }

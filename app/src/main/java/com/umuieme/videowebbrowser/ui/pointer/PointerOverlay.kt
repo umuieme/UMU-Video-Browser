@@ -12,8 +12,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
+import com.umuieme.videowebbrowser.ui.UiTags
 
 /** Pointer look, in dp. A 1080p TV UI is ~960 × 540 dp, so 30 dp is ~5.5% of screen height. */
 private object PointerStyle {
@@ -42,6 +47,14 @@ private val ARROW_POINTS = listOf(
 )
 private const val ARROW_DESIGN_HEIGHT = 17.2f
 
+/** What UI tests can read from the overlay: whether the pointer is shown and its tip in dp. */
+data class PointerReading(val visible: Boolean, val xDp: Float, val yDp: Float)
+
+/** Semantics key of the overlay's [PointerReading]. Evaluated in the semantics phase, so it never recomposes. */
+val PointerReadingKey = SemanticsPropertyKey<PointerReading>("PointerReading")
+
+private var SemanticsPropertyReceiver.pointerReading by PointerReadingKey
+
 /**
  * Draws the pointer, its click ring and (in scroll mode) the scroll ring above the WebView.
  *
@@ -58,6 +71,8 @@ private const val ARROW_DESIGN_HEIGHT = 17.2f
 fun PointerOverlay(state: PointerState, modifier: Modifier = Modifier) {
     Spacer(
         modifier = modifier
+            .testTag(UiTags.POINTER)
+            .semantics { pointerReading = PointerReading(state.visible && state.alpha.value > 0f, state.position.x, state.position.y) }
             .graphicsLayer { alpha = state.alpha.value }
             .drawWithCache {
                 val scale = PointerStyle.HEIGHT.toPx() / ARROW_DESIGN_HEIGHT

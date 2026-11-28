@@ -1,7 +1,14 @@
 package com.umuieme.videowebbrowser.ui
 
+import com.umuieme.videowebbrowser.data.NavigationMode
+import com.umuieme.videowebbrowser.data.SearchEngine
+import com.umuieme.videowebbrowser.data.ThemeMode
+
 /** Compose test tags, so UI tests find elements without depending on translated text. */
 object UiTags {
+    /** The pointer overlay; its semantics carry a PointerReading. */
+    const val POINTER = "pointer"
+
     const val MENU = "menu"
     const val MENU_BACK = "menu_back"
     const val MENU_FORWARD = "menu_forward"
@@ -21,13 +28,33 @@ object UiTags {
 
     const val SETTINGS = "settings"
     const val SETTINGS_DESKTOP = "settings_desktop"
-    const val SETTINGS_DPAD = "settings_dpad"
+    const val SETTINGS_LIST = "settings_list"
+    const val SETTINGS_THEME = "settings_theme"
+    const val SETTINGS_FORCE_DARK = "settings_force_dark"
+    const val SETTINGS_DEFAULT_MODE = "settings_default_mode"
+    const val SETTINGS_SEARCH_ENGINE = "settings_search_engine"
+    const val SETTINGS_AD_BLOCKING = "settings_ad_blocking"
+    const val SETTINGS_CLEAR_HISTORY = "settings_clear_history"
+    const val SETTINGS_CLEAR_COOKIES = "settings_clear_cookies"
+    const val SETTINGS_CLEAR_CACHE = "settings_clear_cache"
+    const val SETTINGS_CLEAR_CONFIRM = "settings_clear_confirm"
+    const val SETTINGS_CLEAR_KEEP = "settings_clear_keep"
+    const val SETTINGS_REPLAY_ONBOARDING = "settings_replay_onboarding"
     const val SETTINGS_ZOOM_OUT = "settings_zoom_out"
     const val SETTINGS_ZOOM_VALUE = "settings_zoom_value"
     const val SETTINGS_ZOOM_IN = "settings_zoom_in"
     const val SETTINGS_NO_SITES = "settings_no_sites"
     const val SETTINGS_REMOVE = "settings_remove"
     const val SETTINGS_KEEP = "settings_keep"
+
+    /** Option [mode] of the Theme row. */
+    fun settingsTheme(mode: ThemeMode) = "settings_theme_${mode.name}"
+
+    /** Option [mode] of the Default navigation mode row. */
+    fun settingsMode(mode: NavigationMode) = "settings_mode_${mode.name}"
+
+    /** Option [engine] of the Search engine row. */
+    fun settingsEngine(engine: SearchEngine) = "settings_engine_${engine.name}"
 
     /** Row of an always-allowed domain. */
     fun settingsDomain(domain: String) = "settings_domain_$domain"
@@ -44,6 +71,7 @@ object UiTags {
     const val ONBOARDING_NAME = "onboarding_name"
     const val ONBOARDING_ERROR = "onboarding_error"
     const val ONBOARDING_OPEN = "onboarding_open"
+    const val ONBOARDING_DONE = "onboarding_done"
 
     const val HOME = "home"
     const val HOME_ADD = "home_add"

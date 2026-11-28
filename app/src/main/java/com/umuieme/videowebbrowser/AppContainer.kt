@@ -5,7 +5,10 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
+import com.umuieme.videowebbrowser.browser.BrowsingDataCleaner
 import com.umuieme.videowebbrowser.browser.PageScripts
+import com.umuieme.videowebbrowser.browser.WebDarkening
+import com.umuieme.videowebbrowser.browser.WebViewDataCleaner
 import com.umuieme.videowebbrowser.browser.policy.AdBlocker
 import com.umuieme.videowebbrowser.browser.policy.AdBlockerHolder
 import com.umuieme.videowebbrowser.data.SettingsRepository
@@ -72,6 +75,12 @@ class AppContainer(private val context: Context) {
 
     /** On-demand page scripts (scroll locator, close popup), shared by Back handling and scroll mode. */
     val pageScripts: PageScripts by lazy { PageScripts(context.assets) }
+
+    /** Clears cookies, site storage and the cache for Settings. */
+    val browsingDataCleaner: BrowsingDataCleaner by lazy { WebViewDataCleaner(context.applicationContext) }
+
+    /** Whether the installed WebView can darken pages; decides if the Force dark row is usable. */
+    val forceDarkSupported: Boolean by lazy { WebDarkening.isSupported() }
 
     /** Empty until [loadAdBlocklist] finishes; WebView clients treat empty as "block nothing". */
     val adBlockerHolder = AdBlockerHolder()

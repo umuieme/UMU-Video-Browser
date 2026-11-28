@@ -10,7 +10,7 @@ The site URL is chosen at first run; nothing is hardcoded.
 
 ## Status
 
-In development. Milestones 1–10 are done:
+All eleven milestones are done:
 
 | # | Milestone | Status |
 |---|-----------|--------|
@@ -24,7 +24,7 @@ In development. Milestones 1–10 are done:
 | 8 | Onboarding, sites and home screen: first-run setup, home grid of sites, resume last page | Done |
 | 9 | D-pad spatial navigation | Done |
 | 10 | Address bar, history, bookmarks | Done |
-| 11 | Settings additions and polish | Planned |
+| 11 | Settings additions and polish | Done |
 
 ### Remote controls so far
 
@@ -48,8 +48,8 @@ Existing installs keep their saved site as the first tile.
 ### Address bar, history and bookmarks
 
 The address bar (menu, or the **Search or type address** button on the home grid) takes a web
-address or a search. Text that isn't an address is searched on Google (the engine becomes a setting
-in Milestone 11). While you type it suggests matching bookmarks and history pages, and the keyboard
+address or a search. Text that isn't an address is searched with the engine chosen in Settings
+(DuckDuckGo, Google, Bing or Brave Search; DuckDuckGo until you choose). While you type it suggests matching bookmarks and history pages, and the keyboard
 opens at once. Only http and https addresses are accepted.
 
 An address you open stays in the page you are on when it belongs to the same site. If it belongs to
@@ -68,16 +68,31 @@ things, picking the nearest one in that direction (the W3C CSS Spatial Navigatio
 scrolls to keep the ring in view, and while a site popup is open the ring stays inside it. Where
 there is nothing to jump to, the page (or the popup) scrolls instead. OK taps the highlighted item
 like a finger would, and holding OK switches to the pointer. Each site remembers whether you last
-used the pointer or the D-pad; sites you haven't switched follow "D-pad by default" in Settings.
+used the pointer or the D-pad; sites you haven't switched follow the "Default navigation mode" in Settings.
 
 ### Settings
 
 The app menu (hold Back) has the browser controls (**Back**, **Forward**, **Refresh**, **Home**),
 the screens above (**Address bar**, **Bookmark page**, **Bookmarks**, **History**), **Switch mode**
 (pointer or D-pad for the current site, see below), **Site start page**, page **zoom** (50 % to
-200 %), **Desktop site** (sends a desktop Chrome user agent) and **Settings**. The Settings screen
-adds the "Always allow" list (with remove) and the app version.
-Everything is stored on the device and applied on the next launch.
+200 %), **Desktop site** (sends a desktop Chrome user agent) and **Settings**.
+
+**Settings** has, in sections:
+
+- **Appearance**: theme (Dark, Light or System) and **Force dark websites**, which darkens pages
+  that have no dark theme of their own (needs a current Android System WebView; the row is disabled
+  otherwise). Pages are always told that dark is preferred, so sites with their own dark theme use it.
+- **Playback and browsing**: the default navigation mode for sites you haven't switched, the search
+  engine, **Block ads** (only the ad-domain list; pop-up, redirect and `intent:` blocking always
+  stay on), Desktop site and page zoom.
+- **Always-allowed sites**, with confirmed removal.
+- **Clear browsing data**: history, cookies and site data, and the cache, each with a confirmation.
+  Bookmarks, sites, settings and the allowlist are never touched.
+- **About**: **Run setup again** (the first-run steps over your existing sites, with the last step
+  optional) and the version.
+
+Everything is stored on the device. Android's backup keeps the sites, history, bookmarks, icons and
+settings, and leaves out WebView data such as logins.
 
 If the site won't load, the error screen offers **Retry** and **All sites**.
 

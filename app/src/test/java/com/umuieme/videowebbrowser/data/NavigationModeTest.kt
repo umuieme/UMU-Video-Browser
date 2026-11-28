@@ -16,13 +16,15 @@ class NavigationModeTest {
 
     @Test
     fun `a site's own mode wins over the default`() {
-        assertEquals(NavigationMode.Pointer, NavigationMode.effective(NavigationMode.Pointer, defaultDPad = true))
-        assertEquals(NavigationMode.DPad, NavigationMode.effective(NavigationMode.DPad, defaultDPad = false))
+        assertEquals(NavigationMode.Pointer, NavigationMode.effective(NavigationMode.Pointer, NavigationMode.DPad))
+        assertEquals(NavigationMode.DPad, NavigationMode.effective(NavigationMode.DPad, NavigationMode.Pointer))
+        assertEquals(NavigationMode.DPad, NavigationMode.effective(NavigationMode.DPad, NavigationMode.DPad))
+        assertEquals(NavigationMode.Pointer, NavigationMode.effective(NavigationMode.Pointer, NavigationMode.Pointer))
     }
 
     @Test
     fun `a site without a mode follows the default`() {
-        assertEquals(NavigationMode.DPad, NavigationMode.effective(null, defaultDPad = true))
-        assertEquals(NavigationMode.Pointer, NavigationMode.effective(null, defaultDPad = false))
+        assertEquals(NavigationMode.DPad, NavigationMode.effective(null, NavigationMode.DPad))
+        assertEquals(NavigationMode.Pointer, NavigationMode.effective(null, NavigationMode.Pointer))
     }
 }

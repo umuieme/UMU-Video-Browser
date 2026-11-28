@@ -164,6 +164,26 @@ function vwbDropNested(items) {
   return items.filter(function (item) { return !dropped.has(item); });
 }
 
+// ---- Focus trap --------------------------------------------------------------------------
+// vwbTopModal() (shared with Back and scroll mode) finds anything that looks like a popup,
+// including small role=dialog widgets such as a chat bubble or a toast. Back may close those, but
+// the ring must not be trapped inside them: it could never reach the page again. So spatial
+// navigation traps only for a popup that says it is modal (a modal <dialog> or aria-modal="true")
+// or that covers a large part of the viewport, which is how hand-made consent popups look.
+var VWB_TRAP_MIN_VIEWPORT_SHARE = 0.3;
+
+// The popup the ring is confined to, or null for the whole page.
+function vwbFocusTrapScope() {
+  var modal = vwbTopModal();
+  if (!modal) return null;
+  var isModalDialog = false;
+  try { isModalDialog = modal.matches(':modal'); } catch (e) { /* :modal needs a newer WebView */ }
+  if (isModalDialog || modal.getAttribute('aria-modal') === 'true') return modal;
+  var v = vwbVisibleRect(modal);
+  var area = v ? (v.right - v.left) * (v.bottom - v.top) : 0;
+  return area >= VWB_TRAP_MIN_VIEWPORT_SHARE * window.innerWidth * window.innerHeight ? modal : null;
+}
+
 // All items on screen within `modal` (or the whole page when null), in document order.
 function vwbCollectCandidates(modal, host) {
   var vw = window.innerWidth, vh = window.innerHeight;
@@ -171,6 +191,8 @@ function vwbCollectCandidates(modal, host) {
   var onScreen = 0;
   vwbScanElements().forEach(function (el) {
     if (el === host || onScreen >= VWB_MAX_SCANNED) return;
+    // A page-wide click handler on <html> or <body> would otherwise become a page-sized first stop.
+    if (el === document.documentElement || el === document.body) return;
     var r = el.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return;
     if (r.bottom <= 0 || r.right <= 0 || r.top >= vh || r.left >= vw) return;
@@ -331,7 +353,7 @@ function vwbLiveCurrent(state, modal) {
 // ---- Entry points ------------------------------------------------------------------------
 function vwbSpatialQuery(args) {
   var state = vwbSpatialState();
-  var modal = vwbTopModal();
+  var modal = vwbFocusTrapScope();
   var current = vwbLiveCurrent(state, modal);
   if (current) vwbPlaceRing(state, false); // Catches layout changes that fired no scroll event.
 
@@ -378,7 +400,7 @@ function vwbSpatialFocus(args) {
     else el.style.removeProperty('scroll-margin');
   }
 
-  vwbEnsureRing(state, vwbRingParent(vwbTopModal()));
+  vwbEnsureRing(state, vwbRingParent(vwbFocusTrapScope()));
   vwbPlaceRing(state, true);
   vwbTrackRing(state);
   return vwbRectWithViewport(el);
@@ -386,7 +408,7 @@ function vwbSpatialFocus(args) {
 
 function vwbSpatialCurrent(args) {
   var state = vwbSpatialState();
-  var modal = vwbTopModal();
+  var modal = vwbFocusTrapScope();
   var el = vwbLiveCurrent(state, modal);
   // Covered (a popup opened over it) counts as gone: tapping its centre would hit the popup.
   if (!el || !vwbIsVisible(el) || !vwbIsReachable(el)) return null;

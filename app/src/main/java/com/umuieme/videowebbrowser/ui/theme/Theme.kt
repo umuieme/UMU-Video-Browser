@@ -10,7 +10,15 @@ import com.umuieme.videowebbrowser.data.ThemeMode
 /**
  * App-wide Compose for TV theme. Dark is the default (less glare in a dim room); the user can
  * pick Light, or System to follow the TV's own setting. Many TVs report "not dark", so System
- * often means Light. Overlays drawn over video (pointer, video display) keep fixed colours.
+ * often means Light.
+ *
+ * Every screen takes its colours from [MaterialTheme.colorScheme], so Dark and Light stay in step.
+ * The exceptions are fixed on purpose because they are drawn over the page or video: the shared
+ * ones live in [OverlayColors] (panel scrim, "Blocked" hint, ask-dialog scrim, video display) and
+ * the pointer keeps its own constants in `ui/pointer/PointerOverlay.kt`.
+ *
+ * This theme is for the app's own UI only. WebView pages are always told "dark preferred" (see
+ * `themes.xml` and `WebDarkening`), whatever is chosen here.
  */
 @Composable
 fun VideoWebBrowserTheme(themeMode: ThemeMode = ThemeMode.Dark, content: @Composable () -> Unit) {

@@ -110,7 +110,7 @@ class SpatialNavigationTest : BrowserTestHarness() {
         waitUntil("menu closed") { !nodeExists(UiTags.MENU) }
         openMenu()
         assertNull(siteMode(b))
-        assertFalse(runBlocking { repository.browserSettings.first() }.dpadMode)
+        assertEquals(NavigationMode.Pointer, runBlocking { repository.browserSettings.first() }.defaultNavigationMode)
 
         // Back to Home through the menu, then open B (never switched): the pointer, so the arrows don't highlight.
         compose.onNodeWithTag(UiTags.MENU_HOME).performSemanticsAction(SemanticsActions.OnClick)
@@ -139,7 +139,7 @@ class SpatialNavigationTest : BrowserTestHarness() {
     // 6
     @Test
     fun sitesWithoutAModeFollowTheGlobalDefault() {
-        runBlocking { repository.setDPadMode(true) }
+        runBlocking { repository.setDefaultNavigationMode(NavigationMode.DPad) }
         val id = launchOnSite()
         assertNull(siteMode(id))
         loadFixture("spatial-grid")

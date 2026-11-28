@@ -37,13 +37,14 @@ class FileFaviconStore(context: Context) : FaviconStore {
         val target = file(siteId)
         // Written to a temp file and renamed, so a tile never decodes a half-written icon.
         val temp = File(directory, "$siteId.png.tmp")
-        try {
-            temp.outputStream().use { out -> icon.scaledDown().compress(Bitmap.CompressFormat.PNG, 100, out) }
-            temp.renameTo(target)
+        val saved = try {
+            val compressed = temp.outputStream().use { out -> icon.scaledDown().compress(Bitmap.CompressFormat.PNG, 100, out) }
+            compressed && temp.renameTo(target)
         } catch (_: IOException) {
-            temp.delete()
             false
         }
+        if (!saved) temp.delete()
+        saved
     }
 
     override suspend fun delete(siteId: Long) {

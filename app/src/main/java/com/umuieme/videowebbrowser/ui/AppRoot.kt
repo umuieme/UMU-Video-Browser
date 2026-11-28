@@ -45,6 +45,7 @@ private const val TRANSITION_MS = 150
  * default saveable-state decorator.
  *
  * @param faviconFile where a site's icon is stored, for the Home tiles.
+ * @param forceDarkSupported whether the installed WebView can darken pages (the Settings row is disabled if not).
  */
 @Composable
 fun AppRoot(
@@ -52,6 +53,7 @@ fun AppRoot(
     adBlockerHolder: AdBlockerHolder,
     pageScripts: PageScripts,
     faviconFile: (siteId: Long) -> File,
+    forceDarkSupported: Boolean,
     viewModel: BrowserViewModel = viewModel(factory = BrowserViewModel.Factory),
 ) {
     // Collects only while the Activity is at least STARTED, so nothing runs in the background.
@@ -60,10 +62,16 @@ fun AppRoot(
     val settingsActions = remember(viewModel) {
         SettingsActions(
             onDesktopMode = viewModel::setDesktopMode,
-            onDPadMode = viewModel::setDPadMode,
             onZoomIn = viewModel::zoomIn,
             onZoomOut = viewModel::zoomOut,
             onZoomReset = viewModel::resetZoom,
+            onThemeMode = viewModel::setThemeMode,
+            onDefaultNavigationMode = viewModel::setDefaultNavigationMode,
+            onSearchEngine = viewModel::setSearchEngine,
+            onForceDark = viewModel::setForceDark,
+            onAdBlocking = viewModel::setAdBlocking,
+            onClearData = viewModel::clearData,
+            onReplayOnboarding = viewModel::replayOnboarding,
         )
     }
 
@@ -82,12 +90,14 @@ fun AppRoot(
                     entryProvider = entryProvider {
                         entry<AppRoute.Onboarding> {
                             OnboardingScreen(
-                                dpadMode = state.settings.dpadMode,
+                                navigationMode = state.settings.defaultNavigationMode,
                                 themeMode = state.themeMode,
                                 error = state.onboardingError,
-                                onChooseDpad = viewModel::chooseNavigationMode,
-                                onChooseTheme = viewModel::chooseTheme,
+                                replay = AppRoute.Home in state.backStack,
+                                onChooseMode = viewModel::chooseNavigationMode,
+                                onChooseTheme = viewModel::setThemeMode,
                                 onFinish = viewModel::finishOnboarding,
+                                onDone = viewModel::finishReplay,
                                 onInputChanged = viewModel::clearOnboardingError,
                             )
                         }
@@ -137,7 +147,7 @@ fun AppRoot(
                                 adBlockerHolder = adBlockerHolder,
                                 pageScripts = pageScripts,
                                 browserSettings = state.settings,
-                                navigationMode = NavigationMode.effective(chosenMode, state.settings.dpadMode),
+                                navigationMode = NavigationMode.effective(chosenMode, state.settings.defaultNavigationMode),
                                 onNavigationModeChange = { viewModel.setSiteNavigationMode(route.siteId, it) },
                                 overlay = state.overlay,
                                 settingsActions = settingsActions,
@@ -149,6 +159,9 @@ fun AppRoot(
                             when (state.overlay) {
                                 AppOverlay.Settings -> SettingsScreen(
                                     settings = state.settings,
+                                    themeMode = state.themeMode,
+                                    forceDarkSupported = forceDarkSupported,
+                                    clearedData = state.clearedData,
                                     allowedDomains = sitePermissions.allowlist,
                                     actions = settingsActions,
                                     onRemoveDomain = viewModel::removeAllowedDomain,
@@ -156,6 +169,7 @@ fun AppRoot(
                                 )
                                 AppOverlay.AddressBar -> AddressBarScreen(
                                     initialText = state.currentUrl.orEmpty(),
+                                    searchEngine = state.settings.searchEngine,
                                     suggestions = state.addressSuggestions,
                                     error = state.addressError,
                                     onQueryChanged = viewModel::onAddressQueryChanged,
@@ -193,6 +207,7 @@ fun AppRoot(
                         entry<AppRoute.AddressBar> {
                             AddressBarScreen(
                                 initialText = "",
+                                searchEngine = state.settings.searchEngine,
                                 suggestions = state.addressSuggestions,
                                 error = state.addressError,
                                 onQueryChanged = viewModel::onAddressQueryChanged,
@@ -223,6 +238,9 @@ fun AppRoot(
                         entry<AppRoute.Settings> {
                             SettingsScreen(
                                 settings = state.settings,
+                                themeMode = state.themeMode,
+                                forceDarkSupported = forceDarkSupported,
+                                clearedData = state.clearedData,
                                 allowedDomains = sitePermissions.allowlist,
                                 actions = settingsActions,
                                 onRemoveDomain = viewModel::removeAllowedDomain,

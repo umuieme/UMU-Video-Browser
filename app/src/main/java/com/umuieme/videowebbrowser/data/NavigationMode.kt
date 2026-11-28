@@ -10,10 +10,10 @@ enum class NavigationMode {
         fun fromStored(value: String?): NavigationMode? = entries.firstOrNull { it.name == value }
 
         /**
-         * The mode a site uses: its own saved [siteMode], or when it has none the global default
-         * ([defaultDPad] = the "D-pad by default" setting).
+         * The mode a site uses: its own saved [siteMode], or when it has none the global [default]
+         * (the "Default navigation mode" setting).
          */
-        fun effective(siteMode: NavigationMode?, defaultDPad: Boolean): NavigationMode =
-            siteMode ?: if (defaultDPad) DPad else Pointer
+        fun effective(siteMode: NavigationMode?, default: NavigationMode): NavigationMode =
+            siteMode ?: default
     }
 }

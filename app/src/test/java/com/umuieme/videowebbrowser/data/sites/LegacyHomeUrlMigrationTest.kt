@@ -1,6 +1,7 @@
 package com.umuieme.videowebbrowser.data.sites
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.umuieme.videowebbrowser.data.NavigationMode
 import com.umuieme.videowebbrowser.data.SettingsRepository
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -85,7 +86,7 @@ class LegacyHomeUrlMigrationTest {
 
     @Test
     fun `other settings are untouched`() = runTest {
-        settings.setDPadMode(true)
+        settings.setDefaultNavigationMode(NavigationMode.DPad)
         settings.setZoomPercent(125)
         settings.addAllowedDomain("example.org")
         settings.writeLegacyHomeUrl("https://example.com")
@@ -93,7 +94,7 @@ class LegacyHomeUrlMigrationTest {
         migration.run()
 
         val s = settings.browserSettings.first()
-        assertEquals(true, s.dpadMode)
+        assertEquals(NavigationMode.DPad, s.defaultNavigationMode)
         assertEquals(125, s.zoomPercent)
         assertEquals(setOf("example.org"), settings.allowedDomains.first())
         assertEquals(com.umuieme.videowebbrowser.data.ThemeMode.Dark, settings.themeMode.first())

@@ -45,6 +45,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Devices
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
@@ -62,6 +64,7 @@ import com.umuieme.videowebbrowser.browser.FullscreenSession
 import com.umuieme.videowebbrowser.browser.FullscreenVideoState
 import com.umuieme.videowebbrowser.browser.PageListener
 import com.umuieme.videowebbrowser.browser.DesktopUserAgent
+import com.umuieme.videowebbrowser.browser.WebDarkening
 import com.umuieme.videowebbrowser.browser.PageScripts
 import com.umuieme.videowebbrowser.browser.PageZoom
 import com.umuieme.videowebbrowser.browser.WebViewFactory
@@ -73,6 +76,7 @@ import com.umuieme.videowebbrowser.browser.policy.NavigationPolicy
 import com.umuieme.videowebbrowser.browser.policy.SitePermissions
 import com.umuieme.videowebbrowser.data.BrowserSettings
 import com.umuieme.videowebbrowser.data.NavigationMode
+import com.umuieme.videowebbrowser.data.ThemeMode
 import com.umuieme.videowebbrowser.data.history.HistoryPolicy
 import com.umuieme.videowebbrowser.input.KeyRouter
 import com.umuieme.videowebbrowser.ui.menu.AppMenu
@@ -81,6 +85,7 @@ import com.umuieme.videowebbrowser.ui.policy.LeaveSiteDialog
 import com.umuieme.videowebbrowser.ui.policy.PolicyHintOverlay
 import com.umuieme.videowebbrowser.ui.policy.PolicyUiState
 import com.umuieme.videowebbrowser.ui.settings.SettingsActions
+import com.umuieme.videowebbrowser.ui.theme.VideoWebBrowserTheme
 import com.umuieme.videowebbrowser.ui.video.OsdState
 import com.umuieme.videowebbrowser.ui.video.VideoOsd
 
@@ -113,7 +118,7 @@ import com.umuieme.videowebbrowser.ui.video.VideoOsd
  * @param onAllowSite the user allowed a domain in the ask dialog (`always` = Always allow).
  * @param adBlockerHolder the app-wide ad list, empty until loaded.
  * @param pageScripts on-demand page scripts; scroll mode uses the scroll locator, zoom uses zoom.js.
- * @param browserSettings desktop site and zoom; changes apply live.
+ * @param browserSettings desktop site, zoom, force dark and ad blocking; changes apply live.
  * @param navigationMode how the remote works on this site (the site's own choice or the default).
  * @param onNavigationModeChange the user switched this site's mode (menu toggle, or hold OK).
  * @param overlay the menu, or a screen it opens, over the page. While one is open the pointer layer
@@ -167,7 +172,10 @@ fun BrowserScreen(
     val guard = remember(creationAttempt) { NavigationGuard(adBlockerHolder, policyUi) }
     // SideEffect runs after every successful composition, so the guard always sees the
     // latest allowlist (e.g. after "Always allow" or a change made in settings later).
-    SideEffect { guard.updatePermissions(sitePermissions) }
+    SideEffect {
+        guard.updatePermissions(sitePermissions)
+        guard.adBlockingEnabled = browserSettings.adBlocking
+    }
 
     // Created once per attempt and kept across recompositions. Never create a WebView inside
     // AndroidView's update block or the composable body: that would rebuild it and reload the page.
@@ -457,6 +465,15 @@ private fun BoxScope.WebViewHost(
         webView.reload()
     }
 
+    // Force dark websites: applied at creation; a later change reloads so the page is drawn again.
+    var appliedForceDark by remember(webView) { mutableStateOf(browserSettings.forceDark) }
+    LaunchedEffect(webView, browserSettings.forceDark) {
+        if (browserSettings.forceDark == appliedForceDark) return@LaunchedEffect
+        appliedForceDark = browserSettings.forceDark
+        WebDarkening.apply(webView.settings, browserSettings.forceDark)
+        webView.reload()
+    }
+
     // Load only when the WebView or the URL changes, not on every recomposition. Through the
     // guard, so the site's domain becomes home and this load's server redirects are trusted.
     LaunchedEffect(webView, openUrl) { guard.loadSite(webView, openUrl, siteUrl) }
@@ -673,6 +690,26 @@ private fun MessagePanel(title: String, message: String, onRetry: () -> Unit, on
         }
     }
 }
+
+@Composable
+private fun MessagePanelPreview(theme: ThemeMode) {
+    VideoWebBrowserTheme(theme) {
+        MessagePanel(
+            title = stringResource(R.string.browser_load_error_title),
+            message = stringResource(R.string.ssl_error_untrusted),
+            onRetry = {},
+            onShowSites = {},
+        )
+    }
+}
+
+@Preview(device = Devices.TV_1080p)
+@Composable
+private fun MessagePanelDarkPreview() = MessagePanelPreview(ThemeMode.Dark)
+
+@Preview(device = Devices.TV_1080p)
+@Composable
+private fun MessagePanelLightPreview() = MessagePanelPreview(ThemeMode.Light)
 
 private data class MainFrameError(val failedUrl: String, val description: String)
 

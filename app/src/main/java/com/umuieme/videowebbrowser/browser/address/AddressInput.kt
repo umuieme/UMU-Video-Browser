@@ -33,18 +33,18 @@ object AddressInput {
      * - a valid address (`example.com`, `localhost:8080`, `https://...`): navigate;
      * - another scheme (`javascript:`, `intent:`, `file:`, `about:`): unsupported, so the address
      *   bar can never run a `javascript:` URL;
-     * - anything else (`youtube`, `cats`): a search.
+     * - anything else (`youtube`, `cats`): a search with [engine].
      */
-    fun parse(text: String): AddressAction {
+    fun parse(text: String, engine: SearchEngine = SearchEngine.DEFAULT): AddressAction {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return AddressAction.Blank
-        if (trimmed.any { it.isWhitespace() }) return search(trimmed)
+        if (trimmed.any { it.isWhitespace() }) return search(trimmed, engine)
         return when (val result = UrlNormalizer.normalize(trimmed)) {
             is UrlResult.Valid -> AddressAction.Navigate(result.url)
             is UrlResult.Invalid ->
-                if (result.error == UrlError.UNSUPPORTED_SCHEME) AddressAction.Unsupported else search(trimmed)
+                if (result.error == UrlError.UNSUPPORTED_SCHEME) AddressAction.Unsupported else search(trimmed, engine)
         }
     }
 
-    private fun search(query: String) = AddressAction.Search(SearchEngine.searchUrl(query), query)
+    private fun search(query: String, engine: SearchEngine) = AddressAction.Search(engine.searchUrl(query), query)
 }

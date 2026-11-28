@@ -235,6 +235,14 @@ private class InputSession(
      */
     private val passedThrough = HashSet<Int>()
 
+    /**
+     * True from hold OK in D-pad mode until the pointer has been put at the highlighted item.
+     * The controller emits [InputCommand.PointerModeChosen] and then [InputCommand.ModeChanged]
+     * (Pointer); the second one must not reveal the pointer at its old spot before the ring's
+     * centre arrives from the page.
+     */
+    private var awaitingRingCentre = false
+
     /** Mirrors controller.nextDeadlineMs as Compose state so the timer effect restarts on change. */
     var deadline by mutableStateOf<Long?>(null)
         private set
@@ -395,7 +403,7 @@ private class InputSession(
     /** The D-pad hides the pointer (the ring is its cursor); the other modes show it. */
     private fun onModeChanged(mode: InputMode) {
         if (mode != InputMode.DPad) {
-            reveal()
+            if (!awaitingRingCentre) reveal()
             return
         }
         // The first ring press starts from where the pointer was, if it was ever used; a pointer
@@ -412,12 +420,22 @@ private class InputSession(
      * the ring goes, and the site remembers the pointer.
      */
     private fun onPointerModeChosen() {
+        awaitingRingCentre = true
         spatial.currentCentre { centre ->
             val bounds = state.bounds
             if (centre != null && bounds != null) {
                 state.position = Vec2(centre.fx * bounds.width, centre.fy * bounds.height)
             }
+            awaitingRingCentre = false
             reveal()
+        }
+        // A page script that never answers must not leave the pointer hidden.
+        scope.launch {
+            delay(InputTuning.SPATIAL_SCRIPT_TIMEOUT_MS.milliseconds)
+            if (awaitingRingCentre) {
+                awaitingRingCentre = false
+                reveal()
+            }
         }
         spatial.clear()
         onNavigationModeChange(NavigationMode.Pointer)

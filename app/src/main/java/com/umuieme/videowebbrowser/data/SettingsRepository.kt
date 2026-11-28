@@ -63,13 +63,17 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         .map { prefs -> prefs[Keys.ALLOWED_DOMAINS].orEmpty() }
         .distinctUntilChanged()
 
-    /** Desktop site, D-pad mode and zoom together; a stored zoom that isn't a known level is snapped. */
+    /** All browsing options together; a stored zoom that isn't a known level is snapped. */
     val browserSettings: Flow<BrowserSettings> = prefs
         .map { prefs ->
             BrowserSettings(
                 desktopMode = prefs[Keys.DESKTOP_MODE] ?: false,
-                dpadMode = prefs[Keys.DPAD_MODE] ?: false,
+                // The key keeps its old Boolean form so installs from before the setting became a choice keep it.
+                defaultNavigationMode = if (prefs[Keys.DPAD_MODE] == true) NavigationMode.DPad else NavigationMode.Pointer,
                 zoomPercent = ZoomLevels.snap(prefs[Keys.PAGE_ZOOM_PERCENT] ?: ZoomLevels.DEFAULT),
+                searchEngine = SearchEngine.fromStored(prefs[Keys.SEARCH_ENGINE]),
+                forceDark = prefs[Keys.FORCE_DARK] ?: false,
+                adBlocking = prefs[Keys.AD_BLOCKING] ?: true,
             )
         }
         .distinctUntilChanged()
@@ -112,8 +116,20 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { prefs -> prefs[Keys.DESKTOP_MODE] = enabled }
     }
 
-    suspend fun setDPadMode(enabled: Boolean) {
-        dataStore.edit { prefs -> prefs[Keys.DPAD_MODE] = enabled }
+    suspend fun setDefaultNavigationMode(mode: NavigationMode) {
+        dataStore.edit { prefs -> prefs[Keys.DPAD_MODE] = mode == NavigationMode.DPad }
+    }
+
+    suspend fun setSearchEngine(engine: SearchEngine) {
+        dataStore.edit { prefs -> prefs[Keys.SEARCH_ENGINE] = engine.name }
+    }
+
+    suspend fun setForceDark(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[Keys.FORCE_DARK] = enabled }
+    }
+
+    suspend fun setAdBlocking(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[Keys.AD_BLOCKING] = enabled }
     }
 
     /** Stores [percent] snapped to the nearest [ZoomLevels] step. */
@@ -129,5 +145,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val DESKTOP_MODE = booleanPreferencesKey("desktop_mode")
         val DPAD_MODE = booleanPreferencesKey("dpad_mode")
         val PAGE_ZOOM_PERCENT = intPreferencesKey("page_zoom_percent")
+        val SEARCH_ENGINE = stringPreferencesKey("search_engine")
+        val FORCE_DARK = booleanPreferencesKey("force_dark")
+        val AD_BLOCKING = booleanPreferencesKey("ad_blocking")
     }
 }

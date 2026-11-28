@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Devices
@@ -33,6 +34,7 @@ import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.umuieme.videowebbrowser.R
+import com.umuieme.videowebbrowser.data.ThemeMode
 import com.umuieme.videowebbrowser.data.history.DayLabelKind
 import com.umuieme.videowebbrowser.data.history.HistoryEntry
 import com.umuieme.videowebbrowser.data.history.HistoryGrouping
@@ -50,10 +52,7 @@ import com.umuieme.videowebbrowser.ui.theme.VideoWebBrowserTheme
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlinx.coroutines.launch
-
-private val DATE_FORMAT = DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())
 
 /**
  * The History page: the visited pages, newest first, under a header for each day. OK opens a page;
@@ -262,14 +261,13 @@ private fun DayHeader(header: HistoryRow.Header) {
 private fun dayLabel(kind: DayLabelKind, day: LocalDate): String = when (kind) {
     DayLabelKind.Today -> stringResource(R.string.history_today)
     DayLabelKind.Yesterday -> stringResource(R.string.history_yesterday)
-    DayLabelKind.Date -> day.format(DATE_FORMAT)
+    DayLabelKind.Date -> day.format(DateTimeFormatter.ofPattern("EEE d MMM", LocalConfiguration.current.locales[0]))
 }
 
-@Preview(device = Devices.TV_1080p)
 @Composable
-private fun HistoryScreenPreview() {
+private fun HistoryPreview(theme: ThemeMode) {
     val now = System.currentTimeMillis()
-    VideoWebBrowserTheme {
+    VideoWebBrowserTheme(theme) {
         HistoryScreen(
             entries = listOf(
                 HistoryEntry(1, "https://example.com/watch/1", "Cat video", now, 3),
@@ -283,3 +281,11 @@ private fun HistoryScreenPreview() {
         )
     }
 }
+
+@Preview(device = Devices.TV_1080p)
+@Composable
+private fun HistoryScreenDarkPreview() = HistoryPreview(ThemeMode.Dark)
+
+@Preview(device = Devices.TV_1080p)
+@Composable
+private fun HistoryScreenLightPreview() = HistoryPreview(ThemeMode.Light)

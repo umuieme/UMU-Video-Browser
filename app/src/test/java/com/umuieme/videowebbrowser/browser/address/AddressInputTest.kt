@@ -1,5 +1,6 @@
 package com.umuieme.videowebbrowser.browser.address
 
+import com.umuieme.videowebbrowser.data.SearchEngine
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -26,16 +27,16 @@ class AddressInputTest {
     @Test
     fun `a single word is a search`() {
         assertEquals(
-            search("https://www.google.com/search?q=cats", "cats"),
+            search("https://duckduckgo.com/?q=cats", "cats"),
             AddressInput.parse("cats"),
         )
-        assertEquals(search("https://www.google.com/search?q=youtube", "youtube"), AddressInput.parse("youtube"))
+        assertEquals(search("https://duckduckgo.com/?q=youtube", "youtube"), AddressInput.parse("youtube"))
     }
 
     @Test
     fun `text with spaces is a search with plus signs`() {
         assertEquals(
-            search("https://www.google.com/search?q=cats+and+dogs", "cats and dogs"),
+            search("https://duckduckgo.com/?q=cats+and+dogs", "cats and dogs"),
             AddressInput.parse("cats and dogs"),
         )
     }
@@ -49,7 +50,7 @@ class AddressInputTest {
     @Test
     fun `special characters in a search are encoded`() {
         assertEquals(
-            search("https://www.google.com/search?q=c%2B%2B+%26+rust", "c++ & rust"),
+            search("https://duckduckgo.com/?q=c%2B%2B+%26+rust", "c++ & rust"),
             AddressInput.parse("c++ & rust"),
         )
     }
@@ -70,5 +71,22 @@ class AddressInputTest {
     @Test
     fun `surrounding spaces are ignored`() {
         assertEquals(AddressAction.Navigate("https://example.com"), AddressInput.parse("  example.com "))
+    }
+
+    @Test
+    fun `the chosen engine builds the search url`() {
+        assertEquals(
+            search("https://www.google.com/search?q=cats", "cats"),
+            AddressInput.parse("cats", SearchEngine.Google),
+        )
+        assertEquals(
+            search("https://www.bing.com/search?q=cats+and+dogs", "cats and dogs"),
+            AddressInput.parse("cats and dogs", SearchEngine.Bing),
+        )
+    }
+
+    @Test
+    fun `the engine does not change how addresses are read`() {
+        assertEquals(AddressAction.Navigate("https://example.com"), AddressInput.parse("example.com", SearchEngine.Bing))
     }
 }

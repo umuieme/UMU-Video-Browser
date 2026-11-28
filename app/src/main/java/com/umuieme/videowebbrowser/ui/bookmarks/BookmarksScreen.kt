@@ -28,6 +28,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.umuieme.videowebbrowser.R
+import com.umuieme.videowebbrowser.data.ThemeMode
 import com.umuieme.videowebbrowser.data.bookmarks.Bookmark
 import com.umuieme.videowebbrowser.input.KeyRouter
 import com.umuieme.videowebbrowser.ui.UiTags
@@ -152,10 +153,9 @@ fun BookmarksScreen(
     }
 }
 
-@Preview(device = Devices.TV_1080p)
 @Composable
-private fun BookmarksScreenPreview() {
-    VideoWebBrowserTheme {
+private fun BookmarksPreview(theme: ThemeMode) {
+    VideoWebBrowserTheme(theme) {
         BookmarksScreen(
             bookmarks = listOf(
                 Bookmark(1, "https://example.com/watch/1", "Cat video", 2),
@@ -168,3 +168,11 @@ private fun BookmarksScreenPreview() {
         )
     }
 }
+
+@Preview(device = Devices.TV_1080p)
+@Composable
+private fun BookmarksScreenDarkPreview() = BookmarksPreview(ThemeMode.Dark)
+
+@Preview(device = Devices.TV_1080p)
+@Composable
+private fun BookmarksScreenLightPreview() = BookmarksPreview(ThemeMode.Light)

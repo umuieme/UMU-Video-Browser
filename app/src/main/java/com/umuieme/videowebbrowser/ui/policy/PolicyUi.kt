@@ -27,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -37,6 +36,7 @@ import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import com.umuieme.videowebbrowser.R
 import com.umuieme.videowebbrowser.browser.policy.PolicyListener
+import com.umuieme.videowebbrowser.ui.theme.OverlayColors
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -124,9 +124,9 @@ fun PolicyHintOverlay(state: PolicyUiState, modifier: Modifier = Modifier) {
             Text(
                 text = text,
                 style = MaterialTheme.typography.titleMedium,
-                color = Color.White,
+                color = OverlayColors.OnPlate,
                 modifier = Modifier
-                    .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+                    .background(OverlayColors.HintPlate, RoundedCornerShape(12.dp))
                     .padding(horizontal = 20.dp, vertical = 10.dp),
             )
         }
@@ -158,7 +158,7 @@ fun LeaveSiteDialog(
     BackHandler(onBack = onBlock)
 
     Box(
-        modifier = modifier.background(Color.Black.copy(alpha = 0.6f)),
+        modifier = modifier.background(OverlayColors.AskScrim),
         contentAlignment = Alignment.Center,
     ) {
         Column(

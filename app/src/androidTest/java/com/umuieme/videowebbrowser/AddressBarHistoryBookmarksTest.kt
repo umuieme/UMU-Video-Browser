@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import com.umuieme.videowebbrowser.data.NavigationMode
+import com.umuieme.videowebbrowser.data.SearchEngine
 import com.umuieme.videowebbrowser.data.bookmarks.Bookmark
 import com.umuieme.videowebbrowser.data.history.HistoryEntry
 import com.umuieme.videowebbrowser.data.sites.Site
@@ -177,16 +178,27 @@ class AddressBarHistoryBookmarksTest : BrowserTestHarness() {
         launchOnSite()
         loadFixture("history-a")
         loadFixture("history-b")
+        val atB = historyIndex()
 
+        // The check is the WebView's own history position, not the restored page's content: WebView
+        // restores a loadDataWithBaseURL entry (how fixtures are loaded) from memory and, under load,
+        // sometimes returns an empty document (url "data:text/html;...;base64,") for it.
         openMenu()
         click(UiTags.MENU_BACK)
-        waitUntil("page A again") { evalJs("document.title") == "\"history-a\"" }
+        waitUntil("history went back one entry (index ${historyIndex()}, was $atB)") { historyIndex() == atB - 1 }
         awaitNodeGone(UiTags.MENU)
 
         openMenu()
         click(UiTags.MENU_FORWARD)
-        waitUntil("page B again") { evalJs("document.title") == "\"history-b\"" }
+        waitUntil("history went forward one entry (index ${historyIndex()}, was $atB)") { historyIndex() == atB }
         awaitNodeGone(UiTags.MENU)
+    }
+
+    private fun historyIndex(): Int {
+        val webView = awaitWebView()
+        var index = -1
+        onMain { index = webView.copyBackForwardList().currentIndex }
+        return index
     }
 
     // 3
@@ -319,7 +331,7 @@ class AddressBarHistoryBookmarksTest : BrowserTestHarness() {
         openAddressBarFromMenu()
         typeAddress("cat")
 
-        val searchLabel = targetContext.getString(R.string.address_action_search, "cat")
+        val searchLabel = targetContext.getString(R.string.address_action_search, SearchEngine.DEFAULT.label, "cat")
         awaitNode(UiTags.addressSuggestion(1))
         assertEquals(searchLabel, nodeText(UiTags.ADDRESS_ACTION))
         assertTrue(nodeText(UiTags.addressSuggestion(0)).contains("Bookmarked cats"))

@@ -1,9 +1,16 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!--
         Window theme used before Compose draws its first frame. All real UI styling lives in
-        Compose (ui/theme/Theme.kt); this only avoids a white flash and hides the action bar.
+        Compose (ui/theme/Theme.kt); this avoids a white flash and hides the action bar.
+
+        isLightTheme=false matters to WebView: it reports it to pages as prefers-color-scheme
+        (dark), and algorithmic darkening (the "Force dark websites" setting) only works while it
+        is false. The app is always marked dark on purpose: sites with a dark theme of their own
+        use it, and the setting only adds darkening for sites without one. The attribute exists
+        from API 29; API 28 ignores it. The app's own UI is drawn by Compose and unaffected.
     -->
     <style name="Theme.VideoWebBrowser" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:isLightTheme" tools:targetApi="29">false</item>
     </style>
 </resources>

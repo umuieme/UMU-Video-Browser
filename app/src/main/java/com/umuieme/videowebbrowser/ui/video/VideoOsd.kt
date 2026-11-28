@@ -12,13 +12,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.umuieme.videowebbrowser.R
 import com.umuieme.videowebbrowser.browser.media.VideoState
+import com.umuieme.videowebbrowser.ui.theme.OverlayColors
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -47,14 +47,14 @@ fun VideoOsd(state: OsdState, video: VideoState?, modifier: Modifier = Modifier)
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
-                    .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                    .background(OverlayColors.OsdPlate, RoundedCornerShape(12.dp))
                     .padding(horizontal = 24.dp, vertical = 12.dp),
             ) {
                 state.event?.let { event ->
                     Text(
                         text = event.label(),
                         style = MaterialTheme.typography.titleLarge,
-                        color = Color.White,
+                        color = OverlayColors.OnPlate,
                     )
                 }
                 video?.let { v ->
@@ -67,7 +67,7 @@ fun VideoOsd(state: OsdState, video: VideoState?, modifier: Modifier = Modifier)
                             current
                         },
                         style = MaterialTheme.typography.bodyLarge,
-                        color = Color.White.copy(alpha = 0.85f),
+                        color = OverlayColors.OnPlateMuted,
                     )
                 }
             }

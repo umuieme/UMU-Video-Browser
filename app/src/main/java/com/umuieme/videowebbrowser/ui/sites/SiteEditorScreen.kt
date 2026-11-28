@@ -34,6 +34,7 @@ import androidx.tv.material3.Text
 import com.umuieme.videowebbrowser.R
 import com.umuieme.videowebbrowser.browser.UrlNormalizer
 import com.umuieme.videowebbrowser.browser.UrlResult
+import com.umuieme.videowebbrowser.data.ThemeMode
 import com.umuieme.videowebbrowser.data.sites.Site
 import com.umuieme.videowebbrowser.data.sites.SiteInputError
 import com.umuieme.videowebbrowser.data.sites.SiteLabels
@@ -155,10 +156,17 @@ fun SiteInputError.messageRes(): Int = when (this) {
     SiteInputError.DUPLICATE -> R.string.site_url_error_duplicate
 }
 
-@Preview(device = Devices.TV_1080p)
 @Composable
-private fun SiteEditorScreenPreview() {
-    VideoWebBrowserTheme {
+private fun SiteEditorPreview(theme: ThemeMode) {
+    VideoWebBrowserTheme(theme) {
         SiteEditorScreen(site = null, error = SiteInputError.DUPLICATE, onSave = { _, _ -> }, onInputChanged = {}, onCancel = {})
     }
 }
+
+@Preview(device = Devices.TV_1080p)
+@Composable
+private fun SiteEditorScreenDarkPreview() = SiteEditorPreview(ThemeMode.Dark)
+
+@Preview(device = Devices.TV_1080p)
+@Composable
+private fun SiteEditorScreenLightPreview() = SiteEditorPreview(ThemeMode.Light)

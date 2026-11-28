@@ -48,11 +48,15 @@ class FakeSiteDao : SiteDao {
     }
 }
 
-/** [FaviconStore] that only records what was asked of it. Saving is never needed: no Bitmap on the JVM. */
+/** [FaviconStore] that only records what was asked of it (no file is written). */
 class FakeFaviconStore : FaviconStore {
     val deleted = mutableListOf<Long>()
+    val saved = mutableListOf<Long>()
     override fun file(siteId: Long) = File("favicons/$siteId.png")
-    override suspend fun save(siteId: Long, icon: Bitmap) = true
+    override suspend fun save(siteId: Long, icon: Bitmap): Boolean {
+        saved += siteId
+        return true
+    }
     override suspend fun delete(siteId: Long) {
         deleted += siteId
     }

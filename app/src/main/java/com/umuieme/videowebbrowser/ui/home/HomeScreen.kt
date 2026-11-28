@@ -34,6 +34,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Devices
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
@@ -41,11 +43,13 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.umuieme.videowebbrowser.R
 import com.umuieme.videowebbrowser.browser.back.ExitConfirmation
+import com.umuieme.videowebbrowser.data.ThemeMode
 import com.umuieme.videowebbrowser.data.sites.GridReorder
 import com.umuieme.videowebbrowser.data.sites.Site
 import com.umuieme.videowebbrowser.input.KeyRouter
 import com.umuieme.videowebbrowser.ui.UiTags
 import com.umuieme.videowebbrowser.ui.components.OkReleaseGuard
+import com.umuieme.videowebbrowser.ui.theme.VideoWebBrowserTheme
 import java.io.File
 import kotlinx.coroutines.launch
 
@@ -290,3 +294,36 @@ private fun FocusRequester.tryRequestFocus(): Boolean =
         // No tile with this requester is in the composition yet.
         false
     }
+
+@Composable
+private fun HomePreview(theme: ThemeMode) {
+    VideoWebBrowserTheme(theme) {
+        HomeScreen(
+            sites = listOf(
+                Site(id = 1, name = "Example", url = "https://example.com", position = 0, createdAt = 0),
+                Site(id = 2, name = "Videos", url = "https://videos.example.org", position = 1, createdAt = 0),
+            ),
+            focusSiteId = null,
+            faviconFile = { File("none-$it.png") },
+            keyRouter = KeyRouter(),
+            onOpenSite = {},
+            onAddSite = {},
+            onEditSite = {},
+            onDeleteSite = {},
+            onReorder = {},
+            onOpenAddressBar = {},
+            onOpenBookmarks = {},
+            onOpenHistory = {},
+            onOpenSettings = {},
+            onFocusHandled = {},
+        )
+    }
+}
+
+@Preview(device = Devices.TV_1080p)
+@Composable
+private fun HomeDarkPreview() = HomePreview(ThemeMode.Dark)
+
+@Preview(device = Devices.TV_1080p)
+@Composable
+private fun HomeLightPreview() = HomePreview(ThemeMode.Light)

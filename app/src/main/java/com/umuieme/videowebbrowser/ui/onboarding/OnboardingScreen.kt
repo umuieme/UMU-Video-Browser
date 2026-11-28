@@ -42,9 +42,11 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.umuieme.videowebbrowser.R
+import com.umuieme.videowebbrowser.data.NavigationMode
 import com.umuieme.videowebbrowser.data.ThemeMode
 import com.umuieme.videowebbrowser.data.sites.SiteInputError
 import com.umuieme.videowebbrowser.ui.UiTags
@@ -56,25 +58,30 @@ import kotlinx.coroutines.flow.drop
 /**
  * First-run setup in three steps: how the remote works, the theme, and the first site. Each
  * choice is saved as it is made, so a killed app restarts with the earlier choices preselected.
- * Fully usable with arrows, OK and Back: Back goes to the previous step; on the first step
- * nothing handles it, so it leaves the app.
+ * Fully usable with arrows, OK and Back: Back goes to the previous step. On the first step it is
+ * left to the caller: on first run nothing handles it and the app closes; when [replay] is true
+ * (Run setup again, with Home underneath) it reaches the navigation handler and returns Home.
  *
- * @param dpadMode the saved navigation mode (false = Pointer), preselected on step 1.
+ * @param navigationMode the saved default navigation mode, preselected on step 1.
  * @param themeMode the saved theme, preselected on step 2 and already applied to this screen.
  * @param error why the last "Open" was rejected, shown on step 3.
- * @param onChooseDpad saves the navigation mode.
+ * @param replay true when run again from Settings: step 3 is optional ("Add a site", with a Done button).
+ * @param onChooseMode saves the navigation mode.
  * @param onChooseTheme saves the theme.
- * @param onFinish called with the raw name and address of the first site.
+ * @param onFinish called with the raw name and address of the site to add and open.
+ * @param onDone leaves a replay without adding a site.
  * @param onInputChanged called when a field changes, so a stale error can be cleared.
  */
 @Composable
 fun OnboardingScreen(
-    dpadMode: Boolean,
+    navigationMode: NavigationMode,
     themeMode: ThemeMode,
     error: SiteInputError?,
-    onChooseDpad: (Boolean) -> Unit,
+    replay: Boolean,
+    onChooseMode: (NavigationMode) -> Unit,
     onChooseTheme: (ThemeMode) -> Unit,
     onFinish: (name: String, url: String) -> Unit,
+    onDone: () -> Unit,
     onInputChanged: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -105,9 +112,9 @@ fun OnboardingScreen(
                 Spacer(Modifier.height(8.dp))
                 when (step) {
                     OnboardingStep.Mode -> ModeStep(
-                        dpadMode = dpadMode,
-                        onChoose = { dpad ->
-                            onChooseDpad(dpad)
+                        navigationMode = navigationMode,
+                        onChoose = { mode ->
+                            onChooseMode(mode)
                             OnboardingFlow.next(step)?.let { step = it }
                         },
                     )
@@ -116,7 +123,13 @@ fun OnboardingScreen(
                         onChoose = onChooseTheme,
                         onContinue = { OnboardingFlow.next(step)?.let { step = it } },
                     )
-                    OnboardingStep.Site -> SiteStep(error = error, onFinish = onFinish, onInputChanged = onInputChanged)
+                    OnboardingStep.Site -> SiteStep(
+                        replay = replay,
+                        error = error,
+                        onFinish = onFinish,
+                        onDone = onDone,
+                        onInputChanged = onInputChanged,
+                    )
                 }
             }
         }
@@ -124,7 +137,7 @@ fun OnboardingScreen(
 }
 
 @Composable
-private fun ModeStep(dpadMode: Boolean, onChoose: (dpad: Boolean) -> Unit) {
+private fun ModeStep(navigationMode: NavigationMode, onChoose: (NavigationMode) -> Unit) {
     val selectedFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { selectedFocus.requestFocus() }
     StepTitle(R.string.onboarding_mode_title)
@@ -136,17 +149,19 @@ private fun ModeStep(dpadMode: Boolean, onChoose: (dpad: Boolean) -> Unit) {
         ChoiceCard(
             title = stringResource(R.string.onboarding_mode_pointer),
             summary = stringResource(R.string.onboarding_mode_pointer_summary),
-            selected = !dpadMode,
-            onClick = { onChoose(false) },
-            modifier = Modifier.width(CHOICE_WIDTH).fillMaxHeight().then(if (!dpadMode) Modifier.focusRequester(selectedFocus) else Modifier)
+            selected = navigationMode == NavigationMode.Pointer,
+            onClick = { onChoose(NavigationMode.Pointer) },
+            modifier = Modifier.width(CHOICE_WIDTH).fillMaxHeight()
+                .then(if (navigationMode == NavigationMode.Pointer) Modifier.focusRequester(selectedFocus) else Modifier)
                 .testTag(UiTags.ONBOARDING_POINTER),
         )
         ChoiceCard(
             title = stringResource(R.string.onboarding_mode_dpad),
             summary = stringResource(R.string.onboarding_mode_dpad_summary),
-            selected = dpadMode,
-            onClick = { onChoose(true) },
-            modifier = Modifier.width(CHOICE_WIDTH).fillMaxHeight().then(if (dpadMode) Modifier.focusRequester(selectedFocus) else Modifier)
+            selected = navigationMode == NavigationMode.DPad,
+            onClick = { onChoose(NavigationMode.DPad) },
+            modifier = Modifier.width(CHOICE_WIDTH).fillMaxHeight()
+                .then(if (navigationMode == NavigationMode.DPad) Modifier.focusRequester(selectedFocus) else Modifier)
                 .testTag(UiTags.ONBOARDING_DPAD),
         )
     }
@@ -187,8 +202,10 @@ private fun ThemeStep(themeMode: ThemeMode, onChoose: (ThemeMode) -> Unit, onCon
 
 @Composable
 private fun SiteStep(
+    replay: Boolean,
     error: SiteInputError?,
     onFinish: (name: String, url: String) -> Unit,
+    onDone: () -> Unit,
     onInputChanged: () -> Unit,
 ) {
     val urlState = rememberTextFieldState()
@@ -201,9 +218,9 @@ private fun SiteStep(
     }
     fun finish() = onFinish(nameState.text.toString(), urlState.text.toString())
 
-    StepTitle(R.string.onboarding_site_title)
+    StepTitle(if (replay) R.string.onboarding_site_title_replay else R.string.onboarding_site_title)
     Text(
-        text = stringResource(R.string.onboarding_site_explanation),
+        text = stringResource(if (replay) R.string.onboarding_site_explanation_replay else R.string.onboarding_site_explanation),
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -239,8 +256,15 @@ private fun SiteStep(
         testTag = UiTags.ONBOARDING_NAME,
     )
     Spacer(Modifier.height(24.dp))
-    Button(onClick = ::finish, modifier = Modifier.testTag(UiTags.ONBOARDING_OPEN)) {
-        Text(stringResource(R.string.onboarding_open))
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Button(onClick = ::finish, modifier = Modifier.testTag(UiTags.ONBOARDING_OPEN)) {
+            Text(stringResource(R.string.onboarding_open))
+        }
+        if (replay) {
+            OutlinedButton(onClick = onDone, modifier = Modifier.testTag(UiTags.ONBOARDING_DONE)) {
+                Text(stringResource(R.string.onboarding_done))
+            }
+        }
     }
 }
 
@@ -294,18 +318,27 @@ private fun ChoiceCard(
     }
 }
 
-@Preview(device = Devices.TV_1080p)
 @Composable
-private fun OnboardingScreenPreview() {
-    VideoWebBrowserTheme(ThemeMode.Light) {
+private fun OnboardingPreview(theme: ThemeMode, replay: Boolean) {
+    VideoWebBrowserTheme(theme) {
         OnboardingScreen(
-            dpadMode = false,
-            themeMode = ThemeMode.Light,
+            navigationMode = NavigationMode.Pointer,
+            themeMode = theme,
             error = null,
-            onChooseDpad = {},
+            replay = replay,
+            onChooseMode = {},
             onChooseTheme = {},
             onFinish = { _, _ -> },
+            onDone = {},
             onInputChanged = {},
         )
     }
 }
+
+@Preview(device = Devices.TV_1080p)
+@Composable
+private fun OnboardingDarkPreview() = OnboardingPreview(ThemeMode.Dark, replay = false)
+
+@Preview(device = Devices.TV_1080p)
+@Composable
+private fun OnboardingLightPreview() = OnboardingPreview(ThemeMode.Light, replay = true)

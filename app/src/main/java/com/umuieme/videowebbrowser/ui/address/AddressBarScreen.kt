@@ -37,6 +37,8 @@ import com.umuieme.videowebbrowser.browser.address.AddressAction
 import com.umuieme.videowebbrowser.browser.address.AddressInput
 import com.umuieme.videowebbrowser.browser.address.Suggestion
 import com.umuieme.videowebbrowser.browser.address.SuggestionRanker
+import com.umuieme.videowebbrowser.data.SearchEngine
+import com.umuieme.videowebbrowser.data.ThemeMode
 import com.umuieme.videowebbrowser.ui.AddressError
 import com.umuieme.videowebbrowser.ui.UiTags
 import com.umuieme.videowebbrowser.ui.components.PageRow
@@ -44,7 +46,7 @@ import com.umuieme.videowebbrowser.ui.components.TvTextField
 import com.umuieme.videowebbrowser.ui.theme.VideoWebBrowserTheme
 
 /**
- * The address bar: a full-screen page with a text field on top, the "Go to" or "Search for" action
+ * The address bar: a full-screen page with a text field on top, the "Go to" or "Search <engine> for" action
  * for the typed text, and below it the suggestions (bookmarks and history that match).
  *
  * The keyboard opens at once. Over a page the field starts with the page's address, all selected
@@ -53,6 +55,7 @@ import com.umuieme.videowebbrowser.ui.theme.VideoWebBrowserTheme
  * (closing the keyboard) comes first.
  *
  * @param initialText the page address to start with, or empty.
+ * @param searchEngine the engine a search goes to, named on the action row.
  * @param suggestions ranked suggestions for what is typed.
  * @param error why the last Go was refused, shown under the field.
  * @param onQueryChanged the text changed; blank while it still equals [initialText].
@@ -63,6 +66,7 @@ import com.umuieme.videowebbrowser.ui.theme.VideoWebBrowserTheme
 @Composable
 fun AddressBarScreen(
     initialText: String,
+    searchEngine: SearchEngine,
     suggestions: List<Suggestion>,
     error: AddressError?,
     onQueryChanged: (String) -> Unit,
@@ -104,7 +108,7 @@ fun AddressBarScreen(
                 )
             }
             Spacer(Modifier.height(16.dp))
-            SuggestionList(state, suggestions, onSubmit, onOpen)
+            SuggestionList(state, searchEngine, suggestions, onSubmit, onOpen)
         }
     }
 }
@@ -112,6 +116,7 @@ fun AddressBarScreen(
 @Composable
 private fun SuggestionList(
     state: TextFieldState,
+    searchEngine: SearchEngine,
     suggestions: List<Suggestion>,
     onSubmit: (String) -> Unit,
     onOpen: (String) -> Unit,
@@ -127,7 +132,7 @@ private fun SuggestionList(
                 ListItem(
                     selected = false,
                     onClick = { onSubmit(text) },
-                    headlineContent = { Text(actionLabel(action, text)) },
+                    headlineContent = { Text(actionLabel(action, text, searchEngine)) },
                     modifier = Modifier.testTag(UiTags.ADDRESS_ACTION),
                 )
             }
@@ -144,20 +149,20 @@ private fun SuggestionList(
     }
 }
 
-/** "Go to example.com/x" for an address, "Search for “cats”" for a search. */
+/** "Go to example.com/x" for an address, "Search DuckDuckGo for “cats”" for a search. */
 @Composable
-private fun actionLabel(action: AddressAction, text: String): String = when (action) {
-    is AddressAction.Search -> stringResource(R.string.address_action_search, action.query)
+private fun actionLabel(action: AddressAction, text: String, engine: SearchEngine): String = when (action) {
+    is AddressAction.Search -> stringResource(R.string.address_action_search, engine.label, action.query)
     is AddressAction.Navigate -> stringResource(R.string.address_action_go, SuggestionRanker.displayAddress(action.url))
     AddressAction.Blank, AddressAction.Unsupported -> stringResource(R.string.address_action_go, text.trim())
 }
 
-@Preview(device = Devices.TV_1080p)
 @Composable
-private fun AddressBarScreenPreview() {
-    VideoWebBrowserTheme {
+private fun AddressBarPreview(theme: ThemeMode) {
+    VideoWebBrowserTheme(theme) {
         AddressBarScreen(
-            initialText = "",
+            initialText = "cats",
+            searchEngine = SearchEngine.DEFAULT,
             suggestions = listOf(
                 Suggestion("https://example.com/b", "Bookmarked cats", isBookmark = true),
                 Suggestion("https://example.com/watch/1", "Cat video", isBookmark = false),
@@ -170,3 +175,11 @@ private fun AddressBarScreenPreview() {
         )
     }
 }
+
+@Preview(device = Devices.TV_1080p)
+@Composable
+private fun AddressBarDarkPreview() = AddressBarPreview(ThemeMode.Dark)
+
+@Preview(device = Devices.TV_1080p)
+@Composable
+private fun AddressBarLightPreview() = AddressBarPreview(ThemeMode.Light)

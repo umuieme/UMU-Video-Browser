@@ -35,8 +35,8 @@ interface PolicyListener {
  *
  * Threads: everything runs on the main thread except [shouldBlockRequest], which WebView calls
  * on its background network threads. That method only reads [exemptDomains] (a `@Volatile`
- * reference to an immutable set, replaced as a whole on the main thread) and the
- * [AdBlockerHolder], so it needs no locks.
+ * reference to an immutable set, replaced as a whole on the main thread), [adBlockingEnabled]
+ * (a `@Volatile` Boolean) and the [AdBlockerHolder], so it needs no locks.
  */
 class NavigationGuard(
     private val adBlockerHolder: AdBlockerHolder,
@@ -60,6 +60,13 @@ class NavigationGuard(
 
     @Volatile
     private var exemptDomains: Set<String> = emptySet()
+
+    /**
+     * The "Block ads" setting. Only the ad-domain list depends on it; the navigation policy always
+     * runs. Changes apply from the next request, so ads already loaded stay until a reload.
+     */
+    @Volatile
+    var adBlockingEnabled = true
 
     private val blockedOnPage = AtomicInteger()
 
@@ -175,9 +182,9 @@ class NavigationGuard(
      * response". Main-frame documents belong to the navigation policy, not the ad list.
      */
     fun shouldBlockRequest(host: String?, isMainFrame: Boolean): Boolean {
-        if (isMainFrame) return false
-        val blocker = adBlockerHolder.adBlocker ?: return false // Not loaded yet: allow.
-        val blocked = blocker.isBlocked(host, exemptDomains)
+        val blocked = AdRequestFilter.shouldBlock(
+            adBlockerHolder.adBlocker, adBlockingEnabled, host, isMainFrame, exemptDomains,
+        )
         if (blocked && BuildConfig.DEBUG) blockedOnPage.incrementAndGet()
         return blocked
     }

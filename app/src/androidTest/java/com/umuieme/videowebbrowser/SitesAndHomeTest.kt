@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.lifecycle.Lifecycle
+import com.umuieme.videowebbrowser.data.NavigationMode
 import com.umuieme.videowebbrowser.data.ThemeMode
 import com.umuieme.videowebbrowser.data.settingsDataStore
 import com.umuieme.videowebbrowser.data.sites.Site
@@ -135,7 +136,7 @@ class SitesAndHomeTest : BrowserTestHarness() {
         click(UiTags.ONBOARDING_OPEN)
 
         awaitWebView()
-        assertTrue(runBlocking { repository.browserSettings.first() }.dpadMode)
+        assertEquals(NavigationMode.DPad, runBlocking { repository.browserSettings.first() }.defaultNavigationMode)
         assertEquals(ThemeMode.Light, runBlocking { repository.themeMode.first() })
         assertTrue(runBlocking { repository.onboardingDone.first() })
         val site = sitesInDb().single()
@@ -167,7 +168,7 @@ class SitesAndHomeTest : BrowserTestHarness() {
         awaitStep(1)
         // The earlier choice is still the selected one, and focus starts on it.
         waitUntil("D-pad card is focused") { isFocused(UiTags.ONBOARDING_DPAD) }
-        assertTrue(runBlocking { repository.browserSettings.first() }.dpadMode)
+        assertEquals(NavigationMode.DPad, runBlocking { repository.browserSettings.first() }.defaultNavigationMode)
     }
 
     // 4
@@ -451,6 +452,6 @@ class SitesAndHomeTest : BrowserTestHarness() {
 
         awaitHome()
         waitUntil("B's tile is focused") { isFocused(UiTags.homeTile(idB)) }
-        assertNull(findWebView() as WebView?)
+        assertNull(findWebView())
     }
 }

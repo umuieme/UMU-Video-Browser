@@ -12,11 +12,13 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.printToString
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.datastore.preferences.core.edit
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -35,6 +37,7 @@ import com.umuieme.videowebbrowser.input.InputTuning
 import com.umuieme.videowebbrowser.ui.UiTags
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
@@ -127,7 +130,7 @@ abstract class BrowserTestHarness {
         val ids = runBlocking {
             repository.setOnboardingDone(true)
             sites.map { seed ->
-                val site = sitesRepository.add(seed.name, seed.url)
+                val site = checkNotNull(sitesRepository.add(seed.name, seed.url))
                 seed.lastUrl?.let { sitesRepository.rememberPage(site.id, it) }
                 seed.navigationMode?.let { sitesRepository.setNavigationMode(site.id, it) }
                 site.id
@@ -150,6 +153,18 @@ abstract class BrowserTestHarness {
         waitUntil("tile $siteId is focused") { isFocused(UiTags.homeTile(siteId)) }
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         awaitWebView()
+    }
+
+    /** The saved browsing options, read from DataStore. */
+    protected fun settings() = runBlocking { repository.browserSettings.first() }
+
+    /**
+     * Scrolls the Settings list until [tag] is composed. A LazyColumn doesn't compose rows that are
+     * off screen, so rows below the fold must be scrolled to before they can be found or clicked.
+     */
+    protected fun scrollSettingsTo(tag: String) {
+        compose.onNodeWithTag(UiTags.SETTINGS_LIST).performScrollToNode(hasTestTag(tag))
+        compose.waitForIdle()
     }
 
     protected fun isFocused(tag: String) = runCatching { compose.onNodeWithTag(tag).assertIsFocused() }.isSuccess

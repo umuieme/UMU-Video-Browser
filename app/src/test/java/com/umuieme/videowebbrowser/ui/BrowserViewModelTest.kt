@@ -1,7 +1,11 @@
 package com.umuieme.videowebbrowser.ui
 
+import android.graphics.Bitmap
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.umuieme.videowebbrowser.browser.FakeBrowsingDataCleaner
+import com.umuieme.videowebbrowser.data.ClearDataKind
 import com.umuieme.videowebbrowser.data.NavigationMode
+import com.umuieme.videowebbrowser.data.SearchEngine
 import com.umuieme.videowebbrowser.data.SettingsRepository
 import com.umuieme.videowebbrowser.data.ThemeMode
 import com.umuieme.videowebbrowser.data.bookmarks.BookmarksRepository
@@ -35,6 +39,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.mockito.Mockito
 
 /**
  * The ViewModel on the JVM. Main is [Dispatchers.Unconfined], so viewModelScope work runs where it
@@ -50,11 +55,13 @@ class BrowserViewModelTest {
     private val collectorScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
     private lateinit var settings: SettingsRepository
     private val dao = FakeSiteDao()
+    private val faviconStore = FakeFaviconStore()
     private lateinit var sites: SitesRepository
     private val historyDao = FakeHistoryDao()
     private val bookmarkDao = FakeBookmarkDao()
     private lateinit var history: HistoryRepository
     private lateinit var bookmarks: BookmarksRepository
+    private val cleaner = FakeBrowsingDataCleaner()
     private var now = 100L
 
     @Before
@@ -63,7 +70,7 @@ class BrowserViewModelTest {
         settings = SettingsRepository(
             PreferenceDataStoreFactory.create(scope = ioScope) { File(folder.root, "settings.preferences_pb") },
         )
-        sites = SitesRepository(dao, FakeFaviconStore()) { now++ }
+        sites = SitesRepository(dao, faviconStore) { now++ }
         history = HistoryRepository(historyDao, { now++ })
         bookmarks = BookmarksRepository(bookmarkDao) { now++ }
     }
@@ -76,7 +83,7 @@ class BrowserViewModelTest {
     }
 
     private fun createViewModel(): BrowserViewModel {
-        val vm = BrowserViewModel(settings, sites, LegacyHomeUrlMigration(settings, sites), history, bookmarks)
+        val vm = BrowserViewModel(settings, sites, LegacyHomeUrlMigration(settings, sites), history, bookmarks, cleaner)
         // WhileSubscribed: keep one collector alive so state keeps updating.
         collectorScope.launch { vm.uiState.collect {} }
         return vm
@@ -113,7 +120,7 @@ class BrowserViewModelTest {
     private fun startOnHome(vararg urls: String): Pair<BrowserViewModel, List<Long>> {
         val ids = runBlocking {
             settings.setOnboardingDone(true)
-            urls.map { sites.add("n", it).id }
+            urls.map { checkNotNull(sites.add("n", it)).id }
         }
         val vm = createViewModel()
         vm.awaitStack(listOf(AppRoute.Home))
@@ -252,7 +259,7 @@ class BrowserViewModelTest {
         vm.setSiteNavigationMode(ids[0], NavigationMode.DPad)
         eventually("stored") { dao.rows.first { it.id == ids[0] }.navigationMode == "DPad" }
         assertNull(dao.rows.first { it.id == ids[1] }.navigationMode)
-        assertEquals(false, vm.ready().settings.dpadMode)
+        assertEquals(NavigationMode.Pointer, vm.ready().settings.defaultNavigationMode)
     }
 
     // ---- Onboarding ------------------------------------------------------------------------
@@ -261,9 +268,11 @@ class BrowserViewModelTest {
     fun `choices are saved at once`() {
         val vm = createViewModel()
         vm.awaitStack(listOf(AppRoute.Onboarding))
-        vm.chooseNavigationMode(dpad = true)
-        vm.chooseTheme(ThemeMode.Light)
-        eventually("saved") { vm.ready().settings.dpadMode && vm.ready().themeMode == ThemeMode.Light }
+        vm.chooseNavigationMode(NavigationMode.DPad)
+        vm.setThemeMode(ThemeMode.Light)
+        eventually("saved") {
+            vm.ready().settings.defaultNavigationMode == NavigationMode.DPad && vm.ready().themeMode == ThemeMode.Light
+        }
     }
 
     @Test
@@ -562,7 +571,7 @@ class BrowserViewModelTest {
 
         vm.submitAddress("cats")
 
-        vm.awaitStack(listOf(AppRoute.Home, AppRoute.Browser(null, "https://www.google.com/search?q=cats")))
+        vm.awaitStack(listOf(AppRoute.Home, AppRoute.Browser(null, "https://duckduckgo.com/?q=cats")))
     }
 
     @Test
@@ -679,5 +688,220 @@ class BrowserViewModelTest {
         vm.openSiteAndWait(ids.single())
         vm.visit("https://example.com/watch", setOf("example.com"), title = "Early title")
         eventually("title stored") { historyRows().singleOrNull()?.title == "Early title" }
+    }
+
+    // ---- Settings --------------------------------------------------------------------------
+
+    @Test
+    fun `a saved search engine is used for the next search`() {
+        val (vm, ids) = startOnHome("https://example.com")
+        vm.openAddressBarOver(ids.single())
+        vm.setSearchEngine(SearchEngine.Bing)
+        eventually("engine saved") { vm.ready().settings.searchEngine == SearchEngine.Bing }
+
+        vm.submitAddress("cats")
+
+        vm.awaitStack(listOf(AppRoute.Home, AppRoute.Browser(null, "https://www.bing.com/search?q=cats")))
+    }
+
+    @Test
+    fun `theme, force dark and ad blocking round-trip through the state`() {
+        val vm = createViewModel()
+        vm.awaitStack(listOf(AppRoute.Onboarding))
+        vm.setThemeMode(ThemeMode.Light)
+        vm.setForceDark(true)
+        vm.setAdBlocking(false)
+        eventually("saved") {
+            val ready = vm.ready()
+            ready.themeMode == ThemeMode.Light && ready.settings.forceDark && !ready.settings.adBlocking
+        }
+    }
+
+    @Test
+    fun `the default navigation mode leaves every site's own mode alone`() {
+        val (vm, ids) = startOnHome("https://a.com", "https://b.com")
+        vm.setSiteNavigationMode(ids[0], NavigationMode.Pointer)
+        eventually("site mode stored") { dao.rows.first { it.id == ids[0] }.navigationMode == "Pointer" }
+
+        vm.setDefaultNavigationMode(NavigationMode.DPad)
+
+        eventually("default saved") { vm.ready().settings.defaultNavigationMode == NavigationMode.DPad }
+        assertEquals(listOf("Pointer", null), dao.rows.map { it.navigationMode })
+    }
+
+    // ---- Clearing data ---------------------------------------------------------------------
+
+    @Test
+    fun `clearing history leaves bookmarks and sites alone`() {
+        val (vm, ids) = startOnHome("https://example.com")
+        vm.openSiteAndWait(ids.single())
+        vm.visit("https://example.com/a", setOf("example.com"))
+        vm.toggleBookmark("https://example.com/a", "A")
+        eventually("history and bookmark written") { historyRows().isNotEmpty() && bookmarkDao.rows.isNotEmpty() }
+
+        vm.clearData(ClearDataKind.History)
+
+        eventually("history empty") { historyRows().isEmpty() }
+        assertEquals(1, bookmarkDao.rows.size)
+        assertEquals(1, dao.rows.size)
+        eventually("marked cleared") { vm.ready().clearedData == setOf(ClearDataKind.History) }
+    }
+
+    @Test
+    fun `clearing cookies and the cache calls the cleaner once each`() {
+        val (vm, _) = startOnHome("https://example.com")
+        vm.clearData(ClearDataKind.CookiesAndSiteData)
+        vm.clearData(ClearDataKind.Cache)
+        eventually("both marked") {
+            vm.ready().clearedData == setOf(ClearDataKind.CookiesAndSiteData, ClearDataKind.Cache)
+        }
+        assertEquals(1, cleaner.cookieClears)
+        assertEquals(1, cleaner.cacheClears)
+    }
+
+    @Test
+    fun `cleared marks are forgotten when Settings closes`() {
+        val (vm, _) = startOnHome("https://example.com")
+        vm.openOverlayOrRoute(AppOverlay.Settings)
+        vm.awaitStack(listOf(AppRoute.Home, AppRoute.Settings))
+        vm.clearData(ClearDataKind.Cache)
+        eventually("marked") { vm.ready().clearedData.isNotEmpty() }
+
+        vm.navigateBack()
+
+        vm.awaitStack(listOf(AppRoute.Home))
+        assertTrue(vm.ready().clearedData.isEmpty())
+    }
+
+    @Test
+    fun `a failing cleaner marks nothing and does not crash`() {
+        val (vm, _) = startOnHome("https://example.com")
+        cleaner.failure = IllegalStateException("no WebView")
+
+        vm.clearData(ClearDataKind.Cache)
+
+        runBlocking { delay(100) }
+        assertTrue(vm.ready().clearedData.isEmpty())
+    }
+
+    // ---- Run setup again -------------------------------------------------------------------
+
+    @Test
+    fun `run setup again puts onboarding over Home and keeps onboarding done`() {
+        val (vm, _) = startOnHome("https://example.com")
+
+        vm.replayOnboarding()
+
+        vm.awaitStack(listOf(AppRoute.Home, AppRoute.Onboarding))
+        assertEquals(true, runBlocking { settings.onboardingDone.first() })
+    }
+
+    @Test
+    fun `finishing a replay returns Home and keeps the sites`() {
+        val (vm, _) = startOnHome("https://example.com")
+        vm.replayOnboarding()
+        vm.awaitStack(listOf(AppRoute.Home, AppRoute.Onboarding))
+
+        vm.finishReplay()
+
+        vm.awaitStack(listOf(AppRoute.Home))
+        assertEquals(1, dao.rows.size)
+    }
+
+    @Test
+    fun `a replay can add a site and open it with Home underneath`() {
+        val (vm, _) = startOnHome("https://example.com")
+        vm.replayOnboarding()
+        vm.awaitStack(listOf(AppRoute.Home, AppRoute.Onboarding))
+
+        vm.finishOnboarding("", "new.test")
+
+        eventually("browser on top") { (vm.stack().last() as? AppRoute.Browser)?.openUrl == "https://new.test" }
+        assertEquals(2, dao.rows.size)
+        assertEquals(AppRoute.Home, vm.stack().first())
+    }
+
+    @Test
+    fun `a replay with an existing address shows the duplicate error`() {
+        val (vm, _) = startOnHome("https://example.com")
+        vm.replayOnboarding()
+        vm.awaitStack(listOf(AppRoute.Home, AppRoute.Onboarding))
+
+        vm.finishOnboarding("", "example.com")
+
+        eventually("duplicate shown") { vm.ready().onboardingError == SiteInputError.DUPLICATE }
+        assertEquals(1, dao.rows.size)
+    }
+
+    // ---- Route and save guards -------------------------------------------------------------
+
+    @Test
+    fun `opening a site twice pushes one browser route`() {
+        val (vm, ids) = startOnHome("https://example.com")
+        vm.openSite(ids.single())
+        vm.openSite(ids.single())
+        vm.awaitStack(listOf(AppRoute.Home, AppRoute.Browser(ids.single(), "https://example.com")))
+    }
+
+    @Test
+    fun `the add and edit editors push only from Home`() {
+        val (vm, ids) = startOnHome("https://example.com")
+        vm.openAddSite()
+        vm.openAddSite()
+        vm.awaitStack(listOf(AppRoute.Home, AppRoute.SiteEditor(null)))
+
+        vm.navigateBack()
+        vm.openSiteAndWait(ids.single())
+        vm.openEditSite(ids.single())
+        assertEquals(listOf(AppRoute.Home, AppRoute.Browser(ids.single(), "https://example.com")), vm.stack())
+    }
+
+    @Test
+    fun `saving twice in a row adds one site and pops once`() {
+        val (vm, _) = startOnHome()
+        vm.openAddSite()
+        vm.awaitStack(listOf(AppRoute.Home, AppRoute.SiteEditor(null)))
+
+        vm.saveSite(null, "", "x.com")
+        vm.saveSite(null, "", "x.com")
+
+        vm.awaitStack(listOf(AppRoute.Home))
+        assertEquals(1, dao.rows.size)
+        assertNull(vm.ready().editorError)
+    }
+
+    @Test
+    fun `two icons of the same size in one visit are saved once and a new visit saves again`() {
+        val (vm, ids) = startOnHome("https://example.com")
+        vm.openSiteAndWait(ids.single())
+        val icon = Mockito.mock(Bitmap::class.java)
+        Mockito.`when`(icon.width).thenReturn(64)
+
+        vm.onFavicon(ids.single(), icon)
+        eventually("first icon saved") { faviconStore.saved.size == 1 }
+        vm.onFavicon(ids.single(), icon)
+        // Nothing to poll for (a skipped write leaves no trace), so give the queued write time to run.
+        runBlocking { delay(200) }
+        assertEquals(listOf(ids.single()), faviconStore.saved)
+
+        // Leaving and re-entering the site is a new visit: the same size may be written again.
+        vm.navigateBack()
+        vm.awaitStack(listOf(AppRoute.Home))
+        vm.openSiteAndWait(ids.single())
+        vm.onFavicon(ids.single(), icon)
+        eventually("saved again in the new visit") { faviconStore.saved.size == 2 }
+    }
+
+    @Test
+    fun `finishing onboarding twice adds one site`() {
+        val vm = createViewModel()
+        vm.awaitStack(listOf(AppRoute.Onboarding))
+
+        vm.finishOnboarding("", "x.com")
+        vm.finishOnboarding("", "x.com")
+
+        eventually("browser on top") { vm.stack().last() is AppRoute.Browser }
+        assertEquals(1, dao.rows.size)
+        assertEquals(2, vm.stack().size)
     }
 }

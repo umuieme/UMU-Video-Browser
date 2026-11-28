@@ -71,6 +71,8 @@ object WebViewFactory {
             // and the page's scripts read it once at start, so changing it later only affects the
             // next load. null keeps the WebView default.
             DesktopUserAgent.forSettings(browserSettings.desktopMode, userAgentString)?.let { userAgentString = it }
+            // Dark pages for pages without a dark theme, if the user turned it on (and WebView can).
+            WebDarkening.apply(this, browserSettings.forceDark)
             // Run site JavaScript; video players, menus and most navigation depend on it.
             javaScriptEnabled = true
             // localStorage/sessionStorage: players store volume, quality and login state here.

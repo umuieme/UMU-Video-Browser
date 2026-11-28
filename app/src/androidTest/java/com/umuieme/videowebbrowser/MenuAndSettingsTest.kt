@@ -32,8 +32,6 @@ class MenuAndSettingsTest : BrowserTestHarness() {
         compose.waitForIdle()
     }
 
-    private fun settings() = runBlocking { repository.browserSettings.first() }
-
     private fun launchOnPage() {
         launchOnSite()
     }
@@ -172,6 +170,7 @@ class MenuAndSettingsTest : BrowserTestHarness() {
         click(UiTags.MENU_SETTINGS)
         awaitNode(UiTags.SETTINGS)
 
+        scrollSettingsTo(UiTags.settingsDomain("example.org"))
         click(UiTags.settingsDomain("example.org"))
         awaitNode(UiTags.SETTINGS_REMOVE)
         click(UiTags.SETTINGS_REMOVE)

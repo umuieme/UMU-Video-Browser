@@ -87,6 +87,8 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     // Real org.json for local unit tests: android.jar only has stubs that throw at runtime.
     testImplementation(libs.org.json)
+    // A Bitmap stand-in for ViewModel tests (the JVM android.jar can't create one).
+    testImplementation(libs.mockito.core)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     // Compose UI tests: the BOM pins the version of ui-test-junit4 like it does for the app.

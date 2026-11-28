@@ -2,6 +2,7 @@ package com.umuieme.videowebbrowser.data.sites
 
 import android.content.Context
 import androidx.room3.Room
+import androidx.sqlite.SQLiteException
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.flow.first
@@ -66,8 +67,11 @@ class SiteDaoTest {
         try {
             dao.insert(site("Again", "https://a.com", 1))
             fail("a second site with the same url must be rejected")
-        } catch (expected: Exception) {
-            // Constraint violation from the unique index on url.
+        } catch (expected: SQLiteException) {
+            // Constraint violation from the unique index on url. Room 3 reports it with the SQLite
+            // driver's exception type; SitesRepository.add treats any failure as a duplicate only
+            // after checking that the url is stored, so it doesn't depend on this type.
+            assertTrue(expected.message.orEmpty().contains("UNIQUE"))
         }
         assertEquals(1, dao.observeAll().first().size)
     }

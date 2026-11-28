@@ -53,6 +53,7 @@ class MainActivity : ComponentActivity() {
                 adBlockerHolder = container.adBlockerHolder,
                 pageScripts = container.pageScripts,
                 faviconFile = container.faviconStore::file,
+                forceDarkSupported = container.forceDarkSupported,
                 viewModel = viewModel,
             )
         }

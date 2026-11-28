@@ -1,13 +1,18 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample backup rules file; uncomment and customize as necessary.
-   See https://developer.android.com/guide/topics/data/autobackup
-   for details.
-   Note: This file is ignored for devices older than API 31
-   See https://developer.android.com/about/versions/12/backup-restore
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Auto Backup rules for Android 11 and older (the dataExtractionRules file covers Android 12+).
+
+    Backed up: the settings (DataStore), the database with sites, history and bookmarks, and the
+    site icons. A restored TV then has your sites and settings.
+    Not backed up: everything not listed below, notably WebView data (app_webview/: cookies, site
+    storage, cache). Logins stay on the device they were made on, and caches are rebuilt anyway.
+    Once a file has <include> rules, anything not included is left out.
+
+    The database is "vwb.db" plus its -wal/-shm files; backing up all three keeps the copy
+    consistent.
 -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <include domain="database" path="." />
+    <include domain="file" path="datastore" />
+    <include domain="file" path="favicons" />
 </full-backup-content>

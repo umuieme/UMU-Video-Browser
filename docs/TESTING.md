@@ -437,9 +437,9 @@ it loads, or any site with keyboard-navigable tiles).
 
 | # | Steps | Expected result |
 |---|-------|-----------------|
-| 7.31 | Menu → Settings. (UI) | A full-screen Settings page; the first row is highlighted. The video page behind it is not reloaded. |
+| 7.31 | Menu → Settings. (UI) | A full-screen Settings page; the first row is highlighted. The video page behind it is not reloaded. *The first row is now Theme, see 11.1.* |
 | 7.32 | Move through all rows with Up/Down. | Focus moves row by row; the list scrolls to keep the focused row visible. |
-| 7.33 | Toggle Desktop site and D-pad mode, change zoom here. | Same effects as from the menu; the menu shows the same values afterwards. *The D-pad row in the menu is now "Switch mode", see 10.18.* |
+| 7.33 | Toggle Desktop site and D-pad mode, change zoom here. | Same effects as from the menu; the menu shows the same values afterwards. *The D-pad row in the menu is now "Switch mode", see 10.18; in Settings it is now the "Default navigation mode" row, see 11.5.* |
 | 7.34 | "Change site". | The setup screen opens prefilled with the current URL (as in 2.20b). Back returns to the browser. *Superseded by 8.18 (removed).* |
 | 7.35 | Choose "Always allow" for a site (5.14), then open Settings. | The domain is listed under Always-allowed sites. |
 | 7.36 | Select it, choose Remove. (UI) | It disappears from the list. Clicking a link to that site asks again (5.8). |
@@ -548,8 +548,8 @@ first page keeps that first page in history, so it takes one extra Back before H
 
 | # | Steps | Expected result |
 |---|-------|-----------------|
-| 8.45 | With Light chosen in onboarding, open the menu on a site and open Settings. | Menu panel and Settings are light and readable. The pointer and the video on-screen display keep their usual look over video. |
-| 8.46 | `pm clear`, choose System in onboarding. | The app follows the TV's system setting (on most TVs this means light). |
+| 8.45 | With Light chosen in onboarding, open the menu on a site and open Settings. | Menu panel and Settings are light and readable. The pointer and the video on-screen display keep their usual look over video. *The theme can now also be changed in Settings, see 11.2 to 11.4.* |
+| 8.46 | `pm clear`, choose System in onboarding. | The app follows the TV's system setting (on most TVs this means light). *Also reachable from Settings, see 11.4.* |
 
 ## Milestone 9: D-pad spatial navigation
 
@@ -568,7 +568,7 @@ them once on the TV for feel.
 | 9.4 | Now in Pointer mode, hold OK. | Scroll mode, as in 6.x. Pointer behaviour is unchanged. |
 | 9.5 | Switch site A to D-pad. Go Home, open site B (never switched). Then open A again. (UI) | B opens with the pointer. A opens in D-pad mode. *"Menu → D-pad mode on" is now "Menu → Switch to D-pad".* |
 | 9.6 | Force-stop and relaunch, open A. | Still D-pad mode. |
-| 9.7 | Settings → "D-pad by default" on. Add a new site and open it. (UI) | The new site opens in D-pad mode. A and B keep the modes you chose for them. |
+| 9.7 | Settings → "D-pad by default" on. Add a new site and open it. (UI) | The new site opens in D-pad mode. A and B keep the modes you chose for them. *"D-pad by default" is now the Default navigation mode row, see 11.5.* |
 | 9.8 | `pm clear`, choose D-pad in onboarding, add a site. | The site opens in D-pad mode. The first arrow press shows the ring. |
 
 ### Moving and scrolling
@@ -617,7 +617,7 @@ them once on the TV for feel.
 
 ## Milestone 10: Address bar, history, bookmarks
 
-Notes: use the physical remote and real sites. Searching opens Google (fixed until Milestone 11).
+Notes: use the physical remote and real sites. Searching used the fixed engine of that milestone; it is now the Search engine setting (DuckDuckGo by default), see 11.6.
 Cases covered by UI tests are marked (UI). Still run them once on the TV for feel. Typed text with a
 space, such as `javascript: x`, is a search (no address has spaces), not an error; only
 `javascript:x` without a space shows the "Only http and https" error.
@@ -651,9 +651,9 @@ real sites and video (10.6, 10.10, 10.29).
 | 10.8 | Type another page of the same site, press Go. (UI) | It opens in the same site; Back (remote) returns to the page you came from. |
 | 10.9 | Type the address of another saved site's page, Go. (UI) | That site opens on that page. Back until the start → Home. Reopen that site's tile later: it resumes there. |
 | 10.10 | Type an address that isn't one of your sites (e.g. `wikipedia.org`), Go. (UI) | It opens with no "wants to open" question. Links within it work without asking; a link to another site asks (5.8). Back to the start → Home. No new tile appears on Home. |
-| 10.11 | Type `cats`, Go. | Google results for "cats" open. Clicking a result asks before leaving. |
+| 10.11 | Type `cats`, Go. | DuckDuckGo results for "cats" open (the engine is a setting now, see 11.6). Clicking a result asks before leaving. |
 | 10.12 | Type `javascript:alert(1)`, Go. (UI) | "Only http and https addresses are supported."; nothing opens. |
-| 10.13 | Type a few letters of a page you visited or bookmarked. (UI) | Under "Go to …" or "Search for …", up to eight matching pages appear while you type, bookmarks first. |
+| 10.13 | Type a few letters of a page you visited or bookmarked. (UI) | Under "Go to …" or "Search DuckDuckGo for …", up to eight matching pages appear while you type, bookmarks first. |
 | 10.14 | Close the keyboard (Back), press Down to a suggestion, OK. (UI) | That page opens. |
 | 10.15 | Open the address bar and don't type. | Your bookmarks and recently visited pages are listed. |
 | 10.16 | In the address bar, press Back until it closes. (UI) | First Back closes the keyboard; the next returns to the menu with "Address bar" highlighted. The page behind was not reloaded (a playing video keeps its position). |
@@ -697,3 +697,71 @@ real sites and video (10.6, 10.10, 10.29).
 | # | Steps | Expected result |
 |---|-------|-----------------|
 | 10.36 | Install this build over the Milestone 9 build (no `pm clear`). | Home shows the same sites in the same order; per-site modes and resume pages are kept; History and Bookmarks are empty. |
+
+## Milestone 11: Settings additions and polish
+
+Notes: use the physical remote and real sites. Cases covered by UI tests are marked (UI). Still run
+them once on the TV for feel. For 11.21 to 11.25 compare against the Milestone 10 build if in doubt.
+The search engine for new installs and installs that never chose one is **DuckDuckGo**.
+
+### Theme and appearance
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 11.1 | Home → Settings. (UI) | Sections Appearance, Playback and browsing, Always-allowed sites, Clear browsing data, About. Theme is highlighted. |
+| 11.2 | Theme → Light. (UI) | The options open under the row with the current theme marked. Choosing Light turns the whole app light at once; focus returns to the Theme row. |
+| 11.3 | With Light on, visit Home, the menu over a page, address bar, History, Bookmarks, the site editor, a site's error panel (Wi-Fi off) and onboarding (Run setup again). | All readable, with the same panel style; the focus highlight is clearly visible everywhere. The pointer, video display and "Blocked" hint keep their dark look over video. Repeat with Dark. |
+| 11.4 | Theme → System. | Follows the TV's setting (on most TVs this means light). |
+
+### Default navigation mode and search engine
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 11.5 | Settings → Default navigation mode → D-pad. Open a site you never switched, and a site you did switch to Pointer. (UI) | The unswitched site opens in D-pad mode (the first arrow shows the ring). The switched site keeps the pointer. |
+| 11.6 | Settings → Search engine (DuckDuckGo is selected on a fresh install) → pick each engine in turn. Address bar, type `cats`, Go. (UI for the label) | The action row says "Search <engine> for “cats”"; that engine's results open. |
+| 11.7 | Open a choice row, press Back. (UI) | The options close and nothing changes. |
+
+### Ad blocking and force dark
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 11.8 | Settings → Block ads off. Open an ad-heavy page of a site, Refresh. | Ads load again (Logcat `VWB-Policy`: `blocked 0 ad requests`). Pop-ups and redirects to other sites are still blocked or asked about (5.x). |
+| 11.9 | Block ads on again, Refresh. | Ads are gone again; `blocked N ad requests` with N > 0. |
+| 11.10 | Settings → Force dark websites on, over a light site without its own dark mode (e.g. a plain article page). | After Back to the page it reloads dark (light text on a dark background); images and video look normal. |
+| 11.11 | Force dark on, a site that has its own dark theme. | The site's own dark theme is used (not an inverted look). |
+| 11.12 | Force dark off. | The light site from 11.10 is light again after the reload. Sites with their own dark theme stay dark (every page is told "dark preferred"). |
+| 11.13 | On a TV whose WebView is too old (or skip). | The Force dark row is disabled and says it needs a newer Android System WebView. |
+
+### Clear browsing data
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 11.14 | Clear history → Keep, then Clear history → Clear. (UI) | Keep: nothing changes. Clear: the row says "Cleared"; History is empty; bookmarks and sites are unchanged. |
+| 11.15 | Sign in to a site. Clear cookies and site data → Clear. Open the site again (from Home). (UI for the cookie) | You are signed out. Bookmarks, sites, the "Always allow" list and settings are unchanged. |
+| 11.16 | Clear cache → Clear, from Home and from Settings over a page. (UI) | "Cleared" each time, no crash; the next page load takes a moment longer (nothing cached). |
+
+### Run setup again
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 11.17 | Settings → Run setup again. (UI) | Onboarding step 1 with your current mode selected. |
+| 11.18 | On step 1 press Back. (UI) | Home (the app does not close). |
+| 11.19 | Run setup again, change mode and theme, on step 3 choose Done. (UI) | Home with all your sites; the new mode and theme apply. |
+| 11.20 | Run setup again from Settings over a playing video, finish with Open and a new address. (UI) | The page is left; the new site opens; Back → Home with the new tile next to the old ones. Force-stop during setup and relaunch → Home. |
+
+### Fixes from earlier milestones
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 11.21 | On Home, press OK twice fast on a tile, and on Add site. (UI) | The site (or editor) opens once; no crash. Back once returns Home. |
+| 11.22 | In the site editor, press Save twice fast. (UI) | One new tile, no crash. |
+| 11.23 | Open a site, browse ten pages, go Home. | The tile icon is still correct. (Optional: `adb shell run-as com.umuieme.videowebbrowser ls -l files/favicons` shows the file wasn't rewritten on every page.) |
+| 11.24 | D-pad mode on a page whose whole body is clickable, and on a page with a small chat bubble in a corner. (UI) | The first arrow highlights a real link or button, not the whole page; the ring can leave the chat bubble and reach the page. Cookie popups that are modal or cover a large part of the screen still keep the ring inside (9.23). |
+| 11.25 | D-pad mode, highlight an item, hold OK. (UI) | The pointer appears directly at the item; it never flashes at its old place first. |
+
+### Upgrade and backup
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 11.26 | Install this build over the Milestone 10 build (no `pm clear`). | Same sites, history, bookmarks and theme. Default navigation mode matches the old "D-pad by default"; the search engine is DuckDuckGo; ad blocking on; force dark off. |
+| 11.27 | `adb shell bmgr backupnow com.umuieme.videowebbrowser`, then uninstall, reinstall and `adb shell bmgr restore` (optional, needs a Google account on the TV). | Sites, history, bookmarks, favicons and settings return; you are signed out of sites (WebView data is not backed up). |

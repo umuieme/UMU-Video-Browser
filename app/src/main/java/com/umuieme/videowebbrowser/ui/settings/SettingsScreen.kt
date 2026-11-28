@@ -1,7 +1,6 @@
 package com.umuieme.videowebbrowser.ui.settings
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,39 +18,54 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Devices
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Button
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.umuieme.videowebbrowser.BuildConfig
 import com.umuieme.videowebbrowser.R
 import com.umuieme.videowebbrowser.data.BrowserSettings
+import com.umuieme.videowebbrowser.data.ClearDataKind
+import com.umuieme.videowebbrowser.data.NavigationMode
+import com.umuieme.videowebbrowser.data.SearchEngine
+import com.umuieme.videowebbrowser.data.ThemeMode
 import com.umuieme.videowebbrowser.ui.UiTags
+import com.umuieme.videowebbrowser.ui.theme.VideoWebBrowserTheme
 
 private val SETTINGS_ZOOM_TAGS =
     ZoomTags(UiTags.SETTINGS_ZOOM_OUT, UiTags.SETTINGS_ZOOM_VALUE, UiTags.SETTINGS_ZOOM_IN)
 
+/** Which choice row has its options open; only one at a time. */
+private enum class ChoiceRowId { Theme, DefaultMode, SearchEngine }
+
 /**
- * Full-screen, opaque Settings page: the same options as the menu, the "Always allow" list (with
- * confirmed removal) and the app version. Used in two places: as an overlay drawn over the
- * browser (never instead of it, so the WebView, page and video position stay alive underneath;
- * [onBack] returns to the menu), and as the Settings route from Home ([onBack] pops it).
+ * Full-screen, opaque Settings page, in sections: Appearance (theme, force dark), Playback and
+ * browsing (default navigation mode, search engine, ad blocking, desktop site, zoom), the
+ * "Always allow" list (with confirmed removal), Clear browsing data (confirmed), and About (run
+ * setup again, version). Used in two places: as an overlay drawn over the browser (never instead
+ * of it, so the WebView, page and video position stay alive underneath; [onBack] returns to the
+ * menu), and as the Settings route from Home ([onBack] pops it).
  *
  * As an overlay it relies on the caller having suspended the pointer layer and made the WebView
  * unfocusable.
  *
+ * @param themeMode the saved theme, shown on the Theme row.
+ * @param forceDarkSupported false when the installed WebView can't darken pages; the row is then disabled.
+ * @param clearedData the kinds cleared since this screen opened; their rows say "Cleared".
  * @param allowedDomains domains with "Always allow", shown sorted.
  * @param onRemoveDomain removes a domain from the allowlist (asked to confirm first).
  */
 @Composable
 fun SettingsScreen(
     settings: BrowserSettings,
+    themeMode: ThemeMode,
+    forceDarkSupported: Boolean,
+    clearedData: Set<ClearDataKind>,
     allowedDomains: Set<String>,
     actions: SettingsActions,
     onRemoveDomain: (String) -> Unit,
@@ -59,19 +73,19 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val firstFocus = remember { FocusRequester() }
-    var confirmingDomain by remember { mutableStateOf<String?>(null) }
+    var expandedRow by remember { mutableStateOf<ChoiceRowId?>(null) }
     LaunchedEffect(Unit) { firstFocus.requestFocus() }
 
-    // Declared before the confirm's own handler, so Back first cancels a pending removal.
+    // Declared before the rows' own handlers (an open choice, a pending confirm), so those win
+    // and Back closes the innermost thing first.
     BackHandler(onBack = onBack)
-    BackHandler(enabled = confirmingDomain != null) { confirmingDomain = null }
 
     Surface(modifier = modifier.fillMaxSize().testTag(UiTags.SETTINGS)) {
         LazyColumn(
             // Overscan-safe margins. LazyColumn scrolls the focused row into view.
             contentPadding = PaddingValues(horizontal = 58.dp, vertical = 27.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().testTag(UiTags.SETTINGS_LIST),
         ) {
             item {
                 Text(
@@ -81,23 +95,84 @@ fun SettingsScreen(
                 )
             }
 
+            item { SectionHeader(R.string.settings_section_appearance) }
+            item {
+                ChoiceRow(
+                    title = stringResource(R.string.settings_theme),
+                    options = ThemeMode.entries,
+                    selected = themeMode,
+                    label = { stringResource(themeLabel(it)) },
+                    optionSummary = {
+                        if (it == ThemeMode.System) stringResource(R.string.onboarding_theme_system_summary) else null
+                    },
+                    expanded = expandedRow == ChoiceRowId.Theme,
+                    onExpand = { expandedRow = ChoiceRowId.Theme },
+                    onCollapse = { expandedRow = null },
+                    onSelect = actions.onThemeMode,
+                    testTag = UiTags.SETTINGS_THEME,
+                    optionTag = UiTags::settingsTheme,
+                    rowFocus = firstFocus,
+                )
+            }
+            item {
+                ToggleRow(
+                    title = stringResource(R.string.settings_force_dark),
+                    subtitle = stringResource(
+                        if (forceDarkSupported) R.string.settings_force_dark_summary else R.string.settings_force_dark_unsupported,
+                    ),
+                    checked = settings.forceDark && forceDarkSupported,
+                    onToggle = actions.onForceDark,
+                    enabled = forceDarkSupported,
+                    modifier = Modifier.testTag(UiTags.SETTINGS_FORCE_DARK),
+                )
+            }
+
             item { SectionHeader(R.string.settings_section_browsing) }
+            item {
+                ChoiceRow(
+                    title = stringResource(R.string.settings_default_mode),
+                    summary = stringResource(R.string.settings_default_mode_summary),
+                    options = NavigationMode.entries,
+                    selected = settings.defaultNavigationMode,
+                    label = { stringResource(modeLabel(it)) },
+                    expanded = expandedRow == ChoiceRowId.DefaultMode,
+                    onExpand = { expandedRow = ChoiceRowId.DefaultMode },
+                    onCollapse = { expandedRow = null },
+                    onSelect = actions.onDefaultNavigationMode,
+                    testTag = UiTags.SETTINGS_DEFAULT_MODE,
+                    optionTag = UiTags::settingsMode,
+                )
+            }
+            item {
+                ChoiceRow(
+                    title = stringResource(R.string.settings_search_engine),
+                    options = SearchEngine.entries,
+                    selected = settings.searchEngine,
+                    label = { it.label },
+                    expanded = expandedRow == ChoiceRowId.SearchEngine,
+                    onExpand = { expandedRow = ChoiceRowId.SearchEngine },
+                    onCollapse = { expandedRow = null },
+                    onSelect = actions.onSearchEngine,
+                    testTag = UiTags.SETTINGS_SEARCH_ENGINE,
+                    optionTag = UiTags::settingsEngine,
+                )
+            }
+            item {
+                ToggleRow(
+                    title = stringResource(R.string.settings_ad_blocking),
+                    subtitle = stringResource(R.string.settings_ad_blocking_summary),
+                    checked = settings.adBlocking,
+                    onToggle = actions.onAdBlocking,
+                    modifier = Modifier.testTag(UiTags.SETTINGS_AD_BLOCKING),
+                )
+            }
             item {
                 ToggleRow(
                     title = stringResource(R.string.menu_desktop_site),
                     subtitle = stringResource(R.string.menu_desktop_site_summary),
                     checked = settings.desktopMode,
                     onToggle = actions.onDesktopMode,
-                    modifier = Modifier.focusRequester(firstFocus).testTag(UiTags.SETTINGS_DESKTOP),
-                )
-            }
-            item {
-                ToggleRow(
-                    title = stringResource(R.string.settings_dpad_default),
-                    subtitle = stringResource(R.string.settings_dpad_default_summary),
-                    checked = settings.dpadMode,
-                    onToggle = actions.onDPadMode,
-                    modifier = Modifier.testTag(UiTags.SETTINGS_DPAD),
+                    modifier = Modifier.testTag(UiTags.SETTINGS_DESKTOP),
                 )
             }
             item {
@@ -123,22 +198,67 @@ fun SettingsScreen(
                 }
             } else {
                 items(allowedDomains.sorted(), key = { it }) { domain ->
-                    DomainRow(
-                        domain = domain,
-                        confirming = confirmingDomain == domain,
-                        onAsk = { confirmingDomain = domain },
-                        onRemove = {
-                            confirmingDomain = null
+                    ConfirmActionRow(
+                        title = domain,
+                        subtitle = null,
+                        confirmMessage = stringResource(R.string.settings_remove_confirm, domain),
+                        confirmLabel = stringResource(R.string.settings_remove),
+                        keepLabel = stringResource(R.string.settings_keep),
+                        onConfirm = {
                             // Focus first: the row (and its buttons) is about to disappear.
                             firstFocus.requestFocus()
                             onRemoveDomain(domain)
                         },
-                        onKeep = { confirmingDomain = null },
+                        tags = ConfirmTags(UiTags.settingsDomain(domain), UiTags.SETTINGS_REMOVE, UiTags.SETTINGS_KEEP),
+                        refocusAfterConfirm = false,
                     )
                 }
             }
 
+            item { SectionHeader(R.string.settings_section_clear) }
+            item {
+                ClearRow(
+                    kind = ClearDataKind.History,
+                    title = R.string.settings_clear_history,
+                    summary = R.string.settings_clear_history_summary,
+                    confirm = R.string.settings_clear_history_confirm,
+                    rowTag = UiTags.SETTINGS_CLEAR_HISTORY,
+                    cleared = ClearDataKind.History in clearedData,
+                    onClear = actions.onClearData,
+                )
+            }
+            item {
+                ClearRow(
+                    kind = ClearDataKind.CookiesAndSiteData,
+                    title = R.string.settings_clear_cookies,
+                    summary = R.string.settings_clear_cookies_summary,
+                    confirm = R.string.settings_clear_cookies_confirm,
+                    rowTag = UiTags.SETTINGS_CLEAR_COOKIES,
+                    cleared = ClearDataKind.CookiesAndSiteData in clearedData,
+                    onClear = actions.onClearData,
+                )
+            }
+            item {
+                ClearRow(
+                    kind = ClearDataKind.Cache,
+                    title = R.string.settings_clear_cache,
+                    summary = R.string.settings_clear_cache_summary,
+                    confirm = R.string.settings_clear_cache_confirm,
+                    rowTag = UiTags.SETTINGS_CLEAR_CACHE,
+                    cleared = ClearDataKind.Cache in clearedData,
+                    onClear = actions.onClearData,
+                )
+            }
+
             item { SectionHeader(R.string.settings_section_about) }
+            item {
+                ActionRow(
+                    title = stringResource(R.string.settings_replay_onboarding),
+                    subtitle = stringResource(R.string.settings_replay_onboarding_summary),
+                    onClick = actions.onReplayOnboarding,
+                    modifier = Modifier.testTag(UiTags.SETTINGS_REPLAY_ONBOARDING),
+                )
+            }
             item {
                 // Focusable (OK does nothing) so the D-pad can scroll down to it.
                 ListItem(
@@ -162,48 +282,59 @@ private fun SectionHeader(titleRes: Int) {
     )
 }
 
-/**
- * One always-allowed domain. OK turns the row into "Remove / Keep" (Keep focused first, so a
- * reflex OK is the safe choice); Keep returns focus to the row.
- */
+/** One of the three "Clear ..." rows: confirm first, then "Cleared" replaces the summary. */
 @Composable
-private fun DomainRow(
-    domain: String,
-    confirming: Boolean,
-    onAsk: () -> Unit,
-    onRemove: () -> Unit,
-    onKeep: () -> Unit,
+private fun ClearRow(
+    kind: ClearDataKind,
+    title: Int,
+    summary: Int,
+    confirm: Int,
+    rowTag: String,
+    cleared: Boolean,
+    onClear: (ClearDataKind) -> Unit,
 ) {
-    val rowFocus = remember { FocusRequester() }
-    val keepFocus = remember { FocusRequester() }
-    var wasConfirming by remember { mutableStateOf(false) }
-    LaunchedEffect(confirming) {
-        if (confirming) keepFocus.requestFocus() else if (wasConfirming) rowFocus.requestFocus()
-        wasConfirming = confirming
-    }
+    ConfirmActionRow(
+        title = stringResource(title),
+        subtitle = stringResource(if (cleared) R.string.settings_cleared else summary),
+        confirmMessage = stringResource(confirm),
+        confirmLabel = stringResource(R.string.settings_clear_action),
+        keepLabel = stringResource(R.string.settings_keep),
+        onConfirm = { onClear(kind) },
+        tags = ConfirmTags(rowTag, UiTags.SETTINGS_CLEAR_CONFIRM, UiTags.SETTINGS_CLEAR_KEEP),
+    )
+}
 
-    if (confirming) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).focusGroup(),
-        ) {
-            Text(
-                text = stringResource(R.string.settings_remove_confirm, domain),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            OutlinedButton(onClick = onRemove, modifier = Modifier.testTag(UiTags.SETTINGS_REMOVE)) {
-                Text(stringResource(R.string.settings_remove))
-            }
-            Button(onClick = onKeep, modifier = Modifier.focusRequester(keepFocus).testTag(UiTags.SETTINGS_KEEP)) {
-                Text(stringResource(R.string.settings_keep))
-            }
-        }
-    } else {
-        ActionRow(
-            title = domain,
-            onClick = onAsk,
-            modifier = Modifier.focusRequester(rowFocus).testTag(UiTags.settingsDomain(domain)),
+private fun themeLabel(mode: ThemeMode): Int = when (mode) {
+    ThemeMode.Dark -> R.string.settings_theme_dark
+    ThemeMode.Light -> R.string.settings_theme_light
+    ThemeMode.System -> R.string.settings_theme_system
+}
+
+private fun modeLabel(mode: NavigationMode): Int = when (mode) {
+    NavigationMode.Pointer -> R.string.settings_mode_pointer
+    NavigationMode.DPad -> R.string.settings_mode_dpad
+}
+
+@Composable
+private fun SettingsPreview(theme: ThemeMode) {
+    VideoWebBrowserTheme(theme) {
+        SettingsScreen(
+            settings = BrowserSettings(),
+            themeMode = theme,
+            forceDarkSupported = true,
+            clearedData = setOf(ClearDataKind.History),
+            allowedDomains = setOf("example.org"),
+            actions = SettingsActions.None,
+            onRemoveDomain = {},
+            onBack = {},
         )
     }
 }
+
+@Preview(device = Devices.TV_1080p)
+@Composable
+private fun SettingsDarkPreview() = SettingsPreview(ThemeMode.Dark)
+
+@Preview(device = Devices.TV_1080p)
+@Composable
+private fun SettingsLightPreview() = SettingsPreview(ThemeMode.Light)

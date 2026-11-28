@@ -29,6 +29,9 @@
     <string name="onboarding_site_title">Add your first site</string>
     <string name="onboarding_site_explanation">Enter the address of a site you want to watch. You can add more later.</string>
     <string name="onboarding_open">Open</string>
+    <string name="onboarding_done">Done</string>
+    <string name="onboarding_site_title_replay">Add a site</string>
+    <string name="onboarding_site_explanation_replay">Optional. Your sites are kept.</string>
 
     <!-- Home -->
     <string name="home_title">Your sites</string>
@@ -104,15 +107,13 @@
     <string name="zoom_in_glyph">+</string>
     <string name="menu_desktop_site">Desktop site</string>
     <string name="menu_desktop_site_summary">Ask sites for their desktop layout</string>
-    <string name="settings_dpad_default">D-pad by default</string>
-    <string name="settings_dpad_default_summary">For sites you haven\'t switched. Hold OK on a site to switch to the pointer</string>
     <string name="menu_settings">Settings</string>
 
     <!-- Address bar -->
     <string name="address_field_label">Search or type a web address</string>
     <string name="address_field_placeholder">example.com or something to search for</string>
     <string name="address_action_go">Go to %1$s</string>
-    <string name="address_action_search">Search for “%1$s”</string>
+    <string name="address_action_search">Search %1$s for “%2$s”</string>
     <string name="address_bookmark_label">Bookmark</string>
 
     <!-- History -->
@@ -139,13 +140,43 @@
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_force_dark">Force dark websites</string>
+    <string name="settings_force_dark_summary">Darkens sites that have no dark theme of their own</string>
+    <string name="settings_force_dark_unsupported">Needs a newer Android System WebView</string>
     <string name="settings_section_browsing">Playback and browsing</string>
+    <string name="settings_default_mode">Default navigation mode</string>
+    <string name="settings_default_mode_summary">For sites you haven\'t switched with the menu or hold OK</string>
+    <string name="settings_mode_pointer">Pointer</string>
+    <string name="settings_mode_dpad">D-pad</string>
+    <string name="settings_search_engine">Search engine</string>
+    <string name="settings_selected">Selected</string>
+    <string name="settings_ad_blocking">Block ads</string>
+    <string name="settings_ad_blocking_summary">Blocks requests to known ad and tracking sites. Applies from the next page load</string>
     <string name="settings_section_allowed">Always-allowed sites</string>
     <string name="settings_no_sites">No sites yet</string>
     <string name="settings_remove_confirm">Remove %1$s?</string>
     <string name="settings_remove">Remove</string>
     <string name="settings_keep">Keep</string>
+    <string name="settings_section_clear">Clear browsing data</string>
+    <string name="settings_clear_history">Clear history</string>
+    <string name="settings_clear_history_summary">Removes the list of pages you visited. Bookmarks and sites stay</string>
+    <string name="settings_clear_history_confirm">Clear all history?</string>
+    <string name="settings_clear_cookies">Clear cookies and site data</string>
+    <string name="settings_clear_cookies_summary">Signs you out of sites</string>
+    <string name="settings_clear_cookies_confirm">Sign out of all sites?</string>
+    <string name="settings_clear_cache">Clear cache</string>
+    <string name="settings_clear_cache_summary">Removes stored page files. The next page loads a little slower</string>
+    <string name="settings_clear_cache_confirm">Clear the cache?</string>
+    <string name="settings_clear_action">Clear</string>
+    <string name="settings_cleared">Cleared</string>
     <string name="settings_section_about">About</string>
+    <string name="settings_replay_onboarding">Run setup again</string>
+    <string name="settings_replay_onboarding_summary">Choose the remote mode and theme again, or add a site. Your sites are kept</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_about_controls">Hold OK for scroll mode. Hold Back for the menu.</string>
 </resources>

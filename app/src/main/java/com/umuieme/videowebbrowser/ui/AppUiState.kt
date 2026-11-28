@@ -2,6 +2,7 @@ package com.umuieme.videowebbrowser.ui
 
 import com.umuieme.videowebbrowser.browser.address.Suggestion
 import com.umuieme.videowebbrowser.data.BrowserSettings
+import com.umuieme.videowebbrowser.data.ClearDataKind
 import com.umuieme.videowebbrowser.data.NavigationMode
 import com.umuieme.videowebbrowser.data.ThemeMode
 import com.umuieme.videowebbrowser.data.bookmarks.Bookmark
@@ -29,7 +30,7 @@ sealed interface AppUiState {
      * @param backStack the screens, last one on top (see AppNavigator). Part of the state, so
      *   the ViewModel is the single source of truth for which screen is showing.
      * @param sites the user's sites in grid order.
-     * @param settings the saved browsing options (desktop site, D-pad mode, zoom).
+     * @param settings the saved browsing options (desktop site, default navigation mode, zoom, search engine, force dark, ad blocking).
      * @param themeMode the chosen colour scheme.
      * @param overlay the menu, or a screen it opens, drawn over a page. It's part of this state, not a
      *   separate route, so opening it never takes the WebView out of composition (which would
@@ -46,6 +47,8 @@ sealed interface AppUiState {
      * @param pendingLoad an address for the showing WebView to load, or null.
      * @param visitNavigationMode the navigation mode chosen on an unsaved visit, or null for the
      *   default. Forgotten when the visit ends.
+     * @param clearedData the kinds of data cleared since Settings was opened; the rows show "Cleared"
+     *   for them. Forgotten when Settings closes.
      */
     data class Ready(
         val backStack: List<AppRoute>,
@@ -63,5 +66,6 @@ sealed interface AppUiState {
         val currentUrl: String? = null,
         val pendingLoad: PendingLoad? = null,
         val visitNavigationMode: NavigationMode? = null,
+        val clearedData: Set<ClearDataKind> = emptySet(),
     ) : AppUiState
 }

@@ -36,5 +36,8 @@ object AppNavigator {
         return if (home < 0) listOf(AppRoute.Home) else stack.take(home + 1)
     }
 
+    /** Run setup again: Home stays underneath, so Back from the first step returns to it. */
+    fun replayOnboarding(stack: List<AppRoute>): List<AppRoute> = push(toHome(stack), AppRoute.Onboarding)
+
     private fun browserRoute(site: Site) = AppRoute.Browser(site.id, site.lastUrl ?: site.url)
 }

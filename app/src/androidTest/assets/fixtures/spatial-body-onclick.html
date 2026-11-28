@@ -1,0 +1,15 @@
+<!doctype html><html><head><meta charset="utf-8"><title>spatial-body-onclick</title>
+<style>
+  body { margin: 0; padding: 20px; font: 16px sans-serif; min-height: 100vh; }
+  .spacer { height: 120px; }
+  button { display: block; width: 160px; height: 50px; margin: 0 0 20px 0; }
+</style></head>
+<body onclick="window.__clicks.push('body')">
+<div class="spacer">A page whose whole body has a click handler.</div>
+<button id="b1">b1</button>
+<button id="b2">b2</button>
+<button id="b3">b3</button>
+<script>
+  window.__clicks = [];
+</script>
+</body></html>
