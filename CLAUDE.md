@@ -43,7 +43,22 @@ data/ (SettingsRepository), assets/js/.
    ad-domain blocking
 6. Scroll mode + Back handling (close site popups, go back, hold Back detection)
 7. Settings screen and menu, zoom, desktop UA, D-pad mode, icon and banner
-8. Tests, signed release workflow (GitHub Releases), README with GIF, tag v1.0
+8. Onboarding, sites & home screen: first-run setup (navigation mode, theme, first
+   site), Room database, home grid of user-added sites (add/edit/reorder/delete,
+   favicon or letter tile), open site → Back returns home, resume last page per site,
+   policy trusts the current site (allowlist stays global), migrate old homeUrl,
+   Navigation Compose
+9. D-pad spatial navigation (upgrade of the Milestone 7 D-pad mode): JS spatial
+   navigation (clickable detection, directional scoring, highlight ring, auto-scroll,
+   modal focus trap, scroll when no candidate), OK = native tap, hold OK switches to
+   Pointer, mode remembered per site
+10. Address bar, history, bookmarks: URL/search field with suggestions from history
+    and bookmarks, history screen (clearable), bookmarks screen; add Back, Forward,
+    Refresh, Home, Address bar, Bookmark page, Bookmarks, History and Switch mode to
+    the existing menu
+11. Settings additions & polish: theme light/dark/system, default navigation mode,
+    search engine, force-dark websites, ad blocking toggle, clear
+    history/cookies/cache, replay onboarding, consistent themes, dead-code cleanup
 
 ## How to work with me
 - I'm an experienced Flutter/web developer, newer to native Android. Explain Android-specific
