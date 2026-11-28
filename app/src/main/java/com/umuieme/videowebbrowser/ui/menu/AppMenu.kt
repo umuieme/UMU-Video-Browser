@@ -31,6 +31,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.umuieme.videowebbrowser.R
 import com.umuieme.videowebbrowser.data.BrowserSettings
+import com.umuieme.videowebbrowser.ui.AppOverlay
 import com.umuieme.videowebbrowser.ui.UiTags
 import com.umuieme.videowebbrowser.ui.settings.ActionRow
 import com.umuieme.videowebbrowser.ui.settings.SettingsActions
@@ -45,16 +46,31 @@ private val MENU_ZOOM_TAGS = ZoomTags(UiTags.MENU_ZOOM_OUT, UiTags.MENU_ZOOM_VAL
  * window (not a Compose Dialog, which opens a second window and brings the system bars back).
  * The page stays visible and running on the left, so zoom and the toggles can be judged live.
  *
+ * Rows, top to bottom: the browser controls (Back, Forward, Refresh, Home), the screens it opens
+ * (Address bar, Bookmark page, Bookmarks, History), Switch mode, Site start page, zoom, Desktop
+ * site and Settings. Back and Forward act on the page's own history and are disabled when there is
+ * none; a disabled row still takes focus, it just ignores OK.
+ *
  * Remote navigation is plain Compose focus: the panel is a focus group that Left/Up/Down can't
  * leave, and the caller has already removed the pointer layer and made the WebView unfocusable
- * (see BrowserScreen). Back runs [onBack] through a BackHandler, which, being the newest
+ * (see BrowserScreen). Back runs [onDismiss] through a BackHandler, which, being the newest
  * OnBackPressedCallback, wins over the page's Back chain.
  *
- * @param dpadMode whether this site uses D-pad navigation (its own mode, not the global default).
- * @param onDPadMode the user flipped the toggle; the caller stores it for this site.
+ * @param canGoBack whether the page has an earlier page in its history.
+ * @param canGoForward whether the page has a later page in its history.
+ * @param isBookmarked whether the current page is bookmarked: the row then says "Remove bookmark".
+ * @param canBookmark false when there is no web page to bookmark (e.g. a blank page).
+ * @param dpadMode whether this visit uses D-pad navigation: the Switch mode row offers the other mode.
+ * @param showStartPage false on an unsaved visit, which has no site start page.
+ * @param returnFocus the screen the user just came back from, whose row gets focus; null focuses Refresh.
+ * @param onBack loads the page before this one in the page's history.
+ * @param onForward loads the page after this one in the page's history.
+ * @param onRefresh reloads the page, or retries an error panel.
+ * @param onHome leaves the page for the Home grid.
+ * @param onSwitchMode switches this visit between pointer and D-pad (the caller closes the menu).
  * @param onStartPage loads the site's start page.
- * @param onAllSites leaves the site for the Home grid.
- * @param focusSettingsFirst focus "Settings" instead of "Reload" on open (coming back from Settings).
+ * @param onOpenOverlay opens Settings, the address bar, Bookmarks or History.
+ * @param onDismiss short Back in the menu.
  */
 // FocusProperties.exit is still marked experimental, but is the supported way to trap D-pad focus.
 @OptIn(ExperimentalComposeUiApi::class)
@@ -62,20 +78,39 @@ private val MENU_ZOOM_TAGS = ZoomTags(UiTags.MENU_ZOOM_OUT, UiTags.MENU_ZOOM_VAL
 fun AppMenu(
     settings: BrowserSettings,
     actions: SettingsActions,
+    canGoBack: Boolean,
+    canGoForward: Boolean,
+    isBookmarked: Boolean,
+    canBookmark: Boolean,
     dpadMode: Boolean,
-    onDPadMode: (Boolean) -> Unit,
-    onReload: () -> Unit,
-    onStartPage: () -> Unit,
-    onAllSites: () -> Unit,
-    onOpenSettings: () -> Unit,
+    showStartPage: Boolean,
+    returnFocus: AppOverlay?,
     onBack: () -> Unit,
-    focusSettingsFirst: Boolean,
+    onForward: () -> Unit,
+    onRefresh: () -> Unit,
+    onHome: () -> Unit,
+    onToggleBookmark: () -> Unit,
+    onSwitchMode: () -> Unit,
+    onStartPage: () -> Unit,
+    onOpenOverlay: (AppOverlay) -> Unit,
+    onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val reloadFocus = remember { FocusRequester() }
+    val refreshFocus = remember { FocusRequester() }
+    val addressFocus = remember { FocusRequester() }
+    val bookmarksFocus = remember { FocusRequester() }
+    val historyFocus = remember { FocusRequester() }
     val settingsFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { (if (focusSettingsFirst) settingsFocus else reloadFocus).requestFocus() }
-    BackHandler(onBack = onBack)
+    LaunchedEffect(Unit) {
+        when (returnFocus) {
+            AppOverlay.AddressBar -> addressFocus
+            AppOverlay.Bookmarks -> bookmarksFocus
+            AppOverlay.History -> historyFocus
+            AppOverlay.Settings -> settingsFocus
+            else -> refreshFocus
+        }.requestFocus()
+    }
+    BackHandler(onBack = onDismiss)
 
     Box(
         modifier = modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.25f)).testTag(UiTags.MENU),
@@ -101,20 +136,61 @@ fun AppMenu(
             )
             Spacer(Modifier.height(8.dp))
             ActionRow(
-                title = stringResource(R.string.menu_reload),
-                onClick = onReload,
-                modifier = Modifier.focusRequester(reloadFocus).testTag(UiTags.MENU_RELOAD),
+                title = stringResource(R.string.menu_back),
+                onClick = onBack,
+                enabled = canGoBack,
+                modifier = Modifier.testTag(UiTags.MENU_BACK),
             )
             ActionRow(
-                title = stringResource(R.string.menu_start_page),
-                onClick = onStartPage,
-                modifier = Modifier.testTag(UiTags.MENU_START_PAGE),
+                title = stringResource(R.string.menu_forward),
+                onClick = onForward,
+                enabled = canGoForward,
+                modifier = Modifier.testTag(UiTags.MENU_FORWARD),
             )
             ActionRow(
-                title = stringResource(R.string.menu_all_sites),
-                onClick = onAllSites,
-                modifier = Modifier.testTag(UiTags.MENU_ALL_SITES),
+                title = stringResource(R.string.menu_refresh),
+                onClick = onRefresh,
+                modifier = Modifier.focusRequester(refreshFocus).testTag(UiTags.MENU_REFRESH),
             )
+            ActionRow(
+                title = stringResource(R.string.menu_home),
+                onClick = onHome,
+                modifier = Modifier.testTag(UiTags.MENU_HOME),
+            )
+            ActionRow(
+                title = stringResource(R.string.menu_address_bar),
+                onClick = { onOpenOverlay(AppOverlay.AddressBar) },
+                modifier = Modifier.focusRequester(addressFocus).testTag(UiTags.MENU_ADDRESS_BAR),
+            )
+            ActionRow(
+                title = stringResource(if (isBookmarked) R.string.menu_remove_bookmark else R.string.menu_bookmark_page),
+                onClick = onToggleBookmark,
+                enabled = canBookmark,
+                modifier = Modifier.testTag(UiTags.MENU_BOOKMARK),
+            )
+            ActionRow(
+                title = stringResource(R.string.menu_bookmarks),
+                onClick = { onOpenOverlay(AppOverlay.Bookmarks) },
+                modifier = Modifier.focusRequester(bookmarksFocus).testTag(UiTags.MENU_BOOKMARKS),
+            )
+            ActionRow(
+                title = stringResource(R.string.menu_history),
+                onClick = { onOpenOverlay(AppOverlay.History) },
+                modifier = Modifier.focusRequester(historyFocus).testTag(UiTags.MENU_HISTORY),
+            )
+            ActionRow(
+                title = stringResource(if (dpadMode) R.string.menu_switch_to_pointer else R.string.menu_switch_to_dpad),
+                subtitle = stringResource(if (dpadMode) R.string.menu_switch_to_pointer_summary else R.string.menu_switch_to_dpad_summary),
+                onClick = onSwitchMode,
+                modifier = Modifier.testTag(UiTags.MENU_SWITCH_MODE),
+            )
+            if (showStartPage) {
+                ActionRow(
+                    title = stringResource(R.string.menu_start_page),
+                    onClick = onStartPage,
+                    modifier = Modifier.testTag(UiTags.MENU_START_PAGE),
+                )
+            }
             Text(
                 text = stringResource(R.string.menu_zoom),
                 style = MaterialTheme.typography.labelLarge,
@@ -134,16 +210,9 @@ fun AppMenu(
                 onToggle = actions.onDesktopMode,
                 modifier = Modifier.testTag(UiTags.MENU_DESKTOP),
             )
-            ToggleRow(
-                title = stringResource(R.string.menu_dpad_mode),
-                subtitle = stringResource(R.string.menu_dpad_mode_summary),
-                checked = dpadMode,
-                onToggle = onDPadMode,
-                modifier = Modifier.testTag(UiTags.MENU_DPAD),
-            )
             ActionRow(
                 title = stringResource(R.string.menu_settings),
-                onClick = onOpenSettings,
+                onClick = { onOpenOverlay(AppOverlay.Settings) },
                 modifier = Modifier.focusRequester(settingsFocus).testTag(UiTags.MENU_SETTINGS),
             )
         }

@@ -9,6 +9,10 @@ import com.umuieme.videowebbrowser.browser.PageScripts
 import com.umuieme.videowebbrowser.browser.policy.AdBlocker
 import com.umuieme.videowebbrowser.browser.policy.AdBlockerHolder
 import com.umuieme.videowebbrowser.data.SettingsRepository
+import com.umuieme.videowebbrowser.data.bookmarks.BookmarkDao
+import com.umuieme.videowebbrowser.data.bookmarks.BookmarksRepository
+import com.umuieme.videowebbrowser.data.history.HistoryDao
+import com.umuieme.videowebbrowser.data.history.HistoryRepository
 import com.umuieme.videowebbrowser.data.settingsDataStore
 import com.umuieme.videowebbrowser.data.sites.AppDatabase
 import com.umuieme.videowebbrowser.data.sites.FaviconStore
@@ -38,7 +42,7 @@ class AppContainer(private val context: Context) {
     val settingsRepository: SettingsRepository by lazy { SettingsRepository(context.applicationContext.settingsDataStore) }
 
     /**
-     * The sites database. Room 3 needs an explicit SQLite driver; [AndroidSQLiteDriver] uses the
+     * The app database (sites, history, bookmarks). Room 3 needs an explicit SQLite driver; [AndroidSQLiteDriver] uses the
      * platform's SQLite. Built on first use, and Room opens the file lazily on the first query.
      */
     val database: AppDatabase by lazy {
@@ -49,9 +53,17 @@ class AppContainer(private val context: Context) {
 
     val siteDao: SiteDao get() = database.siteDao()
 
+    val historyDao: HistoryDao get() = database.historyDao()
+
+    val bookmarkDao: BookmarkDao get() = database.bookmarkDao()
+
     val faviconStore: FaviconStore by lazy { FileFaviconStore(context) }
 
     val sitesRepository: SitesRepository by lazy { SitesRepository(siteDao, faviconStore) }
+
+    val historyRepository: HistoryRepository by lazy { HistoryRepository(historyDao) }
+
+    val bookmarksRepository: BookmarksRepository by lazy { BookmarksRepository(bookmarkDao) }
 
     /** Turns a pre-sites `home_url` into the first site; run once at startup. */
     val legacyHomeUrlMigration: LegacyHomeUrlMigration by lazy {

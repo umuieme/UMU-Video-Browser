@@ -28,6 +28,13 @@ interface PageListener {
      */
     fun onUrlChanged(url: String) {}
 
+    /**
+     * The page reported its title. [url] is the page the WebView was showing at that moment, or
+     * null if it had none yet. WebView reports the URL itself as the title for a page without
+     * a `<title>`; callers treat that as "no title".
+     */
+    fun onTitle(url: String?, title: String) {}
+
     /** The page reported its favicon. */
     fun onIcon(icon: Bitmap) {}
 }

@@ -25,17 +25,22 @@ import com.umuieme.videowebbrowser.data.ZoomLevels
  * Left/Right inside the zoom row, OK presses.
  */
 
-/** A row that does something when OK is pressed. */
+/**
+ * A row that does something when OK is pressed. A disabled row stays focusable but ignores OK
+ * (tv-material's behaviour), so focus can pass over it and the list doesn't jump.
+ */
 @Composable
 fun ActionRow(
     title: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    enabled: Boolean = true,
 ) {
     ListItem(
         selected = false,
         onClick = onClick,
+        enabled = enabled,
         headlineContent = { Text(title) },
         supportingContent = subtitle?.let { { Text(it) } },
         modifier = modifier,

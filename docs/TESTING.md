@@ -384,14 +384,14 @@ hands its keys directly to the Activity; only the physical remote proves the rea
 
 | # | Steps | Expected result |
 |---|-------|-----------------|
-| 7.1 | On a page, hold Back about a second. (UI) | A menu panel slides in on the right while Back is still held; the page stays visible on the left. "Reload" is highlighted. The page doesn't go back. |
-| 7.2 | Press Down/Up through the menu, then Left and Right. | Focus moves through Reload, Home page, Zoom, Desktop site, D-pad mode, Settings. Left/Right only move inside the zoom row; focus never leaves the panel and the pointer doesn't appear. |
+| 7.1 | On a page, hold Back about a second. (UI) | A menu panel slides in on the right while Back is still held; the page stays visible on the left. "Reload" is highlighted. The page doesn't go back. *Superseded by 10.1: the menu has more rows and Refresh is highlighted.* |
+| 7.2 | Press Down/Up through the menu, then Left and Right. | Focus moves through Reload, Home page, Zoom, Desktop site, D-pad mode, Settings. Left/Right only move inside the zoom row; focus never leaves the panel and the pointer doesn't appear. *Superseded by 10.2 (new rows, new order).* |
 | 7.3 | Press Back. (UI) | The menu closes; the pointer works as before at the same position. |
 | 7.4 | Open the menu, hold Back again. (UI) | The menu closes. |
 | 7.5 | Play a video inline, open the menu. | The video keeps playing behind the panel; the screen doesn't dim. Close the menu: OK/Play-Pause control the video again. |
 | 7.6 | In full-screen video, hold Back. | The menu opens over the video. Back closes it; full screen stays; OK = play/pause, Left/Right = seek again. |
 | 7.7 | Open a link on the site, then menu → Home page. | The home page loads; the menu closes. *Superseded by 8.27 (now Site start page).* |
-| 7.8 | Menu → Reload. | The page reloads; the menu closes. |
+| 7.8 | Menu → Reload. | The page reloads; the menu closes. *"Reload" is now "Refresh", see 10.4.* |
 | 7.9 | Trigger a load error (Wi-Fi off), turn Wi-Fi on, menu → Reload. | The page loads (same as Retry). |
 | 7.10 | `pm clear`, launch, hold Back on the setup screen. (UI) | Nothing happens; the app doesn't exit. *Superseded by 8.1.* |
 | 7.11 | Click a cross-site link so the "wants to open" dialog shows, then hold Back. | The dialog stays and keeps focus; no menu. Answer it, then hold Back: the menu opens. |
@@ -439,7 +439,7 @@ it loads, or any site with keyboard-navigable tiles).
 |---|-------|-----------------|
 | 7.31 | Menu → Settings. (UI) | A full-screen Settings page; the first row is highlighted. The video page behind it is not reloaded. |
 | 7.32 | Move through all rows with Up/Down. | Focus moves row by row; the list scrolls to keep the focused row visible. |
-| 7.33 | Toggle Desktop site and D-pad mode, change zoom here. | Same effects as from the menu; the menu shows the same values afterwards. |
+| 7.33 | Toggle Desktop site and D-pad mode, change zoom here. | Same effects as from the menu; the menu shows the same values afterwards. *The D-pad row in the menu is now "Switch mode", see 10.18.* |
 | 7.34 | "Change site". | The setup screen opens prefilled with the current URL (as in 2.20b). Back returns to the browser. *Superseded by 8.18 (removed).* |
 | 7.35 | Choose "Always allow" for a site (5.14), then open Settings. | The domain is listed under Always-allowed sites. |
 | 7.36 | Select it, choose Remove. (UI) | It disappears from the list. Clicking a link to that site asks again (5.8). |
@@ -505,13 +505,13 @@ first page keeps that first page in history, so it takes one extra Back before H
 | 8.19 | Open a site, click through two pages, press Back three times. (UI) | 1st and 2nd: previous pages. 3rd: Home. No exit toast inside a site. |
 | 8.20 | Open a site with a site popup open, press Back. | The popup closes first (as in 6.18); the next Backs go through history, then Home. |
 | 8.21 | Full-screen video in a site, press Back repeatedly. | Pointer hides (if shown), full screen ends, then popups/history, then Home. Same order as 6.17. |
-| 8.22 | Hold Back inside a site. | The menu opens (as in 7.1). |
+| 8.22 | Hold Back inside a site. | The menu opens (as in 7.1). *Menu contents: see 10.1.* |
 | 8.23 | Open a site, go to a deep page (e.g. a video page), press Back until Home. Open the same tile again. (UI) | The deep page opens, not the start page. |
 | 8.24 | On a single-page site that changes the URL without reloading, move to another page, go Home, reopen. | The page you were last on opens. |
 | 8.25 | Inside a site, follow a link to another site with "Allow once" (5.8), then go Home and reopen the tile. | The last page **on your site** opens, not the other site. |
 | 8.26 | Force-stop the app while on a deep page; relaunch; open that tile. | The deep page opens. |
 | 8.27 | Menu → Site start page. (UI) | The site's start address loads (not the resumed page). |
-| 8.28 | Menu → All sites. (UI) | Home; the tile you came from is focused. |
+| 8.28 | Menu → All sites. (UI) | Home; the tile you came from is focused. *"All sites" is now "Home", see 10.5.* |
 | 8.29 | Open a site whose URL fails (e.g. Wi-Fi off). | Error panel with Retry and **All sites**; All sites returns Home. |
 
 ### Add, edit, move, delete
@@ -562,11 +562,11 @@ them once on the TV for feel.
 
 | # | Steps | Expected result |
 |---|-------|-----------------|
-| 9.1 | Open a site in Pointer mode. Menu → D-pad mode on, close the menu, press Down. (UI) | The pointer disappears. A ring highlights the link or button nearest to where the pointer was (the top-left corner if you never moved it). Nothing is clicked. |
+| 9.1 | Open a site in Pointer mode. Menu → D-pad mode on, close the menu, press Down. (UI) | The pointer disappears. A ring highlights the link or button nearest to where the pointer was (the top-left corner if you never moved it). Nothing is clicked. *"Menu → D-pad mode on" is now "Menu → Switch to D-pad" (the menu closes by itself).* |
 | 9.2 | Press the arrows around the page. (UI) | The ring jumps to the nearest item in that direction and slides smoothly. On grids and lists it moves row by row and column by column, never diagonally across the page. |
 | 9.3 | Hold OK about a second on a highlighted item. (UI) | Pointer mode: the pointer appears at the centre of that item, the ring disappears, nothing is clicked. Holding longer doesn't start scroll mode. |
 | 9.4 | Now in Pointer mode, hold OK. | Scroll mode, as in 6.x. Pointer behaviour is unchanged. |
-| 9.5 | Switch site A to D-pad. Go Home, open site B (never switched). Then open A again. (UI) | B opens with the pointer. A opens in D-pad mode. |
+| 9.5 | Switch site A to D-pad. Go Home, open site B (never switched). Then open A again. (UI) | B opens with the pointer. A opens in D-pad mode. *"Menu → D-pad mode on" is now "Menu → Switch to D-pad".* |
 | 9.6 | Force-stop and relaunch, open A. | Still D-pad mode. |
 | 9.7 | Settings → "D-pad by default" on. Add a new site and open it. (UI) | The new site opens in D-pad mode. A and B keep the modes you chose for them. |
 | 9.8 | `pm clear`, choose D-pad in onboarding, add a site. | The site opens in D-pad mode. The first arrow press shows the ring. |
@@ -610,7 +610,90 @@ them once on the TV for feel.
 |---|-------|-----------------|
 | 9.27 | Start a video full screen from D-pad mode. | OK = play/pause, Left/Right = seek, Up = pointer over the video (4.6–4.14). Back leaves full screen, and you're in D-pad mode with the ring where it was. |
 | 9.28 | Press Play/Pause in D-pad mode on a page with a video. | The video pauses and resumes with the on-screen display (as 7.26). |
-| 9.29 | Hold Back in D-pad mode. | The menu opens and the arrows move in the menu. Close it, and the ring is still there and moves again. |
+| 9.29 | Hold Back in D-pad mode. | The menu opens and the arrows move in the menu. Close it, and the ring is still there and moves again. *"Menu → D-pad mode on" is now "Menu → Switch to D-pad".* |
 | 9.30 | Zoom 150 % (menu), then navigate and press OK. | The ring lines up with the items, and OK opens the highlighted one. |
 | 9.31 | Desktop site on, navigate and press OK. | Same as 9.30. |
 | 9.32 | A site with its own TV/keyboard navigation (e.g. a "TV" version of a video site). | The ring navigates its links and buttons. If that is awkward on a site, hold OK for the pointer. |
+
+## Milestone 10: Address bar, history, bookmarks
+
+Notes: use the physical remote and real sites. Searching opens Google (fixed until Milestone 11).
+Cases covered by UI tests are marked (UI). Still run them once on the TV for feel. Typed text with a
+space, such as `javascript: x`, is a search (no address has spaces), not an error; only
+`javascript:x` without a space shows the "Only http and https" error.
+
+Automation: the (UI) cases above are `AddressBarHistoryBookmarksTest` (case numbers there follow the
+plan, 1 to 15), plus `HistoryDaoTest`, `BookmarkDaoTest` and `AppDatabaseMigrationTest` for the
+database. They use `.test` hosts and local fixtures only, so no UI test types a search; 10.11 stays
+manual. Fixture pages are loaded with `historyUrl` = the base URL, so WebView reports the same
+URL for the page as for a real site (with `null` WebView says `about:blank` and titles never reach
+the history row). Typed `.test` addresses end on the error panel, so the UI tests assert on the back
+stack, the WebView instance and the database, not on page content. Still manual because feel
+matters: the on-screen keyboard over the suggestions (10.13, 10.14), long menu scrolling (10.2),
+real sites and video (10.6, 10.10, 10.29).
+
+### Menu
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 10.1 | On a site's first page, hold Back. (UI) | The menu shows Back, Forward, Refresh, Home, Address bar, Bookmark page, Bookmarks, History, Switch to D-pad (or pointer), Site start page, Page zoom, Desktop site, Settings. Refresh is highlighted. Back and Forward look disabled and OK on them does nothing. |
+| 10.2 | Move through the whole menu with Up/Down. | Focus visits every row, including the disabled ones; the panel scrolls; focus never leaves the panel. |
+| 10.3 | Open two links on the site, then menu → Back, then menu → Forward. (UI) | Back shows the previous page; Forward returns. The menu closes each time. |
+| 10.4 | Menu → Refresh. (UI) | The page reloads; the menu closes. On an error panel it retries (as 7.9). |
+| 10.5 | Menu → Home. (UI) | The Home grid, with the site's tile focused. |
+| 10.6 | Play a video inline, open the menu, choose Back. | The previous page shows; the video stops with its page. |
+
+### Address bar
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 10.7 | On a page, menu → Address bar. (UI) | A full-screen address bar; the keyboard opens at once with the current address selected. Typing replaces it. |
+| 10.8 | Type another page of the same site, press Go. (UI) | It opens in the same site; Back (remote) returns to the page you came from. |
+| 10.9 | Type the address of another saved site's page, Go. (UI) | That site opens on that page. Back until the start → Home. Reopen that site's tile later: it resumes there. |
+| 10.10 | Type an address that isn't one of your sites (e.g. `wikipedia.org`), Go. (UI) | It opens with no "wants to open" question. Links within it work without asking; a link to another site asks (5.8). Back to the start → Home. No new tile appears on Home. |
+| 10.11 | Type `cats`, Go. | Google results for "cats" open. Clicking a result asks before leaving. |
+| 10.12 | Type `javascript:alert(1)`, Go. (UI) | "Only http and https addresses are supported."; nothing opens. |
+| 10.13 | Type a few letters of a page you visited or bookmarked. (UI) | Under "Go to …" or "Search for …", up to eight matching pages appear while you type, bookmarks first. |
+| 10.14 | Close the keyboard (Back), press Down to a suggestion, OK. (UI) | That page opens. |
+| 10.15 | Open the address bar and don't type. | Your bookmarks and recently visited pages are listed. |
+| 10.16 | In the address bar, press Back until it closes. (UI) | First Back closes the keyboard; the next returns to the menu with "Address bar" highlighted. The page behind was not reloaded (a playing video keeps its position). |
+| 10.17 | Home → "Search or type address", type a site address, Go. (UI) | It opens; Back to the start → Home. |
+
+### Switch mode
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 10.18 | On a Pointer site, menu → Switch to D-pad. (UI) | The menu closes; the pointer is gone; the first arrow press shows the ring (9.1). Reopen the menu: the row now says "Switch to pointer". |
+| 10.19 | Menu → Switch to pointer. (UI) | The menu closes; the pointer appears; the site remembers Pointer next time (9.5). |
+| 10.20 | On a page opened from the address bar that isn't a saved site, switch mode, go Home, open it again from History. | The mode change applied while you were there; the reopened visit starts with the default mode again. |
+
+### Bookmarks
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 10.21 | On a page, menu → Bookmark page. (UI) | The menu stays open and the row now reads "Remove bookmark". |
+| 10.22 | Menu → Bookmarks. (UI) | The page is listed with its title and address, newest first. |
+| 10.23 | OK on a bookmark of another site. (UI) | It opens (as 10.9 or 10.10). |
+| 10.24 | Hold OK on a bookmark → Delete → Keep; then Delete → Delete. (UI) | Keep: nothing changes. Delete: it disappears. |
+| 10.25 | Menu → Remove bookmark on a bookmarked page. (UI) | It is gone from Bookmarks. |
+| 10.26 | Home → Bookmarks, Back. (UI) | Bookmarks opens; Back returns to Home. |
+| 10.27 | With no bookmarks, open Bookmarks. | "No bookmarks yet…" with a hint. |
+
+### History
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 10.28 | Browse a few pages on two sites, then menu → History. (UI) | The pages are listed under "Today", newest first, with their titles. Each page appears once even if visited several times. |
+| 10.29 | On a single-page site (URL changes without reloading), move around, open History. | The pages you moved through are listed. |
+| 10.30 | OK on an entry. (UI) | It opens (as 10.8–10.10). |
+| 10.31 | Hold OK on an entry → Remove. (UI) | It disappears from the list. |
+| 10.32 | Clear history → Keep; then Clear history → Clear. (UI) | Keep: nothing changes. Clear: "No history yet". The address bar no longer suggests those pages (bookmarks still are). |
+| 10.33 | The next day, open History. | Yesterday's pages are under "Yesterday". |
+| 10.34 | Home → History, Back. (UI) | History opens; Back returns to Home. |
+| 10.35 | Force-stop and relaunch, open History and Bookmarks. | Both are unchanged. |
+
+### Upgrade
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 10.36 | Install this build over the Milestone 9 build (no `pm clear`). | Home shows the same sites in the same order; per-site modes and resume pages are kept; History and Bookmarks are empty. |

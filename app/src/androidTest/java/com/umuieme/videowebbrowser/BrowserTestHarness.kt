@@ -22,7 +22,14 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.umuieme.videowebbrowser.data.NavigationMode
 import com.umuieme.videowebbrowser.data.SettingsRepository
+import com.umuieme.videowebbrowser.data.bookmarks.Bookmark
+import com.umuieme.videowebbrowser.data.bookmarks.BookmarksRepository
+import com.umuieme.videowebbrowser.data.history.HistoryRepository
 import com.umuieme.videowebbrowser.data.sites.SitesRepository
+import com.umuieme.videowebbrowser.ui.AppUiState
+import com.umuieme.videowebbrowser.ui.BrowserViewModel
+import com.umuieme.videowebbrowser.ui.nav.AppRoute
+import androidx.lifecycle.ViewModelProvider
 import com.umuieme.videowebbrowser.data.settingsDataStore
 import com.umuieme.videowebbrowser.input.InputTuning
 import com.umuieme.videowebbrowser.ui.UiTags
@@ -57,7 +64,36 @@ abstract class BrowserTestHarness {
     protected val sitesRepository: SitesRepository
         get() = (targetContext.applicationContext as VideoWebBrowserApp).container.sitesRepository
 
+    protected val historyRepository: HistoryRepository
+        get() = (targetContext.applicationContext as VideoWebBrowserApp).container.historyRepository
+
+    protected val bookmarksRepository: BookmarksRepository
+        get() = (targetContext.applicationContext as VideoWebBrowserApp).container.bookmarksRepository
+
     protected var scenario: ActivityScenario<MainActivity>? = null
+
+    /** The Activity's ViewModel: the same instance AppRoot uses. */
+    protected fun viewModel(): BrowserViewModel {
+        var vm: BrowserViewModel? = null
+        scenario!!.onActivity { vm = ViewModelProvider(it, BrowserViewModel.Factory)[BrowserViewModel::class.java] }
+        return vm!!
+    }
+
+    /** The current back stack, or empty while the app is still loading. */
+    protected fun backStack(): List<AppRoute> =
+        (viewModel().uiState.value as? AppUiState.Ready)?.backStack.orEmpty()
+
+    /** Writes a history row with an explicit visit time (the repository would use the clock). */
+    protected fun seedHistory(url: String, title: String?, visitedAt: Long) {
+        val container = (targetContext.applicationContext as VideoWebBrowserApp).container
+        runBlocking { container.historyDao.upsertVisit(url, title, visitedAt) }
+    }
+
+    /** Writes a bookmark with an explicit time, so "newest first" is deterministic. */
+    protected fun seedBookmark(url: String, title: String, createdAt: Long = System.currentTimeMillis()) {
+        val container = (targetContext.applicationContext as VideoWebBrowserApp).container
+        runBlocking { container.bookmarkDao.insert(Bookmark(url = url, title = title, createdAt = createdAt)) }
+    }
 
     /** A site to put in the database before launching. */
     protected data class SeedSite(
@@ -161,7 +197,10 @@ abstract class BrowserTestHarness {
         val html = instrumentation.context.assets.open("fixtures/$name.html").bufferedReader().use { it.readText() }
         val webView = awaitWebView()
         instrumentation.runOnMainSync {
-            webView.loadDataWithBaseURL("https://fixture.test/$name.html", html, "text/html", "utf-8", null)
+            // historyUrl = the base URL, so WebView.getUrl() reports it like it would for a real page
+            // (null would make it "about:blank" and page titles would arrive for the wrong URL).
+            val url = "https://fixture.test/$name.html"
+            webView.loadDataWithBaseURL(url, html, "text/html", "utf-8", url)
         }
         waitUntil("fixture $name is loaded") { evalJs("document.title") == "\"$name\"" }
     }

@@ -33,15 +33,10 @@ import androidx.tv.material3.Text
 import com.umuieme.videowebbrowser.R
 import com.umuieme.videowebbrowser.data.sites.Site
 import com.umuieme.videowebbrowser.data.sites.SiteLabels
+import com.umuieme.videowebbrowser.ui.components.TilePalette
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-
-/** Eight tile colours; a site always gets the same one (see [SiteLabels.tileColorIndex]). */
-private val TILE_PALETTE = listOf(
-    Color(0xFF1E88E5), Color(0xFF43A047), Color(0xFFE53935), Color(0xFF8E24AA),
-    Color(0xFFF4511E), Color(0xFF00897B), Color(0xFF3949AB), Color(0xFFC0A000),
-)
 
 private val TILE_SHAPE = RoundedCornerShape(12.dp)
 
@@ -102,7 +97,7 @@ fun AddSiteTile(onClick: () -> Unit, modifier: Modifier = Modifier) {
 
 @Composable
 private fun TileFace(site: Site, faviconFile: File, moving: Boolean) {
-    val color = TILE_PALETTE[SiteLabels.tileColorIndex(site.url, TILE_PALETTE.size)]
+    val color = TilePalette[SiteLabels.tileColorIndex(site.url, TilePalette.size)]
     // Decoded off the main thread, again only when the site or its icon changes.
     val favicon by produceState<ImageBitmap?>(initialValue = null, site.id, site.faviconUpdatedAt) {
         value = if (site.faviconUpdatedAt == null) {

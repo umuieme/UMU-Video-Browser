@@ -21,6 +21,9 @@ import com.umuieme.videowebbrowser.browser.policy.AdBlockerHolder
 import com.umuieme.videowebbrowser.data.NavigationMode
 import com.umuieme.videowebbrowser.data.ThemeMode
 import com.umuieme.videowebbrowser.input.KeyRouter
+import com.umuieme.videowebbrowser.ui.address.AddressBarScreen
+import com.umuieme.videowebbrowser.ui.bookmarks.BookmarksScreen
+import com.umuieme.videowebbrowser.ui.history.HistoryScreen
 import com.umuieme.videowebbrowser.ui.home.HomeScreen
 import com.umuieme.videowebbrowser.ui.nav.AppRoute
 import com.umuieme.videowebbrowser.ui.onboarding.OnboardingScreen
@@ -99,46 +102,83 @@ fun AppRoot(
                                 onEditSite = viewModel::openEditSite,
                                 onDeleteSite = viewModel::deleteSite,
                                 onReorder = viewModel::reorderSites,
-                                onOpenSettings = viewModel::openSettings,
+                                onOpenAddressBar = { viewModel.openOverlayOrRoute(AppOverlay.AddressBar) },
+                                onOpenBookmarks = { viewModel.openOverlayOrRoute(AppOverlay.Bookmarks) },
+                                onOpenHistory = { viewModel.openOverlayOrRoute(AppOverlay.History) },
+                                onOpenSettings = { viewModel.openOverlayOrRoute(AppOverlay.Settings) },
                                 onFocusHandled = viewModel::onFocusHandled,
                             )
                         }
                         entry<AppRoute.Browser> { route ->
-                            val site = state.sites.firstOrNull { it.id == route.siteId }
+                            val site = route.siteId?.let { id -> state.sites.firstOrNull { it.id == id } }
                             val siteUrl = site?.url ?: route.openUrl
-                            val navigationMode = NavigationMode.effective(
-                                site?.navigationMode?.let(NavigationMode::fromStored),
-                                state.settings.dpadMode,
-                            )
+                            // An unsaved visit has no row: its mode lasts for the visit only.
+                            val chosenMode = if (route.siteId == null) {
+                                state.visitNavigationMode
+                            } else {
+                                site?.navigationMode?.let(NavigationMode::fromStored)
+                            }
+                            val bookmarkedUrls = remember(state.bookmarks) { state.bookmarks.mapTo(HashSet()) { it.url } }
                             BrowserScreen(
                                 siteUrl = siteUrl,
                                 openUrl = route.openUrl,
+                                showStartPage = route.siteId != null,
                                 keyRouter = keyRouter,
                                 onShowSites = viewModel::showHome,
-                                onPageVisited = { url, homeDomains -> viewModel.onPageVisited(route.siteId, url, homeDomains) },
+                                onPageVisited = { url, homeDomains, title -> viewModel.onPageVisited(route, url, homeDomains, title) },
+                                onPageTitle = viewModel::onPageTitle,
                                 onFavicon = { icon -> viewModel.onFavicon(route.siteId, icon) },
+                                pendingLoad = state.pendingLoad,
+                                onPendingLoadHandled = viewModel::onPendingLoadHandled,
+                                bookmarkedUrls = bookmarkedUrls,
+                                onToggleBookmark = viewModel::toggleBookmark,
                                 sitePermissions = sitePermissions,
                                 onAllowSite = viewModel::allowSite,
                                 adBlockerHolder = adBlockerHolder,
                                 pageScripts = pageScripts,
                                 browserSettings = state.settings,
-                                navigationMode = navigationMode,
+                                navigationMode = NavigationMode.effective(chosenMode, state.settings.dpadMode),
                                 onNavigationModeChange = { viewModel.setSiteNavigationMode(route.siteId, it) },
                                 overlay = state.overlay,
                                 settingsActions = settingsActions,
                                 onOverlayBack = viewModel::onOverlayBack,
                                 onCloseOverlay = viewModel::closeOverlay,
-                                onOpenSettings = viewModel::openSettings,
+                                onOpenOverlay = viewModel::openOverlayOrRoute,
                             )
                             // Above the browser, never instead of it: the WebView must stay in composition.
-                            if (state.overlay == AppOverlay.Settings) {
-                                SettingsScreen(
+                            when (state.overlay) {
+                                AppOverlay.Settings -> SettingsScreen(
                                     settings = state.settings,
                                     allowedDomains = sitePermissions.allowlist,
                                     actions = settingsActions,
                                     onRemoveDomain = viewModel::removeAllowedDomain,
                                     onBack = viewModel::onOverlayBack,
                                 )
+                                AppOverlay.AddressBar -> AddressBarScreen(
+                                    initialText = state.currentUrl.orEmpty(),
+                                    suggestions = state.addressSuggestions,
+                                    error = state.addressError,
+                                    onQueryChanged = viewModel::onAddressQueryChanged,
+                                    onSubmit = viewModel::submitAddress,
+                                    onOpen = viewModel::navigateTo,
+                                    onBack = viewModel::onOverlayBack,
+                                )
+                                AppOverlay.Bookmarks -> BookmarksScreen(
+                                    bookmarks = state.bookmarks,
+                                    keyRouter = keyRouter,
+                                    onOpen = viewModel::navigateTo,
+                                    onDelete = viewModel::removeBookmark,
+                                    onBack = viewModel::onOverlayBack,
+                                )
+                                AppOverlay.History -> HistoryScreen(
+                                    entries = state.history,
+                                    keyRouter = keyRouter,
+                                    onOpen = viewModel::navigateTo,
+                                    onRemove = viewModel::removeHistoryEntry,
+                                    onClear = viewModel::clearHistory,
+                                    onBack = viewModel::onOverlayBack,
+                                )
+                                AppOverlay.None, AppOverlay.Menu -> Unit
                             }
                         }
                         entry<AppRoute.SiteEditor> { route ->
@@ -148,6 +188,36 @@ fun AppRoot(
                                 onSave = { name, url -> viewModel.saveSite(route.siteId, name, url) },
                                 onInputChanged = viewModel::clearEditorError,
                                 onCancel = viewModel::navigateBack,
+                            )
+                        }
+                        entry<AppRoute.AddressBar> {
+                            AddressBarScreen(
+                                initialText = "",
+                                suggestions = state.addressSuggestions,
+                                error = state.addressError,
+                                onQueryChanged = viewModel::onAddressQueryChanged,
+                                onSubmit = viewModel::submitAddress,
+                                onOpen = viewModel::navigateTo,
+                                onBack = viewModel::navigateBack,
+                            )
+                        }
+                        entry<AppRoute.Bookmarks> {
+                            BookmarksScreen(
+                                bookmarks = state.bookmarks,
+                                keyRouter = keyRouter,
+                                onOpen = viewModel::navigateTo,
+                                onDelete = viewModel::removeBookmark,
+                                onBack = viewModel::navigateBack,
+                            )
+                        }
+                        entry<AppRoute.History> {
+                            HistoryScreen(
+                                entries = state.history,
+                                keyRouter = keyRouter,
+                                onOpen = viewModel::navigateTo,
+                                onRemove = viewModel::removeHistoryEntry,
+                                onClear = viewModel::clearHistory,
+                                onBack = viewModel::navigateBack,
                             )
                         }
                         entry<AppRoute.Settings> {

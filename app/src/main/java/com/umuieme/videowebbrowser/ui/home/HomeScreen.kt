@@ -45,6 +45,7 @@ import com.umuieme.videowebbrowser.data.sites.GridReorder
 import com.umuieme.videowebbrowser.data.sites.Site
 import com.umuieme.videowebbrowser.input.KeyRouter
 import com.umuieme.videowebbrowser.ui.UiTags
+import com.umuieme.videowebbrowser.ui.components.OkReleaseGuard
 import java.io.File
 import kotlinx.coroutines.launch
 
@@ -54,7 +55,8 @@ private const val COLUMNS = 5
 private const val ADD_KEY = -1L
 
 /**
- * The Home grid: the user's sites as tiles, an "Add site" tile last and a Settings button.
+ * The Home grid: the user's sites as tiles, an "Add site" tile last, and header buttons for the
+ * address bar, Bookmarks, History and Settings (Left/Right move between them).
  * Focus starts on the tile of [focusSiteId] (a site just saved), else the last opened site, else
  * the first tile. OK opens a site; holding OK opens its options panel (Open, Edit, Move,
  * Delete). Back twice in a row exits the app.
@@ -76,6 +78,9 @@ fun HomeScreen(
     onEditSite: (siteId: Long) -> Unit,
     onDeleteSite: (siteId: Long) -> Unit,
     onReorder: (List<Long>) -> Unit,
+    onOpenAddressBar: () -> Unit,
+    onOpenBookmarks: () -> Unit,
+    onOpenHistory: () -> Unit,
     onOpenSettings: () -> Unit,
     onFocusHandled: () -> Unit,
     modifier: Modifier = Modifier,
@@ -157,8 +162,20 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(text = stringResource(R.string.home_title), style = MaterialTheme.typography.displaySmall)
-                    Button(onClick = onOpenSettings, modifier = Modifier.testTag(UiTags.HOME_SETTINGS)) {
-                        Text(stringResource(R.string.home_settings))
+                    // A Row, so Left/Right moves between the buttons with the D-pad.
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Button(onClick = onOpenAddressBar, modifier = Modifier.testTag(UiTags.HOME_ADDRESS_BAR)) {
+                            Text(stringResource(R.string.home_address_bar))
+                        }
+                        Button(onClick = onOpenBookmarks, modifier = Modifier.testTag(UiTags.HOME_BOOKMARKS)) {
+                            Text(stringResource(R.string.home_bookmarks))
+                        }
+                        Button(onClick = onOpenHistory, modifier = Modifier.testTag(UiTags.HOME_HISTORY)) {
+                            Text(stringResource(R.string.home_history))
+                        }
+                        Button(onClick = onOpenSettings, modifier = Modifier.testTag(UiTags.HOME_SETTINGS)) {
+                            Text(stringResource(R.string.home_settings))
+                        }
                     }
                 }
                 Spacer(Modifier.height(16.dp))

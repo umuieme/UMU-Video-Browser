@@ -9,5 +9,5 @@
 - [x] 7. Settings screen and menu, zoom, desktop UA, D-pad mode, icon and banner — hold-Back menu, Settings screen, CSS zoom 50–200 %, desktop UA, D-pad mode, vector icon and banner, first UI tests
 - [x] 8. Onboarding, sites & home screen — 3-step onboarding (mode, theme, first site), Room sites table, Home grid with add/edit/move/delete and favicon or letter tiles, per-site resume and Back to Home, policy trusts the current site, home_url migration, Navigation 3, Dark/Light/System theme
 - [x] 9. D-pad spatial navigation — JS highlight ring with W3C-style directional scoring, auto-scroll, scroll fallback, modal focus trap, OK = native tap, hold OK switches to Pointer, navigation mode remembered per site (Room v2 migration)
-- [ ] 10. Address bar, history, bookmarks
+- [x] 10. Address bar, history, bookmarks — URL/search bar with history and bookmark suggestions, typed-URL routing (in place / saved site / unsaved visit), History screen (grouped, clearable), Bookmarks screen, expanded menu (Back, Forward, Refresh, Home, Address bar, Bookmark page, Bookmarks, History, Switch mode), Home header buttons, Room v3
 - [ ] 11. Settings additions & polish

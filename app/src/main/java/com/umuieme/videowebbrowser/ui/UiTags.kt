@@ -3,14 +3,20 @@ package com.umuieme.videowebbrowser.ui
 /** Compose test tags, so UI tests find elements without depending on translated text. */
 object UiTags {
     const val MENU = "menu"
-    const val MENU_RELOAD = "menu_reload"
+    const val MENU_BACK = "menu_back"
+    const val MENU_FORWARD = "menu_forward"
+    const val MENU_REFRESH = "menu_refresh"
+    const val MENU_HOME = "menu_home"
+    const val MENU_ADDRESS_BAR = "menu_address_bar"
+    const val MENU_BOOKMARK = "menu_bookmark"
+    const val MENU_BOOKMARKS = "menu_bookmarks"
+    const val MENU_HISTORY = "menu_history"
+    const val MENU_SWITCH_MODE = "menu_switch_mode"
     const val MENU_START_PAGE = "menu_start_page"
-    const val MENU_ALL_SITES = "menu_all_sites"
     const val MENU_ZOOM_OUT = "menu_zoom_out"
     const val MENU_ZOOM_VALUE = "menu_zoom_value"
     const val MENU_ZOOM_IN = "menu_zoom_in"
     const val MENU_DESKTOP = "menu_desktop"
-    const val MENU_DPAD = "menu_dpad"
     const val MENU_SETTINGS = "menu_settings"
 
     const val SETTINGS = "settings"
@@ -42,6 +48,9 @@ object UiTags {
     const val HOME = "home"
     const val HOME_ADD = "home_add"
     const val HOME_SETTINGS = "home_settings"
+    const val HOME_ADDRESS_BAR = "home_address_bar"
+    const val HOME_BOOKMARKS = "home_bookmarks"
+    const val HOME_HISTORY = "home_history"
 
     /** Tile of the site with [id]. */
     fun homeTile(id: Long) = "home_tile_$id"
@@ -60,4 +69,33 @@ object UiTags {
     const val EDITOR_ERROR = "editor_error"
     const val EDITOR_SAVE = "editor_save"
     const val EDITOR_CANCEL = "editor_cancel"
+
+    const val ADDRESS_BAR = "address_bar"
+    const val ADDRESS_FIELD = "address_field"
+    const val ADDRESS_ACTION = "address_action"
+    const val ADDRESS_ERROR = "address_error"
+
+    /** Suggestion row number [index] (0 = the first one under the action row). */
+    fun addressSuggestion(index: Int) = "address_suggestion_$index"
+
+    const val HISTORY = "history"
+    const val HISTORY_CLEAR = "history_clear"
+    const val HISTORY_CLEAR_CONFIRM = "history_clear_confirm"
+    const val HISTORY_KEEP = "history_keep"
+    const val HISTORY_EMPTY = "history_empty"
+    const val HISTORY_OPTIONS_OPEN = "history_options_open"
+    const val HISTORY_OPTIONS_REMOVE = "history_options_remove"
+
+    /** Row of the history entry with [id]. */
+    fun historyEntry(id: Long) = "history_entry_$id"
+
+    const val BOOKMARKS = "bookmarks"
+    const val BOOKMARKS_EMPTY = "bookmarks_empty"
+    const val BOOKMARK_OPTIONS_OPEN = "bookmark_options_open"
+    const val BOOKMARK_OPTIONS_DELETE = "bookmark_options_delete"
+    const val BOOKMARK_DELETE_CONFIRM = "bookmark_delete_confirm"
+    const val BOOKMARK_KEEP = "bookmark_keep"
+
+    /** Row of the bookmark with [id]. */
+    fun bookmark(id: Long) = "bookmark_$id"
 }

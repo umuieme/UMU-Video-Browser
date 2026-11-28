@@ -4,11 +4,14 @@ import android.view.KeyEvent
 import android.webkit.WebSettings
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.lifecycle.Lifecycle
+import androidx.test.platform.app.InstrumentationRegistry
+import com.umuieme.videowebbrowser.R
 import com.umuieme.videowebbrowser.ui.UiTags
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -40,10 +43,10 @@ class MenuAndSettingsTest : BrowserTestHarness() {
     fun holdBackOpensMenuAndBackAndHoldBackCloseIt() {
         launchOnPage()
         openMenu()
-        waitUntil("Reload is focused") { focusedTag(UiTags.MENU_RELOAD) }
+        waitUntil("Refresh is focused") { focusedTag(UiTags.MENU_REFRESH) }
 
         press(KeyEvent.KEYCODE_DPAD_DOWN)
-        waitUntil("Site start page is focused") { focusedTag(UiTags.MENU_START_PAGE) }
+        waitUntil("Home is focused") { focusedTag(UiTags.MENU_HOME) }
 
         closeMenuWithBack()
 
@@ -134,9 +137,10 @@ class MenuAndSettingsTest : BrowserTestHarness() {
         val siteId = launchOnSite()
         fun siteMode() = runBlocking { sitesRepository.site(siteId)?.navigationMode }
         openMenu()
-        click(UiTags.MENU_DPAD)
+        click(UiTags.MENU_SWITCH_MODE)
         waitUntil("D-pad mode saved for the site") { siteMode() == "DPad" }
-        closeMenuWithBack()
+        // Switching closes the menu by itself.
+        waitUntil("menu closed") { !nodeExists(UiTags.MENU) }
         loadFixture("spatial-grid")
         val webView = awaitWebView()
         waitUntil("WebView focused again") { var f = false; onMain { f = webView.hasFocus() }; f }
@@ -147,9 +151,9 @@ class MenuAndSettingsTest : BrowserTestHarness() {
         assertEquals("[]", evalJs("JSON.stringify(window.__keys)")?.trim('"'))
 
         openMenu()
-        click(UiTags.MENU_DPAD)
+        click(UiTags.MENU_SWITCH_MODE)
         waitUntil("pointer mode saved for the site") { siteMode() == "Pointer" }
-        closeMenuWithBack()
+        waitUntil("menu closed") { !nodeExists(UiTags.MENU) }
         waitUntil("WebView focused again") { var f = false; onMain { f = webView.hasFocus() }; f }
         val before = activeId()
 
@@ -182,7 +186,7 @@ class MenuAndSettingsTest : BrowserTestHarness() {
         val siteId = launchOnSite()
         openMenu()
         click(UiTags.MENU_DESKTOP)
-        click(UiTags.MENU_DPAD)
+        click(UiTags.MENU_SWITCH_MODE)
         waitUntil("both saved") {
             settings().desktopMode && runBlocking { sitesRepository.site(siteId)?.navigationMode } == "DPad"
         }
@@ -191,6 +195,10 @@ class MenuAndSettingsTest : BrowserTestHarness() {
         openSiteFromHome(siteId)
         openMenu()
         compose.onNodeWithTag(UiTags.MENU_DESKTOP).assertIsOn()
-        compose.onNodeWithTag(UiTags.MENU_DPAD).assertIsOn()
+        // The site remembers D-pad, so the row offers the way back.
+        compose.onNodeWithTag(UiTags.MENU_SWITCH_MODE).assertTextContains(
+            InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.menu_switch_to_pointer),
+            substring = true,
+        )
     }
 }

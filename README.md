@@ -3,14 +3,14 @@
 A native Android TV browser built for watching videos on websites with a TV remote.
 Kotlin + Jetpack Compose for TV, with the site rendered in a full-screen WebView.
 
-Planned features: smooth full-screen video, remote keys that control the player, blocking the
-popups and redirects that get in the way of a video, an on-screen pointer, and a scroll mode
-for dialogs and lists. It only relies on keys every remote has (arrows, OK, Back, Play/Pause).
+Features: smooth full-screen video, remote keys that control the player, blocking the
+popups and redirects that get in the way of a video, an on-screen pointer, a scroll mode
+for dialogs and lists, an address bar with history and bookmarks. It only relies on keys every remote has (arrows, OK, Back, Play/Pause).
 The site URL is chosen at first run; nothing is hardcoded.
 
 ## Status
 
-In development. Milestones 1–8 are done:
+In development. Milestones 1–10 are done:
 
 | # | Milestone | Status |
 |---|-----------|--------|
@@ -23,7 +23,7 @@ In development. Milestones 1–8 are done:
 | 7 | Settings screen and menu, zoom, desktop user agent, D-pad mode, icon and banner | Done |
 | 8 | Onboarding, sites and home screen: first-run setup, home grid of sites, resume last page | Done |
 | 9 | D-pad spatial navigation | Done |
-| 10 | Address bar, history, bookmarks | Next |
+| 10 | Address bar, history, bookmarks | Done |
 | 11 | Settings additions and polish | Planned |
 
 ### Remote controls so far
@@ -34,7 +34,7 @@ In development. Milestones 1–8 are done:
 | OK | Pointer mode: click under the pointer. D-pad mode: tap the highlighted item | Play/pause |
 | Hold OK | Pointer mode: scroll mode, where arrows scroll whatever is under the pointer (dialogs, lists, rows, the page); OK, hold OK or Back leaves it. D-pad mode: switch to the pointer | — |
 | Back | Close the site's popup; otherwise previous page; on the first page, back to the home grid (on the grid, press twice to exit) | Hide the pointer, then leave full screen |
-| Hold Back | App menu: reload, site start page, all sites, zoom, desktop site, D-pad mode (for this site), settings (on the home grid: Settings) | App menu |
+| Hold Back | App menu: Back, Forward, Refresh, Home, Address bar, Bookmark page, Bookmarks, History, Switch mode, site start page, zoom, desktop site, settings (on the home grid: Settings) | App menu |
 | Play/Pause | Controls the video on the page | Play/pause |
 
 ### Sites and home screen
@@ -44,6 +44,22 @@ On first run the app asks how the remote should work (pointer or D-pad), which t
 its favicon or a coloured letter tile. Hold OK on a tile to edit, move or delete it. Opening a site
 resumes the page you were last on there; Back on the site's first page returns to the grid.
 Existing installs keep their saved site as the first tile.
+
+### Address bar, history and bookmarks
+
+The address bar (menu, or the **Search or type address** button on the home grid) takes a web
+address or a search. Text that isn't an address is searched on Google (the engine becomes a setting
+in Milestone 11). While you type it suggests matching bookmarks and history pages, and the keyboard
+opens at once. Only http and https addresses are accepted.
+
+An address you open stays in the page you are on when it belongs to the same site. If it belongs to
+another saved site, that site opens on it. Anything else opens as a visit that isn't one of your
+sites: it trusts only its own domain, saves no resume page, icon or mode, and Back at its start
+returns to the grid. None of these are asked about or blocked, because you chose them.
+
+Every http(s) page you see is kept in **History** (one entry per page, the newest 2000), grouped by
+day and clearable. **Bookmark page** in the menu saves the current page to **Bookmarks**. Hold OK on a
+history entry or bookmark for its options. Menu **Back** and **Forward** use the page's own history.
 
 ### D-pad navigation
 
@@ -56,10 +72,11 @@ used the pointer or the D-pad; sites you haven't switched follow "D-pad by defau
 
 ### Settings
 
-The app menu (hold Back) has quick actions: **Reload**, **Site start page**, **All sites**, page **zoom** (50 % to
-200 %), **Desktop site** (sends a desktop Chrome user agent), **D-pad mode** (for the
-current site, see below) and **Settings**. The Settings screen adds
-the "Always allow" list (with remove) and the app version.
+The app menu (hold Back) has the browser controls (**Back**, **Forward**, **Refresh**, **Home**),
+the screens above (**Address bar**, **Bookmark page**, **Bookmarks**, **History**), **Switch mode**
+(pointer or D-pad for the current site, see below), **Site start page**, page **zoom** (50 % to
+200 %), **Desktop site** (sends a desktop Chrome user agent) and **Settings**. The Settings screen
+adds the "Always allow" list (with remove) and the app version.
 Everything is stored on the device and applied on the next launch.
 
 If the site won't load, the error screen offers **Retry** and **All sites**.

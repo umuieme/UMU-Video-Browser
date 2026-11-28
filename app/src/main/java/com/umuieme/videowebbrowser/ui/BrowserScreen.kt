@@ -73,6 +73,7 @@ import com.umuieme.videowebbrowser.browser.policy.NavigationPolicy
 import com.umuieme.videowebbrowser.browser.policy.SitePermissions
 import com.umuieme.videowebbrowser.data.BrowserSettings
 import com.umuieme.videowebbrowser.data.NavigationMode
+import com.umuieme.videowebbrowser.data.history.HistoryPolicy
 import com.umuieme.videowebbrowser.input.KeyRouter
 import com.umuieme.videowebbrowser.ui.menu.AppMenu
 import com.umuieme.videowebbrowser.ui.pointer.PointerState
@@ -93,14 +94,21 @@ import com.umuieme.videowebbrowser.ui.video.VideoOsd
  * registration.
  *
  * @param siteUrl the site's start URL; "Site start page" loads it, and its domain is "home" for
- *   the navigation policy.
+ *   the navigation policy. For an unsaved visit it is the address the visit started on.
  * @param openUrl where this visit starts: the last page saved for the site, or [siteUrl].
  * @param keyRouter where pointer mode registers for remote keys while the page is shown.
  * @param onShowSites leaves the site for the Home grid. Offered on every error panel and in the
  *   menu, so a site that never loads can't trap the user.
+ * @param showStartPage whether the menu offers "Site start page" (false on an unsaved visit).
  * @param onPageVisited the page URL may have changed (with this visit's home domains); the
- *   ViewModel decides whether to save it as the resume page.
+ *   ViewModel decides whether to save it as the resume page and records it in history (with the
+ *   title if it already arrived).
+ * @param onPageTitle the page at a URL reported its title.
  * @param onFavicon the page reported its icon.
+ * @param pendingLoad an address to load in this WebView, from the address bar, History or
+ *   Bookmarks; run once, then [onPendingLoadHandled] tells the ViewModel.
+ * @param bookmarkedUrls the URLs that are bookmarked, for the menu's Bookmark row.
+ * @param onToggleBookmark bookmarks the page (url, title) or removes its bookmark.
  * @param sitePermissions latest allowlist and allowed-once sets, from the ViewModel.
  * @param onAllowSite the user allowed a domain in the ask dialog (`always` = Always allow).
  * @param adBlockerHolder the app-wide ad list, empty until loaded.
@@ -108,22 +116,29 @@ import com.umuieme.videowebbrowser.ui.video.VideoOsd
  * @param browserSettings desktop site and zoom; changes apply live.
  * @param navigationMode how the remote works on this site (the site's own choice or the default).
  * @param onNavigationModeChange the user switched this site's mode (menu toggle, or hold OK).
- * @param overlay the menu or Settings over the page. While one is open the pointer layer and the
- *   WebView's focus are suspended so arrows and OK reach the overlay. Settings itself is drawn by
- *   AppRoot above this screen; this screen draws the menu.
+ * @param overlay the menu, or a screen it opens, over the page. While one is open the pointer layer
+ *   and the WebView's focus are suspended so arrows and OK reach the overlay. The screens
+ *   (Settings, address bar, Bookmarks, History) are drawn by AppRoot above this one; this screen
+ *   draws the menu.
  * @param settingsActions what the menu's zoom and toggle rows change.
  * @param onOverlayBack short Back in the menu.
  * @param onCloseOverlay closes any overlay.
- * @param onOpenSettings menu -> Settings.
+ * @param onOpenOverlay menu -> Settings, address bar, Bookmarks or History.
  */
 @Composable
 fun BrowserScreen(
     siteUrl: String,
     openUrl: String,
+    showStartPage: Boolean,
     keyRouter: KeyRouter,
     onShowSites: () -> Unit,
-    onPageVisited: (url: String, homeDomains: Set<String>) -> Unit,
+    onPageVisited: (url: String, homeDomains: Set<String>, title: String?) -> Unit,
+    onPageTitle: (url: String, title: String) -> Unit,
     onFavicon: (Bitmap) -> Unit,
+    pendingLoad: PendingLoad?,
+    onPendingLoadHandled: (token: Long) -> Unit,
+    bookmarkedUrls: Set<String>,
+    onToggleBookmark: (url: String, title: String?) -> Unit,
     sitePermissions: SitePermissions,
     onAllowSite: (domain: String, always: Boolean) -> Unit,
     adBlockerHolder: AdBlockerHolder,
@@ -135,7 +150,7 @@ fun BrowserScreen(
     settingsActions: SettingsActions,
     onOverlayBack: () -> Unit,
     onCloseOverlay: () -> Unit,
-    onOpenSettings: () -> Unit,
+    onOpenOverlay: (AppOverlay) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -159,6 +174,7 @@ fun BrowserScreen(
     val pageZoom = remember(creationAttempt) { PageZoom(pageScripts) }
     // Page events for this WebView: the shared page state, plus the zoom fallback after a load.
     val currentOnPageVisited by rememberUpdatedState(onPageVisited)
+    val currentOnPageTitle by rememberUpdatedState(onPageTitle)
     val currentOnFavicon by rememberUpdatedState(onFavicon)
     val pageListener = remember(pageState, pageZoom, guard) {
         object : PageListener by pageState {
@@ -167,9 +183,15 @@ fun BrowserScreen(
                 pageZoom.onPageFinished()
             }
 
-            // A page that failed to load is not somewhere to resume from.
+            // A page that failed to load is not somewhere to resume from, nor a page visited.
             override fun onUrlChanged(url: String) {
-                if (pageState.mainFrameError == null) currentOnPageVisited(url, guard.homeDomains)
+                pageState.onUrlChanged(url)
+                if (pageState.mainFrameError == null) currentOnPageVisited(url, guard.homeDomains, pageState.titleFor(url))
+            }
+
+            override fun onTitle(url: String?, title: String) {
+                pageState.onTitle(url, title)
+                if (url != null && pageState.mainFrameError == null) currentOnPageTitle(url, title)
             }
 
             override fun onIcon(icon: Bitmap) = currentOnFavicon(icon)
@@ -196,12 +218,12 @@ fun BrowserScreen(
         onDispose { backCallback.remove() }
     }
 
-    // The menu opens "from Settings" when Back leaves Settings: focus then starts on "Settings".
-    var cameFromSettings by remember { mutableStateOf(false) }
+    // The screen the menu was last left for: Back from it reopens the menu focused on its row.
+    var returnFocus by remember { mutableStateOf<AppOverlay?>(null) }
     LaunchedEffect(overlay) {
         when (overlay) {
-            AppOverlay.Settings -> cameFromSettings = true
-            AppOverlay.None -> cameFromSettings = false
+            AppOverlay.Settings, AppOverlay.AddressBar, AppOverlay.Bookmarks, AppOverlay.History -> returnFocus = overlay
+            AppOverlay.None -> returnFocus = null
             AppOverlay.Menu -> Unit
         }
     }
@@ -239,20 +261,54 @@ fun BrowserScreen(
                     webView, siteUrl, openUrl, pageState, fullscreen, mediaController, guard, policyUi, keyRouter,
                     pageScripts, pageZoom, browserSettings, navigationMode, onNavigationModeChange,
                     overlay != AppOverlay.None, backCallback, onShowSites, onAllowSite,
+                    pendingLoad, onPendingLoadHandled,
                 )
+            }
+        }
+
+        // A pending load needs a WebView; with none (unavailable, or its renderer died) make one.
+        // The host runs the load itself once it is composed.
+        val needsWebView = webView == null || pageState.rendererGone
+        LaunchedEffect(pendingLoad?.token, needsWebView) {
+            if (pendingLoad != null && needsWebView) {
+                pageState.rendererGone = false
+                creationAttempt++
             }
         }
 
         // Never composed while an ask is pending: its focus request would steal focus from the
         // dialog for a frame before the effect above closes it.
         if (overlay == AppOverlay.Menu && !askOpen) {
+            // Read when the menu opens; enough, because every row that changes them closes the menu.
+            val canGoBack = remember(overlay) { webView?.canGoBack() == true }
+            val canGoForward = remember(overlay) { webView?.canGoForward() == true }
+            val pageUrl = pageState.url ?: webView?.url
             AppMenu(
                 settings = browserSettings,
                 actions = settingsActions,
+                canGoBack = canGoBack,
+                canGoForward = canGoForward,
+                isBookmarked = pageUrl in bookmarkedUrls,
+                canBookmark = pageUrl != null && HistoryPolicy.shouldRecord(pageUrl),
                 dpadMode = navigationMode == NavigationMode.DPad,
-                onDPadMode = { dpad -> onNavigationModeChange(if (dpad) NavigationMode.DPad else NavigationMode.Pointer) },
-                onReload = {
+                showStartPage = showStartPage,
+                returnFocus = returnFocus,
+                onBack = {
+                    webView?.goBack()
+                    onCloseOverlay()
+                },
+                onForward = {
+                    webView?.goForward()
+                    onCloseOverlay()
+                },
+                onRefresh = {
                     reloadPage(webView, pageState, guard, siteUrl, onRecreate = { creationAttempt++ })
+                    onCloseOverlay()
+                },
+                onHome = onShowSites,
+                onToggleBookmark = { pageUrl?.let { onToggleBookmark(it, pageState.title) } },
+                onSwitchMode = {
+                    onNavigationModeChange(if (navigationMode == NavigationMode.DPad) NavigationMode.Pointer else NavigationMode.DPad)
                     onCloseOverlay()
                 },
                 onStartPage = {
@@ -264,17 +320,15 @@ fun BrowserScreen(
                     }
                     onCloseOverlay()
                 },
-                onAllSites = onShowSites,
-                onOpenSettings = onOpenSettings,
-                onBack = onOverlayBack,
-                focusSettingsFirst = cameFromSettings,
+                onOpenOverlay = onOpenOverlay,
+                onDismiss = onOverlayBack,
             )
         }
     }
 }
 
 /**
- * Menu "Reload": the same as whatever Retry does on the panel currently showing, or a normal
+ * Menu "Refresh": the same as whatever Retry does on the panel currently showing, or a normal
  * reload of the page that is shown.
  */
 private fun reloadPage(
@@ -331,6 +385,8 @@ private fun BoxScope.WebViewHost(
     backCallback: PageBackCallback,
     onShowSites: () -> Unit,
     onAllowSite: (domain: String, always: Boolean) -> Unit,
+    pendingLoad: PendingLoad?,
+    onPendingLoadHandled: (token: Long) -> Unit,
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val hostView = LocalView.current
@@ -404,6 +460,15 @@ private fun BoxScope.WebViewHost(
     // Load only when the WebView or the URL changes, not on every recomposition. Through the
     // guard, so the site's domain becomes home and this load's server redirects are trusted.
     LaunchedEffect(webView, openUrl) { guard.loadSite(webView, openUrl, siteUrl) }
+
+    // An address the user opened that belongs to this visit: loaded here, after the load above so
+    // it wins when the WebView was just created. An error panel for the old page makes way for it.
+    LaunchedEffect(webView, pendingLoad?.token) {
+        val load = pendingLoad ?: return@LaunchedEffect
+        pageState.mainFrameError = null
+        guard.loadInSite(webView, load.url)
+        onPendingLoadHandled(load.token)
+    }
 
     AndroidView(
         // Return the already-created WebView rather than building one here, so its lifetime
@@ -621,6 +686,30 @@ private class PageState : PageListener {
     var isLoading by mutableStateOf(false)
     var mainFrameError by mutableStateOf<MainFrameError?>(null)
     var rendererGone by mutableStateOf(false)
+
+    /** The page the WebView last reported, for the menu's Bookmark row. */
+    var url by mutableStateOf<String?>(null)
+        private set
+
+    /** The title of [url], or null while the page hasn't reported one. */
+    var title by mutableStateOf<String?>(null)
+        private set
+
+    // The page [title] belongs to; a title that arrives for another page is dropped on the next URL.
+    private var titleUrl: String? = null
+
+    /** The title if it arrived for [url], else null. */
+    fun titleFor(url: String): String? = title.takeIf { titleUrl == url }
+
+    override fun onUrlChanged(url: String) {
+        this.url = url
+        if (titleUrl != url) title = null
+    }
+
+    override fun onTitle(url: String?, title: String) {
+        this.title = title
+        titleUrl = url
+    }
 
     override fun onPageStarted(url: String) {
         isLoading = true

@@ -63,6 +63,10 @@ import com.umuieme.videowebbrowser.R
  *   keyboards show "Done" regardless; [onImeAction] fires for whichever action key is pressed.
  * @param onImeAction called after the keyboard closes because its action key was pressed.
  * @param testTag tag on the real text field (the node that carries the text semantics).
+ * @param startEditing opens the keyboard as soon as the field appears, instead of waiting for OK.
+ *   Opt-in, for a screen whose only purpose is typing (the address bar). Because the user chose
+ *   to type, Back with the keyboard closed then leaves the screen rather than just the field
+ *   (Down still leaves the field for the list below).
  */
 @Composable
 fun TvTextField(
@@ -75,11 +79,12 @@ fun TvTextField(
     keyboardType: KeyboardType = KeyboardType.Text,
     imeAction: ImeAction = ImeAction.Next,
     testTag: String? = null,
+    startEditing: Boolean = false,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     val textFocus = remember { FocusRequester() }
-    var editing by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(startEditing) }
     var containerFocused by remember { mutableStateOf(false) }
     // Ignores the "unfocused" callback the text field gets before it was ever focused.
     var textHadFocus by remember { mutableStateOf(false) }
@@ -100,7 +105,7 @@ fun TvTextField(
 
     // While editing with the keyboard closed, Back leaves the field instead of leaving the screen.
     // (While the keyboard is open, the IME consumes Back itself to close.)
-    BackHandler(enabled = editing) { stopEditing() }
+    BackHandler(enabled = editing && !startEditing) { stopEditing() }
 
     val highlighted = containerFocused || editing
     val colors = MaterialTheme.colorScheme

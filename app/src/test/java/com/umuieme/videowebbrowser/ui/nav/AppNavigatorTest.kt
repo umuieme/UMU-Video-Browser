@@ -56,6 +56,22 @@ class AppNavigatorTest {
     }
 
     @Test
+    fun `openVisit replaces the current visit and keeps Home underneath`() {
+        assertEquals(
+            listOf(AppRoute.Home, AppRoute.Browser(2, "https://b.com/x")),
+            AppNavigator.openVisit(listOf(AppRoute.Home, AppRoute.Browser(1, "https://a.com")), 2, "https://b.com/x"),
+        )
+    }
+
+    @Test
+    fun `openVisit from Home pushes an unsaved visit`() {
+        assertEquals(
+            listOf(AppRoute.Home, AppRoute.Browser(null, "https://c.test")),
+            AppNavigator.openVisit(listOf(AppRoute.Home), null, "https://c.test"),
+        )
+    }
+
+    @Test
     fun `toHome from browser pops to Home`() {
         assertEquals(
             listOf(AppRoute.Home),

@@ -104,13 +104,16 @@ class SpatialNavigationTest : BrowserTestHarness() {
         val (a, b) = launchHome(SeedSite("A", "about:blank"), SeedSite("B", "about:blank#b"))
         openSiteFromHome(a)
         openMenu()
-        compose.onNodeWithTag(UiTags.MENU_DPAD).performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithTag(UiTags.MENU_SWITCH_MODE).performSemanticsAction(SemanticsActions.OnClick)
         waitUntil("A's row says DPad") { siteMode(a) == "DPad" }
+        // Switching closes the menu by itself; open it again for Home.
+        waitUntil("menu closed") { !nodeExists(UiTags.MENU) }
+        openMenu()
         assertNull(siteMode(b))
         assertFalse(runBlocking { repository.browserSettings.first() }.dpadMode)
 
         // Back to Home through the menu, then open B (never switched): the pointer, so the arrows don't highlight.
-        compose.onNodeWithTag(UiTags.MENU_ALL_SITES).performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithTag(UiTags.MENU_HOME).performSemanticsAction(SemanticsActions.OnClick)
         awaitNode(UiTags.HOME)
         waitUntil("tile A is focused") { isFocused(UiTags.homeTile(a)) }
         pressRemote(right)
@@ -123,7 +126,7 @@ class SpatialNavigationTest : BrowserTestHarness() {
 
         // A: D-pad.
         openMenu()
-        compose.onNodeWithTag(UiTags.MENU_ALL_SITES).performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithTag(UiTags.MENU_HOME).performSemanticsAction(SemanticsActions.OnClick)
         awaitNode(UiTags.HOME)
         waitUntil("tile B is focused") { isFocused(UiTags.homeTile(b)) }
         pressRemote(left)

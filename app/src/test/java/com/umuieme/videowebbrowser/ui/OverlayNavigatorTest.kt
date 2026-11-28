@@ -33,8 +33,20 @@ class OverlayNavigatorTest {
         assertEquals(AppOverlay.None, OverlayNavigator.onBack(AppOverlay.None))
     }
 
+    private val screens = listOf(AppOverlay.Settings, AppOverlay.AddressBar, AppOverlay.Bookmarks, AppOverlay.History)
+
     @Test
-    fun `open settings`() {
-        assertEquals(AppOverlay.Settings, OverlayNavigator.openSettings())
+    fun `short Back from every screen goes to the menu`() {
+        screens.forEach { assertEquals(it.name, AppOverlay.Menu, OverlayNavigator.onBack(it)) }
+    }
+
+    @Test
+    fun `hold Back from every screen goes to the menu`() {
+        screens.forEach { assertEquals(it.name, AppOverlay.Menu, OverlayNavigator.onHoldBack(it)) }
+    }
+
+    @Test
+    fun `the menu opens every screen`() {
+        screens.forEach { assertEquals(it, OverlayNavigator.open(it)) }
     }
 }

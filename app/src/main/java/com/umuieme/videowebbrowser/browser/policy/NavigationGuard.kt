@@ -52,7 +52,7 @@ class NavigationGuard(
     private var permissions = SitePermissions()
 
     /**
-     * Set by [loadSite] and [loadTrusted] until the page finishes. While set, server redirects are
+     * Set by [loadSite], [loadInSite] and [loadTrusted] until the page finishes. While set, server redirects are
      * allowed (see NavigationPolicy rule 5). For [loadSite] the landing domain is also added to
      * [homeDomains].
      */
@@ -65,7 +65,7 @@ class NavigationGuard(
 
     private val popupCatcher = PopupCatcher(::onNewWindowUrl)
 
-    /** The WebView this guard serves; set by [loadSite] and [loadTrusted], used to open same-site pop-ups. */
+    /** The WebView this guard serves; set by the load methods, used to open same-site pop-ups. */
     private var webView: WebView? = null
 
     /** Latest allowlist and allowed-once sets. Takes effect for the next navigation and request. */
@@ -93,6 +93,17 @@ class NavigationGuard(
         this.webView = webView
         homeDomains = HomeDomains.initial(siteUrl, url)
         refreshExemptions()
+        trustedLoad = TrustedLoad(isHome = true)
+        webView.loadUrl(url)
+    }
+
+    /**
+     * Loads [url], an address the user opened that is on the current visit's domains, as a trusted
+     * load. Unlike [loadSite] it keeps [homeDomains] as they are (they already hold what the visit
+     * has reached), and a redirect landing is added to them like for [loadSite].
+     */
+    fun loadInSite(webView: WebView, url: String) {
+        this.webView = webView
         trustedLoad = TrustedLoad(isHome = true)
         webView.loadUrl(url)
     }

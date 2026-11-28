@@ -1,4 +1,4 @@
-package com.umuieme.videowebbrowser.ui.home
+package com.umuieme.videowebbrowser.ui.components
 
 import android.view.KeyEvent
 import androidx.compose.runtime.Composable

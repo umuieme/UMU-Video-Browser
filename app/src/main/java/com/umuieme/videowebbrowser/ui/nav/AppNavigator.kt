@@ -23,6 +23,13 @@ object AppNavigator {
     /** After onboarding: Home underneath and the new site on top, so Back from it lands on Home. */
     fun finishOnboarding(site: Site): List<AppRoute> = listOf(AppRoute.Home, browserRoute(site))
 
+    /**
+     * Opens [url] as a visit with Home underneath, replacing whatever visit or screen was above
+     * Home, so Back from it lands on Home. [siteId] null makes an unsaved visit.
+     */
+    fun openVisit(stack: List<AppRoute>, siteId: Long?, url: String): List<AppRoute> =
+        push(toHome(stack), AppRoute.Browser(siteId, url))
+
     /** Pops down to the Home screen. A stack without Home (onboarding) becomes just Home. */
     fun toHome(stack: List<AppRoute>): List<AppRoute> {
         val home = stack.indexOf(AppRoute.Home)

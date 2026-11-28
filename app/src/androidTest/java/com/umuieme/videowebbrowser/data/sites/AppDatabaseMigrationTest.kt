@@ -4,21 +4,24 @@ import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.sqlite.execSQL
 import androidx.test.platform.app.InstrumentationRegistry
+import com.umuieme.videowebbrowser.data.bookmarks.Bookmark
 import java.io.File
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
 /**
- * Room's auto-migration from version 1 (no `navigationMode` column) to version 2, on a real file.
+ * Room's auto-migrations (1 -> 2, 2 -> 3 and the chained 1 -> 3), on real files.
  *
- * The version 1 file is built by hand from the statements in the committed `1.json` (table, unique
- * index, Room's identity table, `user_version` 1). Then the real [AppDatabase] opens it: Room runs
- * the generated 1 -> 2 auto-migration and validates the result against the version 2 schema, so a
- * wrong migration fails here as an exception on first access.
+ * An old file is built by hand from the statements in the committed schema JSON (tables, unique
+ * index, Room's identity table with the hash from that file, `user_version`). Then the real
+ * [AppDatabase] opens it: Room runs the generated auto-migrations and validates the result against
+ * the current schema, so a wrong migration fails here as an exception on first access.
  *
  * Room's own MigrationTestHelper (room3-testing) isn't used: its schema reader needs a newer
  * kotlinx-serialization than the one the app's other libraries pin, and a test-only dependency
@@ -62,6 +65,29 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    /** Version 2 as exported in schemas/.../2.json (version 1 plus `navigationMode`), with the given rows. */
+    private fun createVersion2(vararg rowSql: String) {
+        val connection = AndroidSQLiteDriver().open(file.path)
+        try {
+            connection.execSQL(
+                "CREATE TABLE IF NOT EXISTS `sites` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`name` TEXT NOT NULL, `url` TEXT NOT NULL, `lastUrl` TEXT, `position` INTEGER NOT NULL, " +
+                    "`faviconUpdatedAt` INTEGER, `faviconSizePx` INTEGER, `createdAt` INTEGER NOT NULL, " +
+                    "`lastOpenedAt` INTEGER, `navigationMode` TEXT)",
+            )
+            connection.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_sites_url` ON `sites` (`url`)")
+            connection.execSQL("CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)")
+            connection.execSQL(
+                "INSERT OR REPLACE INTO room_master_table (id,identity_hash) " +
+                    "VALUES(42, '15e01a5d4bb6e88d3925f3ce709c91d2')",
+            )
+            rowSql.forEach { connection.execSQL(it) }
+            connection.execSQL("PRAGMA user_version = 2")
+        } finally {
+            connection.close()
+        }
+    }
+
     private fun openMigrated(): AppDatabase =
         Room.databaseBuilder(context, AppDatabase::class.java, file.path)
             .setDriver(AndroidSQLiteDriver())
@@ -98,6 +124,52 @@ class AppDatabaseMigrationTest {
         try {
             db.siteDao().updateNavigationMode(1, "DPad")
             assertEquals("DPad", db.siteDao().get(1)?.navigationMode)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun migrationFromTwoToThreeKeepsSitesAndAddsEmptyHistoryAndBookmarks() = runBlocking {
+        createVersion2(
+            "INSERT INTO sites (name, url, lastUrl, position, createdAt, navigationMode) " +
+                "VALUES ('Site', 'https://site.example', 'https://site.example/deep', 1, 42, 'DPad')",
+        )
+        val db = openMigrated()
+        try {
+            val site = db.siteDao().get(1)!!
+            assertEquals("Site", site.name)
+            assertEquals("https://site.example/deep", site.lastUrl)
+            assertEquals("DPad", site.navigationMode)
+
+            assertTrue(db.historyDao().recent(10).isEmpty())
+            assertTrue(db.bookmarkDao().observeAll().first().isEmpty())
+
+            db.historyDao().upsertVisit("https://site.example/deep", "Title", 7)
+            db.bookmarkDao().insert(Bookmark(url = "https://site.example/deep", title = "Title", createdAt = 8))
+            assertEquals(1, db.historyDao().recent(10).size)
+            assertEquals(1, db.bookmarkDao().observeAll().first().size)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun migrationFromOneToThreeKeepsRowsThroughBothSteps() = runBlocking {
+        createVersion1(
+            "INSERT INTO sites (name, url, lastUrl, position, createdAt) " +
+                "VALUES ('Old site', 'https://old.example', 'https://old.example/deep', 3, 42)",
+        )
+        val db = openMigrated()
+        try {
+            val old = db.siteDao().get(1)!!
+            assertEquals("Old site", old.name)
+            assertEquals("https://old.example/deep", old.lastUrl)
+            assertNull(old.navigationMode)
+
+            db.historyDao().upsertVisit("https://old.example/deep", null, 1)
+            assertEquals(1, db.historyDao().recent(10).size)
+            assertTrue(db.bookmarkDao().observeAll().first().isEmpty())
         } finally {
             db.close()
         }

@@ -439,7 +439,7 @@ class SitesAndHomeTest : BrowserTestHarness() {
 
     // 16b
     @Test
-    fun menuAllSitesGoesHomeWithTheSiteFocused() {
+    fun menuHomeGoesHomeWithTheSiteFocused() {
         val (idA, idB) = launchHome(SeedSite("A", "about:blank"), SeedSite("B", "about:blank#b"))
         awaitNode(UiTags.homeTile(idA))
         waitUntil("tile A is focused") { isFocused(UiTags.homeTile(idA)) }
@@ -447,7 +447,7 @@ class SitesAndHomeTest : BrowserTestHarness() {
         openSiteFromHome(idB)
 
         openMenu()
-        click(UiTags.MENU_ALL_SITES)
+        click(UiTags.MENU_HOME)
 
         awaitHome()
         waitUntil("B's tile is focused") { isFocused(UiTags.homeTile(idB)) }
