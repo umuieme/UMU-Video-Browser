@@ -11,3 +11,4 @@
 - [x] 9. D-pad spatial navigation — JS highlight ring with W3C-style directional scoring, auto-scroll, scroll fallback, modal focus trap, OK = native tap, hold OK switches to Pointer, navigation mode remembered per site (Room v2 migration)
 - [x] 10. Address bar, history, bookmarks — URL/search bar with history and bookmark suggestions, typed-URL routing (in place / saved site / unsaved visit), History screen (grouped, clearable), Bookmarks screen, expanded menu (Back, Forward, Refresh, Home, Address bar, Bookmark page, Bookmarks, History, Switch mode), Home header buttons, Room v3
 - [x] 11. Settings additions & polish — theme, default navigation mode, search engine (DuckDuckGo default), force-dark websites, ad blocking toggle, clear history/cookies/cache, run setup again, shared side panel and overlay colours, backup rules, six M8/M9 reviewer fixes, dead-code and test cleanup
+- [ ] 12. Release build & GitHub Releases

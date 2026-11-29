@@ -60,6 +60,20 @@ data/ (SettingsRepository), assets/js/.
 11. Settings additions & polish: theme light/dark/system, default navigation mode,
     search engine, force-dark websites, ad blocking toggle, clear
     history/cookies/cache, replay onboarding, consistent themes, dead-code cleanup
+12. Release build & GitHub Releases: signed release APK built by GitHub Actions.
+    Release signing config read from environment variables (CI) or an untracked
+    keystore.properties (local), never committed; without them the release build still
+    assembles, unsigned. New release workflow triggered by pushing a `v*` tag (e.g. v1.0.0)
+    and by manual run (workflow_dispatch): decode the keystore from GitHub secrets,
+    run lint and unit tests, build the release APK, create a GitHub Release for the tag
+    with the APK attached and auto-generated notes. versionName comes from the tag and
+    versionCode from the tag or run number (local builds keep a default). Verify R8 keeps
+    the @JavascriptInterface bridges and that the release APK runs. Debug build gets an
+    applicationIdSuffix so debug and release can be installed side by side. Existing CI
+    keeps building debug on PRs. README: install from GitHub Releases (sideload on Google
+    TV) and how to cut a release; docs/RELEASING.md with one-time keystore creation and
+    the secrets to add (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD).
+    I create the keystore, add the secrets and push the tag myself.
 
 ## How to work with me
 - I'm an experienced Flutter/web developer, newer to native Android. Explain Android-specific
