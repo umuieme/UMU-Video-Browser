@@ -9,11 +9,12 @@
 //        is the highlighted element (it may be off-screen) and is not repeated in the list.
 //        `scroll` is where native wheel events should go to scroll further in `dir`, or null.
 //   vwbSpatialFocus({ i, reveal, marginFraction })
-//     -> { l, t, r, b, vw, vh } of candidate `i` of the last query, or null if it is gone.
-//        Moves the ring to it, focuses it, and optionally scrolls it into view.
+//     -> { l, t, r, b, vw, vh, player } of candidate `i` of the last query, or null if it is
+//        gone. Moves the ring to it, focuses it, and optionally scrolls it into view. `player`
+//        is true for a large video or iframe player (see vwbIsPlayer).
 //   vwbSpatialCurrent({ flash })
-//     -> { l, t, r, b, vw, vh } of the highlighted element, or null if it is gone, hidden,
-//        covered or off-screen. With `flash` the ring pulses (the OK feedback).
+//     -> { l, t, r, b, vw, vh, player } of the highlighted element, or null if it is gone,
+//        hidden, covered or off-screen. With `flash` the ring pulses (the OK feedback).
 //   vwbSpatialClear()
 //     -> true. Removes the ring and forgets the highlighted element.
 //
@@ -41,6 +42,7 @@ function vwbSpatialState() {
       host: null,         // ring host element (carries data-vwb-ring)
       ring: null,         // the visible box inside the host's closed shadow root
       placedKey: '',      // last rect written to the ring, to skip redundant writes
+      muted: null,        // { el, value, priority }: the element whose own focus outline is hidden
       tracking: false,    // a requestAnimationFrame loop is running
       trackUntil: 0
     };
@@ -317,6 +319,32 @@ function vwbTrackRing(state) {
   })();
 }
 
+// ---- Focus outline -----------------------------------------------------------------------
+// focus() makes the engine draw its own focus ring on top of ours: the WebView default (yellow
+// on Android) on links and buttons without a style of their own, or the site's :focus-visible
+// outline. Items that can't take focus showed only our ring, so the highlight looked different
+// from item to item. While the ring is on an element its outline is hidden with an inline
+// !important rule (stronger than any site stylesheet), and the previous inline value is put back
+// when the ring moves on.
+function vwbMuteOutline(state, el) {
+  if (state.muted && state.muted.el === el) return;
+  vwbRestoreOutline(state);
+  state.muted = {
+    el: el,
+    value: el.style.getPropertyValue('outline'),
+    priority: el.style.getPropertyPriority('outline')
+  };
+  el.style.setProperty('outline', 'none', 'important');
+}
+
+function vwbRestoreOutline(state) {
+  var muted = state.muted;
+  if (!muted) return;
+  state.muted = null;
+  if (muted.value) muted.el.style.setProperty('outline', muted.value, muted.priority);
+  else muted.el.style.removeProperty('outline');
+}
+
 // ---- Helpers shared by the entry points --------------------------------------------------
 function vwbRectOf(el) {
   var r = el.getBoundingClientRect();
@@ -327,7 +355,21 @@ function vwbRectWithViewport(el) {
   var rect = vwbRectOf(el);
   rect.vw = window.innerWidth;
   rect.vh = window.innerHeight;
+  rect.player = vwbIsPlayer(el);
   return rect;
+}
+
+// A video, or an iframe (embedded players are almost always one), whose visible part covers a
+// large share of the viewport: a player page or a big inline player. With the ring on it, the
+// app sends OK and Left/Right to the video instead (play/pause and seek), because the player's
+// own buttons inside a cross-origin iframe can't be highlighted.
+var VWB_PLAYER_MIN_VIEWPORT_SHARE = 0.4;
+
+function vwbIsPlayer(el) {
+  if (el.tagName !== 'VIDEO' && el.tagName !== 'IFRAME') return false;
+  var v = vwbVisibleRect(el);
+  if (!v) return false;
+  return vwbRectArea(v) >= VWB_PLAYER_MIN_VIEWPORT_SHARE * window.innerWidth * window.innerHeight;
 }
 
 // Text fields are highlighted but never focus()ed: on some WebView versions focusing one from
@@ -344,6 +386,7 @@ function vwbIsTextField(el) {
 function vwbLiveCurrent(state, modal) {
   var el = state.current;
   if (el && (!el.isConnected || el.getClientRects().length === 0 || (modal && !vwbWithin(el, modal)))) {
+    vwbRestoreOutline(state);
     state.current = null;
     el = null;
   }
@@ -379,6 +422,7 @@ function vwbSpatialFocus(args) {
   var el = state.candidates[args.i];
   if (!el || !el.isConnected) return null;
   state.current = el;
+  vwbMuteOutline(state, el);
 
   var active = document.activeElement;
   if (vwbIsTextField(el)) {
@@ -424,6 +468,7 @@ function vwbSpatialCurrent(args) {
 function vwbSpatialClear() {
   var state = window[VWB_SPATIAL_KEY];
   if (!state) return true; // Never used on this page: nothing to undo, and no state to create.
+  vwbRestoreOutline(state);
   state.current = null;
   state.candidates = [];
   state.placedKey = '';

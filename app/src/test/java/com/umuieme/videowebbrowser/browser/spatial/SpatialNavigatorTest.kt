@@ -78,6 +78,53 @@ class SpatialNavigatorTest {
         assertEquals(1, (decision as SpatialDecision.Move).index)
     }
 
+    // A search page measured from a real site (CSS px, 960x540): a full-width search field with
+    // a clear button inside it, then a row of tabs and a wide dropdown with slightly uneven tops.
+    private val searchField = SpatialRect(48f, 115f, 912f, 156f)
+    private val clearButton = SpatialRect(880f, 123f, 905f, 148f)
+    private val moviesTab = SpatialRect(52f, 201f, 122f, 234f)
+    private val tvTab = SpatialRect(130f, 201f, 175f, 234f)
+    private val dropdown = SpatialRect(260f, 197f, 766f, 238f)
+    private val filters = SpatialRect(774f, 197f, 911f, 238f)
+
+    @Test
+    fun `down from a wide field goes to the start of the next row, not its clear button or the widest item`() {
+        val candidates = listOf(clearButton, dropdown, filters, moviesTab, tvTab)
+        val decision = SpatialNavigator.decide(snapshot(searchField, candidates), Direction.Down, anchor)
+        assertEquals(3, (decision as SpatialDecision.Move).index)
+    }
+
+    @Test
+    fun `right from a field reaches the button inside it`() {
+        val decision = SpatialNavigator.decide(snapshot(searchField, listOf(moviesTab, clearButton)), Direction.Right, anchor)
+        assertEquals(1, (decision as SpatialDecision.Move).index)
+    }
+
+    @Test
+    fun `down from a narrow item picks the item directly below in the next row`() {
+        val current = rect(400f, 0f, 100f, 40f)
+        val row = listOf(rect(0f, 100f, 300f, 40f), rect(350f, 98f, 200f, 44f), rect(600f, 102f, 100f, 40f))
+        val decision = SpatialNavigator.decide(snapshot(current, row), Direction.Down, anchor)
+        assertEquals(1, (decision as SpatialDecision.Move).index)
+    }
+
+    @Test
+    fun `up from a wide item goes to the left-most item of the row above`() {
+        val current = rect(0f, 300f, 900f, 50f)
+        val row = listOf(rect(600f, 200f, 100f, 40f), rect(20f, 205f, 100f, 30f), rect(300f, 198f, 100f, 44f))
+        val decision = SpatialNavigator.decide(snapshot(current, row), Direction.Up, anchor)
+        assertEquals(1, (decision as SpatialDecision.Move).index)
+    }
+
+    @Test
+    fun `the nearest row wins over a farther item that lines up better`() {
+        val current = rect(0f, 0f, 900f, 50f)
+        val nearRight = rect(500f, 100f, 100f, 40f)
+        val farLeft = rect(0f, 300f, 100f, 40f)
+        val decision = SpatialNavigator.decide(snapshot(current, listOf(farLeft, nearRight)), Direction.Down, anchor)
+        assertEquals(1, (decision as SpatialDecision.Move).index)
+    }
+
     @Test
     fun `equal scores go to document order`() {
         val current = rect(100f, 0f, 100f, 100f)

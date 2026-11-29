@@ -91,15 +91,18 @@ data class SpatialSnapshot(
 /**
  * The highlighted element as spatial-nav.js reports it for OK and for the hold-OK switch to the
  * pointer, and what `vwbSpatialFocus` returns for the element it just highlighted.
+ *
+ * @property player true for a video or iframe player that covers a large part of the screen: OK
+ *   and Left/Right then control the video instead of tapping or moving.
  */
-data class SpatialCurrent(val rect: SpatialRect, val vw: Float, val vh: Float) {
+data class SpatialCurrent(val rect: SpatialRect, val vw: Float, val vh: Float, val player: Boolean = false) {
 
     /** Centre of the part on screen, as fractions of the viewport; null if none of it is on screen. */
     fun visibleCentre(): ViewportPoint? =
         rect.visiblePart(vw, vh)?.let { ViewportPoint(it.centreX / vw, it.centreY / vh) }
 
     companion object {
-        /** Parses `{l,t,r,b,vw,vh}`; `null`, garbage or NaN gives null. */
+        /** Parses `{l,t,r,b,vw,vh,player}` (`player` optional, default false); `null`, garbage or NaN gives null. */
         fun parse(json: String?): SpatialCurrent? {
             if (json.isNullOrBlank() || json == "null") return null
             return try {
@@ -107,7 +110,7 @@ data class SpatialCurrent(val rect: SpatialRect, val vw: Float, val vh: Float) {
                 val vw = obj.getDouble("vw").toFloat()
                 val vh = obj.getDouble("vh").toFloat()
                 if (!vw.isFinite() || !vh.isFinite() || vw <= 0f || vh <= 0f) return null
-                SpatialCurrent(readRect(obj) ?: return null, vw, vh)
+                SpatialCurrent(readRect(obj) ?: return null, vw, vh, player = obj.optBoolean("player", false))
             } catch (_: JSONException) {
                 null
             }

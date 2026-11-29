@@ -47,6 +47,14 @@ class SpatialNavDriver(
     private var anchor = ViewportPoint(0f, 0f)
     private var released = false
 
+    /**
+     * True while the ring is on a large video or iframe player (see spatial-nav.js vwbIsPlayer).
+     * The input layer then sends OK and Left/Right to the video instead of tapping or moving.
+     * Updated whenever the ring moves; false after [clear].
+     */
+    var onPlayer = false
+        private set
+
     /** An arrow press: highlight the next item in [direction], or scroll if there is none. */
     fun move(direction: Direction, isRepeat: Boolean) {
         if (released) return
@@ -88,6 +96,7 @@ class SpatialNavDriver(
     /** Removes the ring and forgets pending steps (switching to the pointer, D-pad turned off). */
     fun clear() {
         queue.clear()
+        onPlayer = false
         if (!released) webView.evaluateJavascript(scripts.spatialClear(), null)
     }
 
@@ -106,7 +115,9 @@ class SpatialNavDriver(
     }
 
     private fun onQuery(step: SpatialStep, json: String?) {
-        if (released || !queue.isInFlight(step.id)) return
+        // Late answers (after the timeout) still count while no newer step has started: on a slow
+        // page the press would otherwise silently do nothing.
+        if (released || !queue.isLatest(step.id)) return
         val snapshot = SpatialSnapshot.parse(json)
         if (snapshot == null) {
             finish(step)
@@ -138,6 +149,7 @@ class SpatialNavDriver(
         webView.evaluateJavascript(scripts.spatialFocus(index, reveal)) { json ->
             if (released) return@evaluateJavascript
             SpatialCurrent.parse(json)?.let { moved ->
+                onPlayer = moved.player
                 val rect = moved.rect
                 anchor = ViewportPoint(
                     (rect.centreX / moved.vw).coerceIn(0f, 1f),

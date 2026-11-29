@@ -58,4 +58,10 @@ class SpatialSnapshotTest {
         assertEquals(ViewportPoint(50f / 1920f, 1040f / 1080f), current.visibleCentre())
         assertNull(SpatialCurrent.parse("null"))
     }
+
+    @Test
+    fun `current reports a player, and defaults to not a player`() {
+        assertEquals(true, SpatialCurrent.parse("""{"l":0,"t":0,"r":900,"b":500,"vw":960,"vh":540,"player":true}""")!!.player)
+        assertEquals(false, SpatialCurrent.parse("""{"l":0,"t":0,"r":90,"b":50,"vw":960,"vh":540}""")!!.player)
+    }
 }

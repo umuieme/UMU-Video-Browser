@@ -33,6 +33,7 @@ object SpatialNavigator {
     fun decide(snapshot: SpatialSnapshot, direction: Direction, anchor: ViewportPoint): SpatialDecision {
         val current = snapshot.current ?: return showNearest(snapshot, anchor)
         val index = pickInsider(current, snapshot.candidates, direction)
+            ?: pickInNextRow(current, snapshot.candidates, direction)
             ?: pickBeyondEdge(current, snapshot.candidates, direction)
         if (index == null) return scrollOrStay(snapshot)
         return SpatialDecision.Move(index, needsReveal(snapshot.candidates[index], snapshot.vw, snapshot.vh))
@@ -82,15 +83,26 @@ object SpatialNavigator {
     private fun isBefore(a: SpatialRect, b: SpatialRect): Boolean = a.t < b.t || (a.t == b.t && a.l < b.l)
 
     /**
-     * Rule 1: items overlapping the current one that stick out past its starting edge in the
-     * pressed direction (a button inside a card, pressing Down from the card). The one whose
+     * Rule 1: items overlapping the current one that start in its far half in the pressed
+     * direction (a button at the bottom of a card, pressing Down from the card). The one whose
      * edge is nearest wins; ties go to document order.
+     *
+     * "Far half" rather than "anywhere past the near edge": a search field's clear button sits in
+     * the middle of the field's height, so Down from the field goes to the next row and Right
+     * reaches the button.
      */
     private fun pickInsider(current: SpatialRect, candidates: List<SpatialRect>, direction: Direction): Int? {
         var best: Int? = null
         var bestAdvance = Float.MAX_VALUE
         candidates.forEachIndexed { i, rect ->
             if (current.overlapArea(rect) <= 0f) return@forEachIndexed
+            val inFarHalf = when (direction) {
+                Direction.Down -> rect.t > current.centreY
+                Direction.Up -> rect.b < current.centreY
+                Direction.Right -> rect.l > current.centreX
+                Direction.Left -> rect.r < current.centreX
+            }
+            if (!inFarHalf) return@forEachIndexed
             val advance = when (direction) {
                 Direction.Down -> rect.t - current.t
                 Direction.Up -> current.b - rect.b
@@ -105,7 +117,43 @@ object SpatialNavigator {
         return best
     }
 
-    /** Rule 2: items entirely past the current one's far edge, lowest [score] wins, ties to document order. */
+    /**
+     * Rule 2, Up and Down only: the next row straight above or below, read like a TV list.
+     *
+     * Among items past the far edge that share some of the current item's columns, take the
+     * nearest one and every item in the same row as it (vertical spans overlapping by at least
+     * half the smaller height, so a row with slightly uneven tops is still one row). In that row
+     * the item whose shared part starts furthest left wins: under a narrow item that is the one
+     * directly below; under a wide one (a search field, a header) it is the left-most item, the
+     * start of the row. Remaining ties go to document order.
+     *
+     * Null when nothing shares a column; [pickBeyondEdge] then scores diagonal items.
+     */
+    private fun pickInNextRow(current: SpatialRect, candidates: List<SpatialRect>, direction: Direction): Int? {
+        if (direction != Direction.Up && direction != Direction.Down) return null
+        val down = direction == Direction.Down
+        val columnShare = candidates.indices.filter { i ->
+            val rect = candidates[i]
+            isBeyondEdge(current, rect, direction) && min(current.r, rect.r) - max(current.l, rect.l) > 0f
+        }
+        if (columnShare.isEmpty()) return null
+        val gap = { rect: SpatialRect -> if (down) rect.t - current.b else current.t - rect.b }
+        val nearest = candidates[columnShare.minWith(compareBy<Int> { gap(candidates[it]) }.thenBy { it })]
+        return columnShare
+            .filter { i -> sameRow(nearest, candidates[i]) }
+            .minWith(
+                compareBy<Int> { max(candidates[it].l, current.l) - current.l }
+                    .thenBy { candidates[it].l }
+                    .thenBy { it },
+            )
+    }
+
+    private fun sameRow(a: SpatialRect, b: SpatialRect): Boolean {
+        val shared = min(a.b, b.b) - max(a.t, b.t)
+        return shared >= Css.SAME_ROW_SHARE * min(a.height, b.height)
+    }
+
+    /** Rule 3: items entirely past the current one's far edge, lowest [score] wins, ties to document order. */
     private fun pickBeyondEdge(current: SpatialRect, candidates: List<SpatialRect>, direction: Direction): Int? {
         var best: Int? = null
         var bestScore = Float.MAX_VALUE
@@ -177,5 +225,11 @@ object SpatialNavigator {
 
         /** Bonus for lining up with the current item, scaled by the shared share of its size. */
         const val ALIGNMENT_WEIGHT = 5f
+
+        /**
+         * Not from the spec: two items are in one row for Up/Down when their vertical spans share
+         * at least this fraction of the smaller height.
+         */
+        const val SAME_ROW_SHARE = 0.5f
     }
 }

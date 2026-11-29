@@ -48,4 +48,16 @@ class SpatialStepQueueTest {
         assertNull(queue.onStepFinished(first.id, 410))
         assertTrue(queue.isInFlight(next!!.id))
     }
+
+    @Test
+    fun `a late answer is still the latest until a newer step starts or the queue is cleared`() {
+        val slow = queue.offer(Direction.Down, false, 0)!!
+        assertNull(queue.onTimeout(slow.id, 400))
+        assertTrue("nothing newer started: its late answer still counts", queue.isLatest(slow.id))
+        val newer = queue.offer(Direction.Down, false, 500)!!
+        assertFalse(queue.isLatest(slow.id))
+        assertTrue(queue.isLatest(newer.id))
+        queue.clear()
+        assertFalse(queue.isLatest(newer.id))
+    }
 }

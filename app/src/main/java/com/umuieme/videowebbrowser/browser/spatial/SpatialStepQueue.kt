@@ -24,6 +24,9 @@ class SpatialStepQueue(private val repeatIntervalMs: Long = InputTuning.SPATIAL_
     private var waiting: Direction? = null
     private var lastStartMs = Long.MIN_VALUE / 2
 
+    /** Set by [clear] until the next step starts: answers to older steps are stale then. */
+    private var cleared = false
+
     /** A key press: the step to start now, or null if it was queued or dropped as too fast. */
     fun offer(direction: Direction, isRepeat: Boolean, nowMs: Long): SpatialStep? {
         if (isRepeat && nowMs - lastStartMs < repeatIntervalMs) return null
@@ -55,15 +58,24 @@ class SpatialStepQueue(private val repeatIntervalMs: Long = InputTuning.SPATIAL_
     /** True while [stepId] is the step in flight (not finished, timed out or cleared). */
     fun isInFlight(stepId: Int): Boolean = stepId == inFlight
 
+    /**
+     * True if no step started after [stepId] and the queue wasn't cleared since. An answer that
+     * arrives after its timeout is still worth using then: on a slow page (or a busy TV) the
+     * press would otherwise do nothing at all. Once a newer step has started, its answer wins.
+     */
+    fun isLatest(stepId: Int): Boolean = stepId == nextId && !cleared
+
     /** Forgets the step in flight and the waiting one (the page changed under us, or input was reset). */
     fun clear() {
         inFlight = null
         waiting = null
+        cleared = true
     }
 
     private fun start(direction: Direction, nowMs: Long): SpatialStep {
         val step = SpatialStep(++nextId, direction)
         inFlight = step.id
+        cleared = false
         lastStartMs = nowMs
         return step
     }
