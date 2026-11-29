@@ -593,7 +593,7 @@ them once on the TV for feel.
 | 9.19 | Highlight a search field and press OK. | The on-screen keyboard opens. Type, then close it with Done or Back. The arrows move the ring again (out of the field). |
 | 9.20 | Highlight a dropdown (`select`) and press OK. | The list opens. Pick an item with the arrows and OK. |
 | 9.21 | Scroll the highlighted item off screen (9.12), press OK. | Nothing is clicked. The ring reappears on a visible item. |
-| 9.22 | Highlight an embedded player from another site (iframe) and press OK. | The player gets a tap in its centre (usually starts playing). Its inner buttons need the pointer (hold OK). |
+| 9.22 | Highlight an embedded player from another site (iframe) and press OK. | The player gets a tap in its centre (usually starts playing). Its inner buttons need the pointer (hold OK). A large player that is playing is controlled with OK and Left/Right instead, see 9.37–9.40. |
 
 ### Popups
 
@@ -614,6 +614,30 @@ them once on the TV for feel.
 | 9.30 | Zoom 150 % (menu), then navigate and press OK. | The ring lines up with the items, and OK opens the highlighted one. |
 | 9.31 | Desktop site on, navigate and press OK. | Same as 9.30. |
 | 9.32 | A site with its own TV/keyboard navigation (e.g. a "TV" version of a video site). | The ring navigates its links and buttons. If that is awkward on a site, hold OK for the pointer. |
+
+### Fixes after Milestone 11 (ring look and Up/Down order)
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 9.33 | In D-pad mode, move the ring over header links, buttons, thumbnails and plain clickable boxes. | Only the white ring shows, the same on every item. No yellow (or site-coloured) focus border around links or buttons, before or after the white ring arrives. |
+| 9.34 | Move the ring away from a link that it highlighted, then point at that link with the pointer (hold OK). | The link looks like it did before (the site's own styling is back). |
+| 9.35 | On a search page with a wide search field above a row of tabs and a dropdown, highlight the field and press Down. | The ring goes to the left-most item of the row below (the first tab), not to the field's clear (✕) button and not to the wide dropdown. Right from the field reaches the clear button. |
+| 9.36 | On a grid of thumbnails, press Down and Up a few times from different columns. | The ring always moves straight down or up within the same column. From a wide item (a header, a banner) it goes to the left-most item of the next row. Repeating the same presses gives the same result every time. |
+| 9.37 | In D-pad mode, open a movie and press Play so the player page fills the screen. Press an arrow. | The ring is on the player. |
+| 9.38 | With the ring on the player and the video not started yet, press OK. | The player gets a tap in its centre and the video starts (as 9.22). |
+| 9.39 | With the ring on the playing player: press OK, then OK again. Press Right and Left. Hold Right. | OK pauses and resumes, with the on-screen display. Right/Left seek 10 s forward/back. Holding seeks repeatedly at the full-screen pace. The ring stays on the player. |
+| 9.40 | With the ring on the player, press Up or Down. | The ring leaves the player to the page's other items (header, back link), if there are any. |
+| 9.41 | On a heavy page (many thumbnails), press arrows quickly a few times. | Every press moves the ring, even when the page is slow. Holding an arrow doesn't run on after you let go. |
+
+### Hold OK cycles the three modes (replaces 9.4 and the "OK leaves scroll mode" parts of 6.x)
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 9.42 | In D-pad mode, hold OK. | Pointer mode, the pointer at the highlighted item (as 9.3). |
+| 9.43 | In Pointer mode, hold OK. | Scroll mode (as 6.x). Keep holding: it stays in scroll mode, it doesn't go on to D-pad. |
+| 9.44 | In scroll mode, release OK, then hold OK again. | D-pad mode: the pointer disappears, and the next arrow shows the ring near where the pointer was. Nothing is clicked. |
+| 9.45 | After 9.44, go Home and open the site again. | It opens in D-pad mode. |
+| 9.46 | In scroll mode, press OK briefly. Enter scroll mode again and press Back. | Both return to Pointer mode, with no click. |
 
 ## Milestone 10: Address bar, history, bookmarks
 

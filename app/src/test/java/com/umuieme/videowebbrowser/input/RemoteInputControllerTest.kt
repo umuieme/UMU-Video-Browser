@@ -1,6 +1,7 @@
 package com.umuieme.videowebbrowser.input
 
 import com.umuieme.videowebbrowser.input.InputCommand.Click
+import com.umuieme.videowebbrowser.input.InputCommand.DPadModeChosen
 import com.umuieme.videowebbrowser.input.InputCommand.DirectionsChanged
 import com.umuieme.videowebbrowser.input.InputCommand.Media
 import com.umuieme.videowebbrowser.input.InputCommand.ModeChanged
@@ -347,26 +348,67 @@ class RemoteInputControllerTest {
     }
 
     @Test
-    fun `OK in scroll mode exits on key down and its release is ignored in pointer mode`() {
+    fun `short OK in scroll mode returns to the pointer on release, without a click`() {
         enterScrollMode()
         controller.onKeyDown(RemoteKey.Up, 1_000)
-        val down = controller.onKeyDown(RemoteKey.Ok, 1_100)
-        assertEquals(listOf(DirectionsChanged(emptySet()), ModeChanged(InputMode.Pointer)), down.commands)
+        assertEquals(KeyResult.ConsumedNoOp, controller.onKeyDown(RemoteKey.Ok, 1_100))
+        assertEquals(InputMode.Scroll, controller.mode)
+        val up = controller.onKeyUp(RemoteKey.Ok, 1_200)
+        assertEquals(listOf(DirectionsChanged(emptySet()), ModeChanged(InputMode.Pointer)), up.commands)
         assertEquals(InputMode.Pointer, controller.mode)
-        // No click and no new long press from that OK.
-        assertEquals(KeyResult.ConsumedNoOp, controller.onKeyUp(RemoteKey.Ok, 1_200))
         assertNull(controller.nextDeadlineMs)
     }
 
     @Test
-    fun `long OK in scroll mode also exits`() {
+    fun `long OK in scroll mode goes on to D-pad once and is remembered`() {
         enterScrollMode()
         controller.onKeyDown(RemoteKey.Ok, 1_000)
-        assertEquals(InputMode.Pointer, controller.mode)
-        // Held on: the long press must not re-enter scroll mode with the same OK.
-        assertTrue(controller.onTick(1_600).isEmpty())
+        assertEquals(listOf(DPadModeChosen, ModeChanged(InputMode.DPad)), controller.onTick(1_500))
+        assertEquals(InputMode.DPad, controller.mode)
+        // Held on: its repeats and release start nothing in D-pad mode (no tap, no switch to the pointer).
+        assertEquals(KeyResult.ConsumedNoOp, controller.onKeyDown(RemoteKey.Ok, 1_600, isRepeat = true))
+        assertNull(controller.nextDeadlineMs)
         assertEquals(KeyResult.ConsumedNoOp, controller.onKeyUp(RemoteKey.Ok, 2_000))
-        assertEquals(InputMode.Pointer, controller.mode)
+        assertEquals(InputMode.DPad, controller.mode)
+        // D-pad is now the base mode: full screen returns to it.
+        controller.enterFullscreen()
+        controller.exitFullscreen()
+        assertEquals(InputMode.DPad, controller.mode)
+    }
+
+    @Test
+    fun `late tick in scroll mode - the key up timestamp decides`() {
+        enterScrollMode()
+        controller.onKeyDown(RemoteKey.Ok, 1_000)
+        assertEquals(listOf(DPadModeChosen, ModeChanged(InputMode.DPad)), controller.onKeyUp(RemoteKey.Ok, 1_500).commands)
+    }
+
+    @Test
+    fun `the OK held to enter scroll mode does not carry on to D-pad`() {
+        controller.onKeyDown(RemoteKey.Ok, 0)
+        controller.onTick(500)
+        assertEquals(InputMode.Scroll, controller.mode)
+        assertEquals(KeyResult.ConsumedNoOp, controller.onKeyDown(RemoteKey.Ok, 900, isRepeat = true))
+        assertTrue(controller.onTick(1_500).isEmpty())
+        assertEquals(KeyResult.ConsumedNoOp, controller.onKeyUp(RemoteKey.Ok, 2_000))
+        assertEquals(InputMode.Scroll, controller.mode)
+    }
+
+    @Test
+    fun `hold OK cycles D-pad, pointer, scroll and back to D-pad`() {
+        val c = dpadController()
+        c.onKeyDown(RemoteKey.Ok, 0)
+        c.onTick(500)
+        c.onKeyUp(RemoteKey.Ok, 600)
+        assertEquals(InputMode.Pointer, c.mode)
+        c.onKeyDown(RemoteKey.Ok, 1_000)
+        c.onTick(1_500)
+        c.onKeyUp(RemoteKey.Ok, 1_600)
+        assertEquals(InputMode.Scroll, c.mode)
+        c.onKeyDown(RemoteKey.Ok, 2_000)
+        c.onTick(2_500)
+        c.onKeyUp(RemoteKey.Ok, 2_600)
+        assertEquals(InputMode.DPad, c.mode)
     }
 
     @Test

@@ -383,9 +383,12 @@ private class InputSession(
                 is InputCommand.DirectionsChanged -> onDirectionsChanged(command)
                 InputCommand.Click -> onClick()
                 is InputCommand.ModeChanged -> onModeChanged(command.mode)
-                is InputCommand.SpatialMove -> spatial.move(command.direction, command.isRepeat)
-                InputCommand.SpatialActivate -> spatial.activate()
+                is InputCommand.SpatialMove -> onSpatialMove(command.direction, command.isRepeat)
+                InputCommand.SpatialActivate -> onSpatialActivate()
                 InputCommand.PointerModeChosen -> onPointerModeChosen()
+                // Hold OK in scroll mode: back to D-pad, remembered for the site. The ModeChanged that
+                // follows hides the pointer and starts the ring from where the pointer was.
+                InputCommand.DPadModeChosen -> onNavigationModeChange(NavigationMode.DPad)
                 is InputCommand.ScrollGestureStarted -> startScrollGesture(command.held)
                 is InputCommand.Media -> if (!onMedia(command.action)) passThrough = true
                 is InputCommand.PointerVisibility -> if (command.visible) showPointerOverVideo() else hidePointer()
@@ -439,6 +442,41 @@ private class InputSession(
         }
         spatial.clear()
         onNavigationModeChange(NavigationMode.Pointer)
+    }
+
+    // --- D-pad mode on a player ---
+
+    /**
+     * True when the ring is on a large video or iframe player (a player page, a big inline player)
+     * and the media agent knows a video. The player's own buttons can't be highlighted (they live
+     * inside a cross-origin iframe), so OK and Left/Right control the video directly, like in
+     * full screen. Before the video is known (it hasn't started yet), OK still taps the player's
+     * centre, which is the user gesture that starts it.
+     */
+    private val controlsPlayer: Boolean
+        get() = spatial.onPlayer && media.activeVideo.value != null
+
+    /** When the last seek from a held Left/Right on a player was sent; repeats are paced like full screen. */
+    private var lastPlayerSeekMs = 0L
+
+    private fun onSpatialMove(direction: Direction, isRepeat: Boolean) {
+        val seekSign = when (direction) {
+            Direction.Left -> -1
+            Direction.Right -> 1
+            else -> 0
+        }
+        if (seekSign == 0 || !controlsPlayer) {
+            spatial.move(direction, isRepeat)
+            return
+        }
+        val now = SystemClock.uptimeMillis()
+        if (isRepeat && now - lastPlayerSeekMs < InputTuning.SEEK_REPEAT_INTERVAL_MS) return
+        lastPlayerSeekMs = now
+        onMedia(MediaAction.SeekBy(seekSign * InputTuning.SEEK_STEP_SEC))
+    }
+
+    private fun onSpatialActivate() {
+        if (controlsPlayer) onMedia(MediaAction.TogglePlay) else spatial.activate()
     }
 
     /** Returns false when nothing handled the action (the key should pass through). */

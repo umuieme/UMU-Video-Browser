@@ -32,7 +32,7 @@ All eleven milestones are done:
 |-----|-----------|----------------------|
 | Arrows | Pointer mode: move the pointer; pushing it against an edge scrolls the page. D-pad mode: jump the highlight between links and buttons | Left/Right seek 10 s (30 s when held); Up/Down show the pointer |
 | OK | Pointer mode: click under the pointer. D-pad mode: tap the highlighted item | Play/pause |
-| Hold OK | Pointer mode: scroll mode, where arrows scroll whatever is under the pointer (dialogs, lists, rows, the page); OK, hold OK or Back leaves it. D-pad mode: switch to the pointer | — |
+| Hold OK | Cycles the modes: D-pad → pointer → scroll mode (arrows scroll whatever is under the pointer: dialogs, lists, rows, the page) → D-pad. OK or Back in scroll mode returns to the pointer. The site remembers D-pad or pointer | — |
 | Back | Close the site's popup; otherwise previous page; on the first page, back to the home grid (on the grid, press twice to exit) | Hide the pointer, then leave full screen |
 | Hold Back | App menu: Back, Forward, Refresh, Home, Address bar, Bookmark page, Bookmarks, History, Switch mode, site start page, zoom, desktop site, settings (on the home grid: Settings) | App menu |
 | Play/Pause | Controls the video on the page | Play/pause |
