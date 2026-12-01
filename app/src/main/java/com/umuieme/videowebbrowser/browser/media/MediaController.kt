@@ -88,10 +88,16 @@ class MediaController(
         recompute()
     }
 
+    private val _documents = MutableStateFlow(0)
+
+    /** Counts main-frame documents; changes each time the page starts a new one. */
+    val documents: StateFlow<Int> = _documents.asStateFlow()
+
     /** The main frame started a new document: every frame's state is now stale. */
     fun onMainFrameNavigation() {
         frames.clear()
         recompute()
+        _documents.value++
     }
 
     /** Sends [action] to the active video's frame. Returns false if there is no active video. */

@@ -97,7 +97,9 @@ fun AddressBarScreen(
                 placeholder = stringResource(R.string.address_field_placeholder),
                 focusRequester = fieldFocus,
                 onImeAction = { onSubmit(state.text.toString()) },
-                keyboardType = KeyboardType.Uri,
+                // Text, not Uri: TV keyboards' URL layout has no space bar, so searches of more
+                // than one word couldn't be typed. Addresses type fine on the text layout.
+                keyboardType = KeyboardType.Text,
                 imeAction = ImeAction.Go,
                 testTag = UiTags.ADDRESS_FIELD,
                 startEditing = true,

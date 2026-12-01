@@ -50,7 +50,7 @@ class SpatialNavDriver(
     /**
      * True while the ring is on a large video or iframe player (see spatial-nav.js vwbIsPlayer).
      * The input layer then sends OK and Left/Right to the video instead of tapping or moving.
-     * Updated whenever the ring moves; false after [clear].
+     * Updated whenever the ring moves; false after [clear] and [onNewDocument].
      */
     var onPlayer = false
         private set
@@ -98,6 +98,15 @@ class SpatialNavDriver(
         queue.clear()
         onPlayer = false
         if (!released) webView.evaluateJavascript(scripts.spatialClear(), null)
+    }
+
+    /**
+     * The page started a new document, which has no ring: forget the player flag and pending
+     * steps, so arrows and OK don't keep going to a video nobody highlighted.
+     */
+    fun onNewDocument() {
+        queue.clear()
+        onPlayer = false
     }
 
     /** Stops all work for good; call before the WebView is destroyed. */

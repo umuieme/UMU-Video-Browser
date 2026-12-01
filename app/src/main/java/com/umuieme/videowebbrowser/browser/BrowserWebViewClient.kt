@@ -69,8 +69,10 @@ class BrowserWebViewClient(
     override fun onPageFinished(view: WebView, url: String) {
         guard.onPageFinished(url)
         listener.onPageFinished(url)
-        listener.onUrlChanged(url)
+        // Before onUrlChanged: a page that failed its certificate check must already carry its
+        // error, or it would be saved to History and as the site's resume page.
         reportSslFailureIfPage(view, url)
+        listener.onUrlChanged(url)
         calibrationScript?.let { script ->
             // evaluateJavascript returns the script's last value, JSON-encoded.
             view.evaluateJavascript(script) { result -> Log.d(CALIBRATION_TAG, "$result url=$url") }

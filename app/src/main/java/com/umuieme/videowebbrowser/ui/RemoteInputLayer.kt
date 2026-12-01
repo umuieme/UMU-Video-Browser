@@ -57,6 +57,7 @@ import com.umuieme.videowebbrowser.ui.video.OsdState
 import com.umuieme.videowebbrowser.ui.video.osdEventFor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
@@ -121,20 +122,29 @@ fun RemoteInputLayer(
     // Input mode follows full screen: entering switches to video control, leaving (by any
     // path: Back, the player's button, page navigation) returns to the base mode (pointer or D-pad).
     val isFullscreen = fullscreenView != null
+
+    // A new page document has no ring, so D-pad mode is no longer on a player.
+    LaunchedEffect(session) {
+        mediaController.documents.drop(1).collect { session.spatial.onNewDocument() }
+    }
     LaunchedEffect(isFullscreen, session) { session.onFullscreenChanged(isFullscreen) }
 
     // Back chain steps 1–3 (see BackStepCallback for how the dispatcher orders them). Added in
     // one effect, lowest priority first, so they are always (re-)added together and keep their
     // order even when this layer leaves and re-enters composition. All of them are added after
     // MainActivity's PageBackCallback, so each one, while enabled, wins over popup/history/exit.
+    // Tied to the lifecycle like PageBackCallback: the dispatcher removes lifecycle-bound callbacks
+    // on stop and re-adds them on start, in registration order. Unbound, these would stay put
+    // while PageBackCallback came back on top of them after the app returned from the background.
     val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    val backLifecycleOwner = LocalLifecycleOwner.current
     val exitFullscreenBack = remember(session) { BackStepCallback(session::onExitFullscreenBack) }
     val fullscreenPointerBack = remember(session) { BackStepCallback(session::onFullscreenPointerBack) }
     val exitScrollBack = remember(session) { BackStepCallback(session::onExitScrollBack) }
-    DisposableEffect(dispatcher, session) {
-        dispatcher?.addCallback(exitFullscreenBack) // 3
-        dispatcher?.addCallback(fullscreenPointerBack) // 2
-        dispatcher?.addCallback(exitScrollBack) // 1
+    DisposableEffect(dispatcher, backLifecycleOwner, session) {
+        dispatcher?.addCallback(backLifecycleOwner, exitFullscreenBack) // 3
+        dispatcher?.addCallback(backLifecycleOwner, fullscreenPointerBack) // 2
+        dispatcher?.addCallback(backLifecycleOwner, exitScrollBack) // 1
         onDispose {
             exitScrollBack.remove()
             fullscreenPointerBack.remove()

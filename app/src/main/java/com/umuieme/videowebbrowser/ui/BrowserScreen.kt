@@ -73,6 +73,7 @@ import com.umuieme.videowebbrowser.browser.media.MediaController
 import com.umuieme.videowebbrowser.browser.policy.AdBlockerHolder
 import com.umuieme.videowebbrowser.browser.policy.NavigationGuard
 import com.umuieme.videowebbrowser.browser.policy.NavigationPolicy
+import com.umuieme.videowebbrowser.browser.policy.ResumePolicy
 import com.umuieme.videowebbrowser.browser.policy.SitePermissions
 import com.umuieme.videowebbrowser.data.BrowserSettings
 import com.umuieme.videowebbrowser.data.NavigationMode
@@ -162,6 +163,8 @@ fun BrowserScreen(
     val pageState = remember { PageState() }
     // Bumped by "Retry" (WebView unavailable, or its renderer died) to create a new WebView.
     var creationAttempt by rememberSaveable { mutableIntStateOf(0) }
+    // Outlives each WebView of this visit, so a rebuilt one reopens where the user was.
+    val visitPosition = remember(siteUrl, openUrl) { VisitPosition() }
 
     // Per WebView: full-screen video state and the media agent's controller. Both hold
     // references tied to one WebView instance (its custom view, its frames' reply proxies).
@@ -184,7 +187,7 @@ fun BrowserScreen(
     val currentOnPageVisited by rememberUpdatedState(onPageVisited)
     val currentOnPageTitle by rememberUpdatedState(onPageTitle)
     val currentOnFavicon by rememberUpdatedState(onFavicon)
-    val pageListener = remember(pageState, pageZoom, guard) {
+    val pageListener = remember(pageState, pageZoom, guard, visitPosition) {
         object : PageListener by pageState {
             override fun onPageFinished(url: String) {
                 pageState.onPageFinished(url)
@@ -194,7 +197,10 @@ fun BrowserScreen(
             // A page that failed to load is not somewhere to resume from, nor a page visited.
             override fun onUrlChanged(url: String) {
                 pageState.onUrlChanged(url)
-                if (pageState.mainFrameError == null) currentOnPageVisited(url, guard.homeDomains, pageState.titleFor(url))
+                if (pageState.mainFrameError == null) {
+                    visitPosition.onPageVisited(url, guard.homeDomains)
+                    currentOnPageVisited(url, guard.homeDomains, pageState.titleFor(url))
+                }
             }
 
             override fun onTitle(url: String?, title: String) {
@@ -266,7 +272,7 @@ fun BrowserScreen(
         } else {
             key(webView) {
                 WebViewHost(
-                    webView, siteUrl, openUrl, pageState, fullscreen, mediaController, guard, policyUi, keyRouter,
+                    webView, siteUrl, openUrl, visitPosition, pageState, fullscreen, mediaController, guard, policyUi, keyRouter,
                     pageScripts, pageZoom, browserSettings, navigationMode, onNavigationModeChange,
                     overlay != AppOverlay.None, backCallback, onShowSites, onAllowSite,
                     pendingLoad, onPendingLoadHandled,
@@ -378,6 +384,7 @@ private fun BoxScope.WebViewHost(
     webView: WebView,
     siteUrl: String,
     openUrl: String,
+    visitPosition: VisitPosition,
     pageState: PageState,
     fullscreen: FullscreenVideoState,
     mediaController: MediaController,
@@ -476,7 +483,16 @@ private fun BoxScope.WebViewHost(
 
     // Load only when the WebView or the URL changes, not on every recomposition. Through the
     // guard, so the site's domain becomes home and this load's server redirects are trusted.
-    LaunchedEffect(webView, openUrl) { guard.loadSite(webView, openUrl, siteUrl) }
+    // A WebView rebuilt during the visit (Retry after a renderer crash, Refresh) reopens the last
+    // page of the site the user was on, with the domains the visit had reached, not [openUrl].
+    LaunchedEffect(webView, openUrl) {
+        val resumeUrl = visitPosition.url
+        if (resumeUrl == null) {
+            guard.loadSite(webView, openUrl, siteUrl)
+        } else {
+            guard.reloadSite(webView, resumeUrl, siteUrl, reached = visitPosition.homeDomains)
+        }
+    }
 
     // An address the user opened that belongs to this visit: loaded here, after the load above so
     // it wins when the WebView was just created. An error panel for the old page makes way for it.
@@ -718,6 +734,24 @@ private data class MainFrameError(val failedUrl: String, val description: String
  * WebView callbacks arrive on the main thread, so writing snapshot state here is safe.
  */
 @Stable
+/**
+ * The last page of the site this visit showed, and the visit's home domains at that moment.
+ * Only on-site pages count (the [ResumePolicy] rule), so a rebuilt WebView never makes a page the
+ * user only allowed once into "home". Plain fields: nothing draws from them.
+ */
+private class VisitPosition {
+    var url: String? = null
+        private set
+    var homeDomains: Set<String> = emptySet()
+        private set
+
+    fun onPageVisited(url: String, homeDomains: Set<String>) {
+        if (!ResumePolicy.shouldRemember(url, homeDomains)) return
+        this.url = url
+        this.homeDomains = homeDomains
+    }
+}
+
 private class PageState : PageListener {
     var progress by mutableIntStateOf(0)
     var isLoading by mutableStateOf(false)

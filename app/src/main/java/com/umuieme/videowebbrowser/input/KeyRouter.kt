@@ -1,6 +1,7 @@
 package com.umuieme.videowebbrowser.input
 
 import android.view.KeyEvent
+import androidx.compose.runtime.staticCompositionLocalOf
 
 /** Something that wants first look at key events. Returns true if it consumed the event. */
 fun interface KeyHandler {
@@ -44,3 +45,9 @@ class KeyRouter {
         return false
     }
 }
+
+/**
+ * The app's [KeyRouter] for composables deep in a screen, such as text fields, that need remote
+ * keys without every screen passing it down. Provided by AppRoot; null in previews.
+ */
+val LocalKeyRouter = staticCompositionLocalOf<KeyRouter?> { null }

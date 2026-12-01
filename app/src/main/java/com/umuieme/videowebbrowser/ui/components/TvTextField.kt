@@ -1,5 +1,6 @@
 package com.umuieme.videowebbrowser.ui.components
 
+import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,10 +18,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -29,11 +32,6 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -45,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.umuieme.videowebbrowser.R
+import com.umuieme.videowebbrowser.input.KeyHandler
+import com.umuieme.videowebbrowser.input.LocalKeyRouter
 
 /**
  * A labelled text field that behaves well with a D-pad.
@@ -58,7 +58,8 @@ import com.umuieme.videowebbrowser.R
  * @param placeholder shown while the field is empty and not focused; when focused it says
  *   "Press OK to type" instead.
  * @param focusRequester focuses the container, e.g. to focus the first field when a screen opens.
- * @param keyboardType [KeyboardType.Uri] for addresses, [KeyboardType.Text] for names.
+ * @param keyboardType [KeyboardType.Uri] for a field that only takes URLs (no space bar on most
+ *   TV keyboards), [KeyboardType.Text] for names and the address bar (which also takes searches).
  * @param imeAction the keyboard's action key: [ImeAction.Next] or [ImeAction.Go]. Some TV
  *   keyboards show "Done" regardless; [onImeAction] fires for whichever action key is pressed.
  * @param onImeAction called after the keyboard closes because its action key was pressed.
@@ -88,6 +89,7 @@ fun TvTextField(
     var containerFocused by remember { mutableStateOf(false) }
     // Ignores the "unfocused" callback the text field gets before it was ever focused.
     var textHadFocus by remember { mutableStateOf(false) }
+    var textFocused by remember { mutableStateOf(false) }
 
     fun stopEditing() {
         keyboard?.hide()
@@ -101,6 +103,39 @@ fun TvTextField(
             textFocus.requestFocus()
             keyboard?.show()
         }
+    }
+
+    // Remote keys go through MainActivity.dispatchKeyEvent and the KeyRouter (a CLAUDE.md rule), so
+    // the field registers a handler only while its text has focus. Keys typed on the on-screen
+    // keyboard never reach it: the IME gets them first, and MainActivity skips virtual-keyboard
+    // events. With the keyboard closed:
+    // - OK reopens it (down and up both consumed, so the up doesn't click anything else).
+    // - Up/Down leave the field instead of being swallowed by the text input.
+    // - Left/Right aren't handled, so they still move the text cursor.
+    val keyRouter = LocalKeyRouter.current
+    val currentKeyboard by rememberUpdatedState(keyboard)
+    DisposableEffect(keyRouter, textFocused, focusManager) {
+        if (keyRouter == null || !textFocused) return@DisposableEffect onDispose {}
+        val handler = KeyHandler { event ->
+            val down = event.action == KeyEvent.ACTION_DOWN
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_DPAD_CENTER -> {
+                    if (down) currentKeyboard?.show()
+                    true
+                }
+                KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    if (down) focusManager.moveFocus(FocusDirection.Down)
+                    true
+                }
+                KeyEvent.KEYCODE_DPAD_UP -> {
+                    if (down) focusManager.moveFocus(FocusDirection.Up)
+                    true
+                }
+                else -> false
+            }
+        }
+        keyRouter.register(handler)
+        onDispose { keyRouter.unregister(handler) }
     }
 
     // While editing with the keyboard closed, Back leaves the field instead of leaving the screen.
@@ -142,32 +177,13 @@ fun TvTextField(
                     .focusRequester(textFocus)
                     .focusProperties { canFocus = editing }
                     .onFocusChanged {
+                        textFocused = it.isFocused
                         if (it.isFocused) {
                             textHadFocus = true
                         } else if (textHadFocus) {
                             // Focus left the field (e.g. Down to the next one): stop editing.
                             textHadFocus = false
                             editing = false
-                        }
-                    }
-                    .onPreviewKeyEvent { event ->
-                        when (event.key) {
-                            // OK while the keyboard is closed: reopen it. Consume both down and up.
-                            Key.DirectionCenter -> {
-                                if (event.type == KeyEventType.KeyDown) keyboard?.show()
-                                true
-                            }
-                            // Up/Down leave the field instead of being swallowed by the text input.
-                            // Left/Right fall through so they still move the text cursor.
-                            Key.DirectionDown -> {
-                                if (event.type == KeyEventType.KeyDown) focusManager.moveFocus(FocusDirection.Down)
-                                true
-                            }
-                            Key.DirectionUp -> {
-                                if (event.type == KeyEventType.KeyDown) focusManager.moveFocus(FocusDirection.Up)
-                                true
-                            }
-                            else -> false
                         }
                     }
                     .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),

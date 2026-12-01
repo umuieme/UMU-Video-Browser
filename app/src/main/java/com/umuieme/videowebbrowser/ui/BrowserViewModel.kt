@@ -513,11 +513,14 @@ class BrowserViewModel(
         viewModelScope.launch { bookmarks.remove(id) }
     }
 
+    // Both forget lastRecorded, so the page on screen is recorded again when it next reports its URL.
     fun removeHistoryEntry(id: Long) {
+        lastRecorded = null
         viewModelScope.launch { history.remove(id) }
     }
 
     fun clearHistory() {
+        lastRecorded = null
         viewModelScope.launch { history.clear() }
     }
 
@@ -606,7 +609,10 @@ class BrowserViewModel(
         viewModelScope.launch {
             try {
                 when (kind) {
-                    ClearDataKind.History -> history.clear()
+                    ClearDataKind.History -> {
+                        lastRecorded = null
+                        history.clear()
+                    }
                     ClearDataKind.CookiesAndSiteData -> dataCleaner.clearCookiesAndSiteData()
                     ClearDataKind.Cache -> dataCleaner.clearCache()
                 }

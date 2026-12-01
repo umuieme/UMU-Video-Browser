@@ -105,13 +105,14 @@ class NavigationGuard(
     }
 
     /**
-     * Like [loadSite], but for a page of the visit already under way ("Site start page", Retry):
-     * [homeDomains] keeps the domains earlier redirects added, plus the site's and [url]'s.
-     * Resetting them would turn pages the visit already reached into "another site".
+     * Like [loadSite], but for a page of the visit already under way ("Site start page", Retry,
+     * a rebuilt WebView): home becomes [reached] (by default this guard's [homeDomains], which
+     * hold the domains earlier redirects added) plus the site's and [url]'s. Resetting them would
+     * turn pages the visit already reached into "another site".
      */
-    fun reloadSite(webView: WebView, url: String, siteUrl: String) {
+    fun reloadSite(webView: WebView, url: String, siteUrl: String, reached: Set<String> = homeDomains) {
         this.webView = webView
-        homeDomains = homeDomains + HomeDomains.initial(siteUrl, url)
+        homeDomains = reached + HomeDomains.initial(siteUrl, url)
         refreshExemptions()
         trustedLoad = TrustedLoad(isHome = true)
         webView.loadUrl(url)
