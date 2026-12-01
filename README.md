@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/logo/logo.svg" alt="Umu Video Browser logo: a TV remote D-pad around a red play button" width="420">
+</p>
+
 # Umu Video Browser
 
 A native Android TV browser built for watching videos on websites with a TV remote.
@@ -7,6 +11,18 @@ Features: smooth full-screen video, remote keys that control the player, blockin
 popups and redirects that get in the way of a video, an on-screen pointer, a scroll mode
 for dialogs and lists, an address bar with history and bookmarks. It only relies on keys every remote has (arrows, OK, Back, Play/Pause).
 The site URL is chosen at first run; nothing is hardcoded.
+
+## Screenshots
+
+Taken on the Android TV emulator (1080p) with [vimeo.com](https://vimeo.com) added as a site.
+
+| First run | Home: your sites |
+|-----------|------------------|
+| ![First-run setup: choosing pointer or D-pad mode](docs/screenshots/onboarding.jpg) | ![Home screen with the Vimeo site tile](docs/screenshots/home.jpg) |
+
+**D-pad mode on vimeo.com:** the arrows move a highlight ring between links and buttons, OK opens.
+
+![Vimeo in D-pad mode with the highlight ring on the Learn more button](docs/screenshots/dpad-mode.jpg)
 
 ## Status
 
