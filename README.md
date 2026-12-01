@@ -1,4 +1,4 @@
-# VideoWebBrowser
+# Umu Video Browser
 
 A native Android TV browser built for watching videos on websites with a TV remote.
 Kotlin + Jetpack Compose for TV, with the site rendered in a full-screen WebView.
@@ -10,7 +10,7 @@ The site URL is chosen at first run; nothing is hardcoded.
 
 ## Status
 
-All eleven milestones are done:
+All twelve milestones are done:
 
 | # | Milestone | Status |
 |---|-----------|--------|
@@ -25,6 +25,7 @@ All eleven milestones are done:
 | 9 | D-pad spatial navigation | Done |
 | 10 | Address bar, history, bookmarks | Done |
 | 11 | Settings additions and polish | Done |
+| 12 | Release build: signed R8 APK published on GitHub Releases | Done |
 
 ### Remote controls so far
 
@@ -108,12 +109,31 @@ The manual test checklist for the TV is in [docs/TESTING.md](docs/TESTING.md).
 
 ```bash
 ./gradlew assembleDebug        # APK at app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleRelease      # app-release-unsigned.apk, or app-release.apk with a keystore
 ./gradlew lint                 # report at app/build/reports/lint-results-debug.html
 ./gradlew test                 # unit tests
 ```
 
-CI (GitHub Actions) runs the same two tasks on every push to `main` and on pull requests,
-and attaches the debug APK to the run as an artifact.
+The debug build has the id `com.umuieme.videowebbrowser.debug` and the label "VideoWebBrowser
+Debug", so it can be installed next to the release build (each has its own data). Without a
+keystore the release build is unsigned; to sign it locally, copy `keystore.properties.example` to
+`keystore.properties` and fill it in (see [docs/RELEASING.md](docs/RELEASING.md)).
+
+CI (GitHub Actions) builds the debug and the unsigned release APK, runs lint and the release
+checks on every push to `main` and on pull requests, and attaches the debug APK to the run as an
+artifact. Pushing a tag such as `v1.2.3` builds a signed release and publishes it on the Releases
+page; see [docs/RELEASING.md](docs/RELEASING.md).
+
+## Install a release
+
+1. Download `UmuVideoBrowser-x.y.z.apk` and its `.sha256` from the
+   [Releases](../../releases) page.
+2. Check the download: `shasum -a 256 -c UmuVideoBrowser-x.y.z.apk.sha256`.
+3. Install it with `adb install -r UmuVideoBrowser-x.y.z.apk` (see the adb section below), or open
+   the file on the TV with a file manager or downloader app after allowing unknown sources.
+
+The release build has the id `com.umuieme.videowebbrowser`. If an older debug build with that id
+is installed, uninstall it first: it was signed with a different key, so Android won't update it.
 
 ## Install on a TV with adb
 
@@ -149,8 +169,11 @@ Accept the "Allow debugging?" prompt on the TV.
 ```bash
 adb devices                                       # the TV should be listed as "device"
 adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb shell monkey -p com.umuieme.videowebbrowser -c android.intent.category.LEANBACK_LAUNCHER 1
+adb shell monkey -p com.umuieme.videowebbrowser.debug -c android.intent.category.LEANBACK_LAUNCHER 1
 ```
+
+For the release build, install the release APK instead and launch `com.umuieme.videowebbrowser`
+(the same `monkey` command without `.debug`).
 
 Or run the `app` configuration from Android Studio with the TV selected as the device.
 

@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">VideoWebBrowser</string>
+    <string name="app_name">Umu Video Browser</string>
 
     <!-- Site address and name fields (editor and onboarding) -->
     <string name="field_press_ok_to_type">Press OK to type</string>

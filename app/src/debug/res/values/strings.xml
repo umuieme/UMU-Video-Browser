@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Overrides app_name from main so the debug build is told apart in the launcher. -->
+    <string name="app_name">Umu Video Browser Debug</string>
+</resources>

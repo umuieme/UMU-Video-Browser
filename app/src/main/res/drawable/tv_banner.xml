@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     TV banner (320x180dp), shown in the Google TV launcher row: the app mark (a play triangle in a
-    browser window, as in the launcher icon) and the text "VIDEO WEB BROWSER". Vector drawables
+    browser window, as in the launcher icon) and the text "UMU VIDEO BROWSER". Vector drawables
     can't render fonts, so the text is drawn as stroked paths. The artwork is shifted right by 16
     so it stays clear of the outer ~10% that launchers may crop or round off.
 -->
@@ -41,20 +41,20 @@
             android:fillColor="#FFFFFFFF"
             android:pathData="M50,82 L50,106 L69,94 Z" />
 
-        <!-- Line 1: VIDEO WEB -->
+        <!-- Line 1: UMU VIDEO -->
         <path
             android:strokeColor="#FFFFFFFF"
             android:strokeWidth="3"
             android:strokeLineCap="round"
             android:strokeLineJoin="round"
-            android:pathData="M104,62 L111,84 L118,62
-                M131,62 L131,84 M126,62 L136,62 M126,84 L136,84
-                M144,62 L150,62 A8,11 0 0 1 150,84 L144,84 Z
-                M178,62 L164,62 L164,84 L178,84 M164,73 L174,73
-                M191,62 A7,11 0 1 1 191,84 A7,11 0 1 1 191,62 Z
-                M224,62 L227.5,84 L231,70 L234.5,84 L238,62
-                M258,62 L244,62 L244,84 L258,84 M244,73 L254,73
-                M264,84 L264,62 L271,62 A5,5.5 0 0 1 271,73 L264,73 M271,73 L272,73 A6,5.5 0 0 1 272,84 L264,84" />
+            android:pathData="M104,62 L104,77 A7,7 0 0 0 118,77 L118,62
+                M124,84 L124,62 L132,76 L140,62 L140,84
+                M146,62 L146,77 A7,7 0 0 0 160,77 L160,62
+                M172,62 L179,84 L186,62
+                M199,62 L199,84 M194,62 L204,62 M194,84 L204,84
+                M212,62 L218,62 A8,11 0 0 1 218,84 L212,84 Z
+                M246,62 L232,62 L232,84 L246,84 M232,73 L242,73
+                M259,62 A7,11 0 1 1 259,84 A7,11 0 1 1 259,62 Z" />
 
         <!-- Line 2: BROWSER -->
         <path

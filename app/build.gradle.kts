@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -5,6 +7,47 @@ plugins {
     // the DAO and database implementations from the annotated interfaces.
     alias(libs.plugins.ksp)
     alias(libs.plugins.room3)
+}
+
+// Version for this build. release.yml passes both from the git tag; local builds use the defaults.
+val vwbVersionName: String = providers.gradleProperty("vwb.versionName").getOrElse("0.1.0")
+val vwbVersionCode: Int = providers.gradleProperty("vwb.versionCode").map { raw ->
+    raw.toIntOrNull()?.takeIf { it > 0 }
+        ?: throw GradleException("vwb.versionCode must be a positive integer, was '$raw'")
+}.getOrElse(1)
+
+// Release signing values as [storeFile, storePassword, keyAlias, keyPassword], or null if a source
+// is missing any of them. All reads go through `providers` so the configuration cache tracks them.
+fun signingFromEnvironment(): List<String>? {
+    val names = listOf("VWB_KEYSTORE_FILE", "VWB_KEYSTORE_PASSWORD", "VWB_KEY_ALIAS", "VWB_KEY_PASSWORD")
+    val values = names.mapNotNull { providers.environmentVariable(it).orNull?.takeIf { v -> v.isNotBlank() } }
+    return values.takeIf { it.size == names.size }
+}
+
+fun signingFromPropertiesFile(): List<String>? {
+    val file = rootProject.layout.projectDirectory.file("keystore.properties")
+    val text = providers.fileContents(file).asText.orNull ?: return null
+    val props = Properties().apply { load(text.reader()) }
+    val keys = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+    val values = keys.mapNotNull { props.getProperty(it)?.takeIf { v -> v.isNotBlank() } }
+    if (values.size != keys.size) return null
+    // A relative storeFile is resolved against the repo root.
+    val storePath = rootProject.projectDir.resolve(values[0]).path
+    return listOf(storePath) + values.drop(1)
+}
+
+// Environment wins (CI), then keystore.properties (local). A half-filled source counts as missing
+// and is never mixed with the other. With neither, assembleRelease still builds, unsigned.
+val releaseSigning: List<String>? = signingFromEnvironment() ?: signingFromPropertiesFile()
+
+if (releaseSigning == null && providers.gradleProperty("vwb.requireReleaseSigning").orNull == "true") {
+    val missingEnv = listOf("VWB_KEYSTORE_FILE", "VWB_KEYSTORE_PASSWORD", "VWB_KEY_ALIAS", "VWB_KEY_PASSWORD")
+        .filter { providers.environmentVariable(it).orNull.isNullOrBlank() }
+    throw GradleException(
+        "Release signing is required but incomplete. Missing environment variables: " +
+            "${missingEnv.joinToString()}; or fill storeFile, storePassword, keyAlias, " +
+            "keyPassword in keystore.properties.",
+    )
 }
 
 android {
@@ -19,14 +62,32 @@ android {
         // Deliberately below compileSdk: targetSdk 36+ turns on predictive back, which stops
         // KEYCODE_BACK reaching dispatchKeyEvent. See CLAUDE.md > Decisions.
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = vwbVersionCode
+        versionName = vwbVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        releaseSigning?.let { (storePath, storePass, alias, keyPass) ->
+            create("release") {
+                storeFile = file(storePath)
+                storePassword = storePass
+                keyAlias = alias
+                keyPassword = keyPass
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            // Lets a debug build sit next to the release on the same device, with its own data.
+            applicationIdSuffix = ".debug"
+            // Shown in Settings > About so the two builds can be told apart.
+            versionNameSuffix = "-debug"
+        }
         release {
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")

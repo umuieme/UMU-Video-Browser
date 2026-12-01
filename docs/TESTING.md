@@ -7,8 +7,9 @@ covers what only a real TV and remote can verify.
 ## Setup
 
 - Install the debug build from Android Studio, or with `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
-- Package name: `com.umuieme.videowebbrowser`.
-- Reset to first-run state: `adb shell pm clear com.umuieme.videowebbrowser`.
+- Package names: release `com.umuieme.videowebbrowser`, debug `com.umuieme.videowebbrowser.debug`.
+  Commands in the older sections use the release id; add `.debug` when testing a debug build.
+- Reset to first-run state: `adb shell pm clear com.umuieme.videowebbrowser` (add `.debug` for debug).
 - Logcat (debug builds): `adb logcat -s VWB-Calibration`, or in Android Studio `package:mine tag:VWB-Calibration`.
 
 ---
@@ -451,7 +452,7 @@ it loads, or any site with keyboard-navigable tiles).
 
 | # | Steps | Expected result |
 |---|-------|-----------------|
-| 7.40 | Google TV home → Apps (and the favourites row). | The new banner (play mark + "VIDEO WEB BROWSER") is shown sharp, nothing cut off at the edges. |
+| 7.40 | Google TV home → Apps (and the favourites row). | The new banner (play mark + "UMU VIDEO BROWSER") is shown sharp, nothing cut off at the edges. |
 | 7.41 | Settings → Apps → See all apps. | The new round/adaptive icon is shown, not the Android robot. |
 
 ## Milestone 8: Onboarding, sites and home screen
@@ -789,3 +790,20 @@ The search engine for new installs and installs that never chose one is **DuckDu
 |---|-------|-----------------|
 | 11.26 | Install this build over the Milestone 10 build (no `pm clear`). | Same sites, history, bookmarks and theme. Default navigation mode matches the old "D-pad by default"; the search engine is DuckDuckGo; ad blocking on; force dark off. |
 | 11.27 | `adb shell bmgr backupnow com.umuieme.videowebbrowser`, then uninstall, reinstall and `adb shell bmgr restore` (optional, needs a Google account on the TV). | Sites, history, bookmarks, favicons and settings return; you are signed out of sites (WebView data is not backed up). |
+
+## Milestone 12: Release build
+
+Notes: needs the four GitHub secrets from [docs/RELEASING.md](RELEASING.md).
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 12.1 | Add the four secrets, push tag `v0.2.0` (or the first real version). | The Release workflow passes; the Releases page has `v0.2.0` with generated notes, `UmuVideoBrowser-0.2.0.apk` and its `.sha256`. |
+| 12.2 | Delete one secret (or use a fork without them) and run the workflow from Actions. | The run fails at the secret check, naming the missing secret; nothing is published. Restore it and Re-run all jobs: passes. |
+| 12.3 | `shasum -a 256 -c` the downloaded `.sha256`; `apksigner verify --print-certs` the APK. | Checksum OK; the certificate is your release key, not "Android Debug". |
+| 12.4 | Uninstall the old debug-signed `com.umuieme.videowebbrowser` from the TV, `adb install` the release APK. | Installs; the launcher shows the banner and "Umu Video Browser"; onboarding runs. |
+| 12.5 | Settings > About. | Version `0.2.0` (no `-debug`). |
+| 12.6 | Release build smoke test: add a video site, play a video full screen, Play/Pause, Left/Right seek, Back leaves full screen. | All work as in the debug build (proves R8 kept the media bridge). |
+| 12.7 | Release build: pointer, hold OK through D-pad and scroll modes, hold Back menu, address bar search, a blocked pop-up toast, ad blocking on a site with ads. | Same behaviour as the debug build; no crash. |
+| 12.8 | Install a debug build from Android Studio. | Appears next to the release as "Umu Video Browser Debug", with its own empty data; the release keeps its sites. |
+| 12.9 | Tag `v0.2.1`, install it with `adb install -r` over 12.4. | Upgrade succeeds; sites, history, bookmarks and settings are kept. |
+| 12.10 | `adb install -r` the older `v0.2.0` APK over `v0.2.1`. | Refused as a downgrade (`INSTALL_FAILED_VERSION_DOWNGRADE`). |
