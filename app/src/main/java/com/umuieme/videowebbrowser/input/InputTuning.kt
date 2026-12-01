@@ -122,6 +122,20 @@ object InputTuning {
     /** Duration of the ring pulse drawn on click. */
     const val CLICK_PULSE_MS = 300
 
-    /** How long the "menu coming" hint stays after a long Back press. */
-    const val MENU_HINT_VISIBLE_MS = 2_500L
+    // --- D-pad spatial navigation (SpatialNavigator, SpatialStepQueue, SpatialNavDriver) ---
+
+    /**
+     * An item whose rect isn't inside the viewport inset by this fraction on every side makes the
+     * page scroll it into view, so the ring never rests against the screen edge.
+     */
+    const val SPATIAL_REVEAL_MARGIN_FRACTION = 0.1f
+
+    /** An item with less than this many CSS px visible (either way) can't be tapped; OK shows the ring instead. */
+    const val SPATIAL_MIN_VISIBLE_PX = 4f
+
+    /** Minimum time between steps of a held arrow, so a busy page isn't asked faster than it can answer. */
+    const val SPATIAL_REPEAT_INTERVAL_MS = 90L
+
+    /** A step whose script hasn't answered after this long is dropped, so one stuck page can't freeze the arrows. */
+    const val SPATIAL_SCRIPT_TIMEOUT_MS = 400L
 }

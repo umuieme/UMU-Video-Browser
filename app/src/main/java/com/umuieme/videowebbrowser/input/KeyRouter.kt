@@ -1,6 +1,7 @@
 package com.umuieme.videowebbrowser.input
 
 import android.view.KeyEvent
+import androidx.compose.runtime.staticCompositionLocalOf
 
 /** Something that wants first look at key events. Returns true if it consumed the event. */
 fun interface KeyHandler {
@@ -14,9 +15,10 @@ fun interface KeyHandler {
  * screens and a screen that isn't shown can never steal keys.
  *
  * Handlers form a stack: the most recently registered one is asked first. That covers the
- * brief overlap while one screen leaves and another arrives, and lets an overlay (the app
- * menu, Milestone 7) sit on top of the browser later. Back never comes through here:
- * MainActivity handles it before the router (hold Back = menu, short press = Back chain).
+ * brief overlap while one screen leaves and another arrives. The app menu and Settings don't
+ * register a handler: while one is open the browser's handler leaves composition, so arrows and
+ * OK fall through to normal Compose focus. Back never comes through here: MainActivity handles
+ * it before the router (hold Back = menu, short press = Back chain).
  *
  * Main thread only, like all key dispatch.
  */
@@ -43,3 +45,9 @@ class KeyRouter {
         return false
     }
 }
+
+/**
+ * The app's [KeyRouter] for composables deep in a screen, such as text fields, that need remote
+ * keys without every screen passing it down. Provided by AppRoot; null in previews.
+ */
+val LocalKeyRouter = staticCompositionLocalOf<KeyRouter?> { null }

@@ -13,28 +13,9 @@ function vwbLocateScrollTarget(args) {
   var w = window.innerWidth, h = window.innerHeight;
   var dx = args.dx, dy = args.dy;
 
-  function scrollableStyle(value) {
-    return value === 'auto' || value === 'scroll' || value === 'overlay';
-  }
-
   // Can this element scroll further in the gesture's direction?
   function canScroll(el) {
-    var style = getComputedStyle(el);
-    if (dy !== 0 && scrollableStyle(style.overflowY) && el.scrollHeight > el.clientHeight + 1) {
-      if (dy > 0 ? el.scrollTop + el.clientHeight < el.scrollHeight - 1 : el.scrollTop > 0) return true;
-    }
-    if (dx !== 0 && scrollableStyle(style.overflowX) && el.scrollWidth > el.clientWidth + 1) {
-      // Math.abs: in right-to-left layouts scrollLeft runs from 0 down to negative values.
-      var left = Math.abs(el.scrollLeft);
-      if (dx > 0 ? left + el.clientWidth < el.scrollWidth - 1 : left > 0) return true;
-    }
-    return false;
-  }
-
-  function parentOf(el) {
-    if (el.parentElement) return el.parentElement;
-    var root = el.getRootNode && el.getRootNode();
-    return root && root.host ? root.host : null; // step out of a shadow DOM
+    return vwbCanScroll(el, dx, dy);
   }
 
   function result(kind, x, y) {
@@ -47,7 +28,7 @@ function vwbLocateScrollTarget(args) {
   var hit = document.elementFromPoint(px, py);
   if (hit) {
     if (hit.tagName === 'IFRAME' || hit.tagName === 'FRAME') return result('point', px, py);
-    for (var el = hit; el && el !== document.body && el !== document.documentElement; el = parentOf(el)) {
+    for (var el = hit; el && el !== document.body && el !== document.documentElement; el = vwbParentOf(el)) {
       if (canScroll(el)) return result('point', px, py);
     }
   }

@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -31,6 +32,8 @@ import com.umuieme.videowebbrowser.browser.media.MediaRoute
 import com.umuieme.videowebbrowser.browser.media.MediaRouter
 import com.umuieme.videowebbrowser.browser.media.NativeMediaKeyFallback
 import com.umuieme.videowebbrowser.browser.scroll.ScrollTarget
+import com.umuieme.videowebbrowser.browser.spatial.SpatialNavDriver
+import com.umuieme.videowebbrowser.data.NavigationMode
 import com.umuieme.videowebbrowser.input.Direction
 import com.umuieme.videowebbrowser.input.Edge
 import com.umuieme.videowebbrowser.input.InputCommand
@@ -54,6 +57,7 @@ import com.umuieme.videowebbrowser.ui.video.OsdState
 import com.umuieme.videowebbrowser.ui.video.osdEventFor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
@@ -62,12 +66,17 @@ private const val SCROLL_TAG = "VWB-Scroll"
 
 /**
  * Remote control for the browser screen while the page is shown: takes keys from [keyRouter],
- * runs the input state machine, moves and draws the pointer, injects clicks/hover/scrolling,
- * sends media commands, and owns the mode-specific steps of the Back chain.
+ * runs the input state machine, moves and draws the pointer (Pointer mode) or drives the
+ * highlight ring (D-pad mode, see [SpatialNavDriver]), injects clicks/hover/scrolling, sends
+ * media commands, and owns the mode-specific steps of the Back chain.
  *
  * The injection target is the full-screen video view while one is showing, otherwise
  * [webView]. Leaving composition unregisters the key handler and the Back callbacks, so other
  * screens keep normal focus navigation.
+ *
+ * @param dpadMode true for D-pad navigation, false for the pointer; follows the site's mode.
+ * @param onNavigationModeChange the user switched mode with the remote (hold OK in D-pad mode);
+ *   the caller stores it for the site.
  */
 @Composable
 fun RemoteInputLayer(
@@ -78,13 +87,17 @@ fun RemoteInputLayer(
     state: PointerState,
     keyRouter: KeyRouter,
     pageScripts: PageScripts,
+    dpadMode: Boolean,
+    onNavigationModeChange: (NavigationMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
+    // Read through the State, so the long-lived session always calls the latest callback.
+    val currentOnNavigationModeChange by rememberUpdatedState(onNavigationModeChange)
     val session = remember(state, mediaController) {
         InputSession(
             state, RemoteInputController(), InputInjector(), mediaController, osd, fullscreen, scope, webView,
-            pageScripts,
+            pageScripts, onNavigationModeChange = { currentOnNavigationModeChange(it) },
         )
     }
     val fullscreenView = fullscreen.current?.view
@@ -98,27 +111,40 @@ fun RemoteInputLayer(
         onDispose {
             keyRouter.unregister(session)
             session.resetInput()
+            session.spatial.release()
             session.injector.release()
         }
     }
 
+    // D-pad mode follows the setting (also applies the saved value when this layer first appears).
+    LaunchedEffect(dpadMode, session) { session.setDPadMode(dpadMode) }
+
     // Input mode follows full screen: entering switches to video control, leaving (by any
-    // path: Back, the player's button, page navigation) returns to the pointer.
+    // path: Back, the player's button, page navigation) returns to the base mode (pointer or D-pad).
     val isFullscreen = fullscreenView != null
+
+    // A new page document has no ring, so D-pad mode is no longer on a player.
+    LaunchedEffect(session) {
+        mediaController.documents.drop(1).collect { session.spatial.onNewDocument() }
+    }
     LaunchedEffect(isFullscreen, session) { session.onFullscreenChanged(isFullscreen) }
 
     // Back chain steps 1–3 (see BackStepCallback for how the dispatcher orders them). Added in
     // one effect, lowest priority first, so they are always (re-)added together and keep their
     // order even when this layer leaves and re-enters composition. All of them are added after
     // MainActivity's PageBackCallback, so each one, while enabled, wins over popup/history/exit.
+    // Tied to the lifecycle like PageBackCallback: the dispatcher removes lifecycle-bound callbacks
+    // on stop and re-adds them on start, in registration order. Unbound, these would stay put
+    // while PageBackCallback came back on top of them after the app returned from the background.
     val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    val backLifecycleOwner = LocalLifecycleOwner.current
     val exitFullscreenBack = remember(session) { BackStepCallback(session::onExitFullscreenBack) }
     val fullscreenPointerBack = remember(session) { BackStepCallback(session::onFullscreenPointerBack) }
     val exitScrollBack = remember(session) { BackStepCallback(session::onExitScrollBack) }
-    DisposableEffect(dispatcher, session) {
-        dispatcher?.addCallback(exitFullscreenBack) // 3
-        dispatcher?.addCallback(fullscreenPointerBack) // 2
-        dispatcher?.addCallback(exitScrollBack) // 1
+    DisposableEffect(dispatcher, backLifecycleOwner, session) {
+        dispatcher?.addCallback(backLifecycleOwner, exitFullscreenBack) // 3
+        dispatcher?.addCallback(backLifecycleOwner, fullscreenPointerBack) // 2
+        dispatcher?.addCallback(backLifecycleOwner, exitScrollBack) // 1
         onDispose {
             exitScrollBack.remove()
             fullscreenPointerBack.remove()
@@ -203,9 +229,13 @@ private class InputSession(
     private val scope: CoroutineScope,
     private val webView: WebView,
     private val scripts: PageScripts,
+    private val onNavigationModeChange: (NavigationMode) -> Unit,
 ) : KeyHandler {
 
     var density = 1f
+
+    /** D-pad mode's page side: the highlight ring, its moves and taps. */
+    val spatial = SpatialNavDriver(webView, injector, scripts, scope)
 
     private val router = MediaRouter(media, NativeMediaKeyFallback { injector.target })
 
@@ -214,6 +244,14 @@ private class InputSession(
      * Their repeats and UP must go the same way, or the page sees a DOWN without an UP.
      */
     private val passedThrough = HashSet<Int>()
+
+    /**
+     * True from hold OK in D-pad mode until the pointer has been put at the highlighted item.
+     * The controller emits [InputCommand.PointerModeChosen] and then [InputCommand.ModeChanged]
+     * (Pointer); the second one must not reveal the pointer at its old spot before the ring's
+     * centre arrives from the page.
+     */
+    private var awaitingRingCentre = false
 
     /** Mirrors controller.nextDeadlineMs as Compose state so the timer effect restarts on change. */
     var deadline by mutableStateOf<Long?>(null)
@@ -272,6 +310,13 @@ private class InputSession(
         passedThrough.clear()
     }
 
+    fun setDPadMode(enabled: Boolean) {
+        apply(controller.setDPadMode(enabled))
+        // Also when nothing changed here: this layer is created anew after the menu, and a ring
+        // left on the page by the D-pad mode the site just left must go.
+        if (!enabled) spatial.clear()
+    }
+
     fun onFullscreenChanged(showing: Boolean) {
         apply(if (showing) controller.enterFullscreen() else controller.exitFullscreen())
     }
@@ -286,7 +331,7 @@ private class InputSession(
         apply(controller.fullscreenPointerBack())
     }
 
-    /** Exiting triggers onFullscreenChanged(false) on the next composition: back to pointer mode. */
+    /** Exiting triggers onFullscreenChanged(false) on the next composition: back to the base mode (pointer or D-pad). */
     fun onExitFullscreenBack() {
         fullscreen.exitByUser()
     }
@@ -347,7 +392,13 @@ private class InputSession(
             when (command) {
                 is InputCommand.DirectionsChanged -> onDirectionsChanged(command)
                 InputCommand.Click -> onClick()
-                is InputCommand.ModeChanged -> reveal()
+                is InputCommand.ModeChanged -> onModeChanged(command.mode)
+                is InputCommand.SpatialMove -> onSpatialMove(command.direction, command.isRepeat)
+                InputCommand.SpatialActivate -> onSpatialActivate()
+                InputCommand.PointerModeChosen -> onPointerModeChosen()
+                // Hold OK in scroll mode: back to D-pad, remembered for the site. The ModeChanged that
+                // follows hides the pointer and starts the ring from where the pointer was.
+                InputCommand.DPadModeChosen -> onNavigationModeChange(NavigationMode.DPad)
                 is InputCommand.ScrollGestureStarted -> startScrollGesture(command.held)
                 is InputCommand.Media -> if (!onMedia(command.action)) passThrough = true
                 is InputCommand.PointerVisibility -> if (command.visible) showPointerOverVideo() else hidePointer()
@@ -358,7 +409,84 @@ private class InputSession(
         // Kept in sync on every path (also when full screen starts while scrolling).
         state.scrollMode = controller.mode == InputMode.Scroll
         if (controller.mode != InputMode.Scroll) abandonScrollGesture()
+        if (controller.mode == InputMode.DPad && state.visible) hidePointer()
         return passThrough
+    }
+
+    /** The D-pad hides the pointer (the ring is its cursor); the other modes show it. */
+    private fun onModeChanged(mode: InputMode) {
+        if (mode != InputMode.DPad) {
+            if (!awaitingRingCentre) reveal()
+            return
+        }
+        // The first ring press starts from where the pointer was, if it was ever used; a pointer
+        // still resting at its initial screen centre says nothing, so the driver keeps top-left.
+        state.bounds?.takeIf { state.activityCount > 0 }?.let { bounds ->
+            if (bounds.width > 0f && bounds.height > 0f) {
+                spatial.setAnchor(state.position.x / bounds.width, state.position.y / bounds.height)
+            }
+        }
+    }
+
+    /**
+     * Hold OK in D-pad mode: the pointer takes over at the highlighted item (if one is visible),
+     * the ring goes, and the site remembers the pointer.
+     */
+    private fun onPointerModeChosen() {
+        awaitingRingCentre = true
+        spatial.currentCentre { centre ->
+            val bounds = state.bounds
+            if (centre != null && bounds != null) {
+                state.position = Vec2(centre.fx * bounds.width, centre.fy * bounds.height)
+            }
+            awaitingRingCentre = false
+            reveal()
+        }
+        // A page script that never answers must not leave the pointer hidden.
+        scope.launch {
+            delay(InputTuning.SPATIAL_SCRIPT_TIMEOUT_MS.milliseconds)
+            if (awaitingRingCentre) {
+                awaitingRingCentre = false
+                reveal()
+            }
+        }
+        spatial.clear()
+        onNavigationModeChange(NavigationMode.Pointer)
+    }
+
+    // --- D-pad mode on a player ---
+
+    /**
+     * True when the ring is on a large video or iframe player (a player page, a big inline player)
+     * and the media agent knows a video. The player's own buttons can't be highlighted (they live
+     * inside a cross-origin iframe), so OK and Left/Right control the video directly, like in
+     * full screen. Before the video is known (it hasn't started yet), OK still taps the player's
+     * centre, which is the user gesture that starts it.
+     */
+    private val controlsPlayer: Boolean
+        get() = spatial.onPlayer && media.activeVideo.value != null
+
+    /** When the last seek from a held Left/Right on a player was sent; repeats are paced like full screen. */
+    private var lastPlayerSeekMs = 0L
+
+    private fun onSpatialMove(direction: Direction, isRepeat: Boolean) {
+        val seekSign = when (direction) {
+            Direction.Left -> -1
+            Direction.Right -> 1
+            else -> 0
+        }
+        if (seekSign == 0 || !controlsPlayer) {
+            spatial.move(direction, isRepeat)
+            return
+        }
+        val now = SystemClock.uptimeMillis()
+        if (isRepeat && now - lastPlayerSeekMs < InputTuning.SEEK_REPEAT_INTERVAL_MS) return
+        lastPlayerSeekMs = now
+        onMedia(MediaAction.SeekBy(seekSign * InputTuning.SEEK_STEP_SEC))
+    }
+
+    private fun onSpatialActivate() {
+        if (controlsPlayer) onMedia(MediaAction.TogglePlay) else spatial.activate()
     }
 
     /** Returns false when nothing handled the action (the key should pass through). */

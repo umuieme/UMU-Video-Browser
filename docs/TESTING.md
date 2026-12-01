@@ -7,8 +7,9 @@ covers what only a real TV and remote can verify.
 ## Setup
 
 - Install the debug build from Android Studio, or with `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
-- Package name: `com.umuieme.videowebbrowser`.
-- Reset to first-run state: `adb shell pm clear com.umuieme.videowebbrowser`.
+- Package names: release `com.umuieme.videowebbrowser`, debug `com.umuieme.videowebbrowser.debug`.
+  Commands in the older sections use the release id; add `.debug` when testing a debug build.
+- Reset to first-run state: `adb shell pm clear com.umuieme.videowebbrowser` (add `.debug` for debug).
 - Logcat (debug builds): `adb logcat -s VWB-Calibration`, or in Android Studio `package:mine tag:VWB-Calibration`.
 
 ---
@@ -26,24 +27,24 @@ covers what only a real TV and remote can verify.
 
 | # | Steps | Expected result |
 |---|-------|-----------------|
-| 2.1 | `pm clear`, then launch the app. | "Choose your website" screen. The URL box has a highlighted border and shows "Press OK to type". The keyboard is **not** open. |
-| 2.2 | From 2.1, press Down, then Up. | Focus moves to "Open", then back to the URL box. The keyboard never opens by itself. |
-| 2.3 | With the URL box focused, press OK. | The on-screen keyboard opens with a URL layout. |
-| 2.4 | Type `example.com` and press the keyboard's Go/Done key. | The keyboard closes and the site opens full screen. |
-| 2.5 | During 2.4, watch the top of the screen. | A thin coloured progress bar appears while the page loads, then disappears. Background stays black (no white flash). |
-| 2.6 | While typing, press Back once, then Back again. | First Back closes the keyboard (text kept). Second Back leaves the field; the box stays highlighted. |
-| 2.7 | While typing with the keyboard closed (after one Back), press OK. | The keyboard reopens. |
-| 2.8 | Type a URL, press Back to close the keyboard, press Down and then OK on "Open". | The site opens. |
+| 2.1 | `pm clear`, then launch the app. | "Choose your website" screen. The URL box has a highlighted border and shows "Press OK to type". The keyboard is **not** open. *Superseded by 8.1-8.10 (first run is now onboarding).* |
+| 2.2 | From 2.1, press Down, then Up. | Focus moves to "Open", then back to the URL box. The keyboard never opens by itself. *Superseded by 8.1-8.10.* |
+| 2.3 | With the URL box focused, press OK. | The on-screen keyboard opens with a URL layout. *Superseded by 8.5.* |
+| 2.4 | Type `example.com` and press the keyboard's Go/Done key. | The keyboard closes and the site opens full screen. *Superseded by 8.7.* |
+| 2.5 | During 2.4, watch the top of the screen. | A thin coloured progress bar appears while the page loads, then disappears. Background stays black (no white flash). *Superseded by 8.7.* |
+| 2.6 | While typing, press Back once, then Back again. | First Back closes the keyboard (text kept). Second Back leaves the field; the box stays highlighted. *Superseded by 8.5.* |
+| 2.7 | While typing with the keyboard closed (after one Back), press OK. | The keyboard reopens. *Superseded by 8.5.* |
+| 2.8 | Type a URL, press Back to close the keyboard, press Down and then OK on "Open". | The site opens. *Superseded by 8.7.* |
 
 ### Invalid input
 
 | # | Steps | Expected result |
 |---|-------|-----------------|
-| 2.9 | Leave the box empty and press "Open". | Red message: "Enter a website address." |
-| 2.10 | Enter `youtube` and submit. | "That doesn't look like a website address…" |
-| 2.11 | Enter `ftp://example.com` and submit. | "Only http and https addresses are supported." |
-| 2.12 | After any error, type one more character. | The error disappears. |
-| 2.13 | Enter `  example.com  ` (spaces around it) and submit. | Accepted and opens `https://example.com`. |
+| 2.9 | Leave the box empty and press "Open". | Red message: "Enter a website address." *Superseded by 8.6.* |
+| 2.10 | Enter `youtube` and submit. | "That doesn't look like a website address…" *Superseded by 8.6.* |
+| 2.11 | Enter `ftp://example.com` and submit. | "Only http and https addresses are supported." *Superseded by 8.6.* |
+| 2.12 | After any error, type one more character. | The error disappears. *Superseded by 8.6.* |
+| 2.13 | Enter `  example.com  ` (spaces around it) and submit. | Accepted and opens `https://example.com`. *Superseded by 8.7.* |
 
 ### Relaunch and lifecycle
 
@@ -62,10 +63,10 @@ covers what only a real TV and remote can verify.
 | 2.19 | Turn Wi-Fi back on and press Retry. | The page loads normally. |
 | 2.20 | `pm clear`, set up `https://nothing.invalid`. | The error panel appears (`net::ERR_NAME_NOT_RESOLVED`). |
 | 2.20a | On that error panel, press Right. | Focus moves from Retry to "Change site". |
-| 2.20b | Press OK on "Change site". | The setup screen opens with `https://nothing.invalid` already in the field. |
-| 2.20c | Press Back on that setup screen (keyboard closed, not editing). | Returns to the browser, which tries the saved URL again (error panel again). |
-| 2.20d | Open "Change site" again, enter a working URL and press Open. Then force-stop and relaunch. | The new site loads, and it is still the one opened after the relaunch. |
-| 2.20e | Open "Change site", press OK on the field, press Back once, then Back again. | The first Back closes the keyboard / stops editing; the second returns to the browser. |
+| 2.20b | Press OK on "Change site". | The setup screen opens with `https://nothing.invalid` already in the field. *Superseded by 8.30-8.34 (Change site is now Home and the site editor).* |
+| 2.20c | Press Back on that setup screen (keyboard closed, not editing). | Returns to the browser, which tries the saved URL again (error panel again). *Superseded by 8.30-8.34.* |
+| 2.20d | Open "Change site" again, enter a working URL and press Open. Then force-stop and relaunch. | The new site loads, and it is still the one opened after the relaunch. *Superseded by 8.30-8.34.* |
+| 2.20e | Open "Change site", press OK on the field, press Back once, then Back again. | The first Back closes the keyboard / stops editing; the second returns to the browser. *Superseded by 8.30-8.34.* |
 | 2.20f | Change site to `https://expired.badssl.com`. | "Couldn't load this page" with "…certificate isn't valid for the TV's current date…"; no black screen, and the page is never shown. |
 | 2.20g | Change site to `https://untrusted-root.badssl.com`. | Error panel with "…certificate isn't trusted…". |
 | 2.21 | (Optional, emulator only) Disable "Android System WebView" and launch. | "Web browser component unavailable" with Retry; no crash. |
@@ -75,9 +76,9 @@ covers what only a real TV and remote can verify.
 | # | Steps | Expected result |
 |---|-------|-----------------|
 | 2.22 | Open a link on the site, then press Back. | Returns to the previous page. |
-| 2.23 | On the first page, press Back once. | Toast: "Press Back again to exit". The app stays open. |
-| 2.24 | Press Back twice within 2 seconds. | The app exits. |
-| 2.25 | Press Back once, wait more than 2 seconds, press Back once. | Toast shown again; the app does not exit. |
+| 2.23 | On the first page, press Back once. | Toast: "Press Back again to exit". The app stays open. *Superseded by 8.16 (exit is now a double Back on Home).* |
+| 2.24 | Press Back twice within 2 seconds. | The app exits. *Superseded by 8.16.* |
+| 2.25 | Press Back once, wait more than 2 seconds, press Back once. | Toast shown again; the app does not exit. *Superseded by 8.16.* |
 
 ### Calibration log (debug build)
 
@@ -346,24 +347,481 @@ scroll mode → pointer over full-screen video → full screen → site popup �
 
 | # | Steps | Expected result |
 |---|-------|-----------------|
-| 6.16 | Open the Bootstrap demo modal. Enter scroll mode. Press Back four times slowly, starting on a page you navigated to from another page. | 1st: scroll mode ends (modal stays). 2nd: the modal closes (its close button). 3rd: the previous page. 4th (on the first page): "Press Back again to exit". |
+| 6.16 | Open the Bootstrap demo modal. Enter scroll mode. Press Back four times slowly, starting on a page you navigated to from another page. | 1st: scroll mode ends (modal stays). 2nd: the modal closes (its close button). 3rd: the previous page. 4th (on the first page): "Press Back again to exit". *4th press: no history now goes Home (8.19).* |
 | 6.17 | In full screen video with the pointer shown (Up), press Back three times. | 1st: pointer hides (video control). 2nd: full screen closes. 3rd: normal page Back (popup / history). |
 | 6.18 | On the w3schools modal page, open the modal and press Back. | The modal closes (× button); the page does not navigate. |
 | 6.19 | Open a popup that has no close button and only closes with Escape; press Back. | The popup closes (native Escape). |
 | 6.20 | Find a popup that ignores Back completely (fake close button, or no reaction to Escape). Press Back, then Back again within 2 seconds. | 1st: nothing visible happens (the attempt failed). 2nd: the page goes back in history (or the exit toast on the first page). Back never stays stuck on the popup. |
 | 6.21 | Same popup, press Back, wait more than 3 seconds, press Back. | The second press tries closing again (a slow second press counts as a new attempt). A quick third press then goes back. |
 | 6.22 | On a page with no popup, press Back. | History back immediately (no visible delay). |
-| 6.23 | On the first page, press Back twice within 2 s. | Exit, as in 2.24. |
+| 6.23 | On the first page, press Back twice within 2 s. | Exit, as in 2.24. *Superseded by 8.16.* |
 | 6.24 | With the "leave site" dialog open (5.8), press Back. | The dialog closes as Block (it is above the whole chain). |
-| 6.25 | On a load error panel (2.18), press Back. | History back if there is a previous page, otherwise the exit toast. |
+| 6.25 | On a load error panel (2.18), press Back. | History back if there is a previous page, otherwise the exit toast. *Superseded by 8.19, 8.29 (no history goes to Home).* |
 | 6.26 | Open a text field's keyboard (3.14), press Back. | The keyboard closes; the page does not go back. |
 
 ### Hold Back
 
 | # | Steps | Expected result |
 |---|-------|-----------------|
-| 6.27 | On a page, hold Back for about a second. | "Menu coming in Milestone 7" appears in the centre while Back is still held, then fades after about 2.5 s. The page does **not** go back, and no popup is closed. |
-| 6.28 | While the hint is showing, press arrows and OK. | The pointer moves and clicks normally (the hint never takes focus). |
-| 6.29 | Hold Back on the setup screen (`pm clear` first). | The same hint; the app does not exit. |
-| 6.30 | Hold Back for 5 seconds. | The hint appears once; releasing does nothing else. |
-| 6.31 | Tap Back quickly several times on a page with history. | Each tap is one normal Back (no hint). |
+| 6.27 | On a page, hold Back for about a second. | The app menu opens while Back is still held (see 7.1). The page does **not** go back, and no popup is closed. |
+| 6.28 | With the menu open, press arrows and OK. | They move focus in the menu (7.2), not the pointer. |
+| 6.29 | Hold Back on the setup screen (`pm clear` first). | Nothing happens; the app does not exit (see 7.10). *Superseded by 8.1 (hold Back on onboarding).* |
+| 6.30 | Hold Back for 5 seconds. | The menu opens once; releasing does nothing else. |
+| 6.31 | Tap Back quickly several times on a page with history. | Each tap is one normal Back (no menu). |
+
+## Milestone 7: Menu, Settings, zoom, desktop site, D-pad mode, icon and banner
+
+Notes: use the physical remote. Hold Back = about one second. Cases covered by UI tests are
+marked (UI); still run them once on the TV for feel.
+
+UI tests: `app/src/androidTest/.../MenuAndSettingsTest.kt` (8 tests, fixtures in
+`app/src/androidTest/assets/fixtures`). They check behaviour, not looks. Not covered by them, so
+check by eye on the TV: the pointer actually disappearing in D-pad mode (7.24), that Back is not
+sent to the page, panel layout and focus highlight, scrolling feel, video behind the menu, real
+sites. Injected test keys always arrive with the virtual keyboard's device id, so the D-pad test
+hands its keys directly to the Activity; only the physical remote proves the real device path.
+
+### Menu
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 7.1 | On a page, hold Back about a second. (UI) | A menu panel slides in on the right while Back is still held; the page stays visible on the left. "Reload" is highlighted. The page doesn't go back. *Superseded by 10.1: the menu has more rows and Refresh is highlighted.* |
+| 7.2 | Press Down/Up through the menu, then Left and Right. | Focus moves through Reload, Home page, Zoom, Desktop site, D-pad mode, Settings. Left/Right only move inside the zoom row; focus never leaves the panel and the pointer doesn't appear. *Superseded by 10.2 (new rows, new order).* |
+| 7.3 | Press Back. (UI) | The menu closes; the pointer works as before at the same position. |
+| 7.4 | Open the menu, hold Back again. (UI) | The menu closes. |
+| 7.5 | Play a video inline, open the menu. | The video keeps playing behind the panel; the screen doesn't dim. Close the menu: OK/Play-Pause control the video again. |
+| 7.6 | In full-screen video, hold Back. | The menu opens over the video. Back closes it; full screen stays; OK = play/pause, Left/Right = seek again. |
+| 7.7 | Open a link on the site, then menu → Home page. | The home page loads; the menu closes. *Superseded by 8.27 (now Site start page).* |
+| 7.8 | Menu → Reload. | The page reloads; the menu closes. *"Reload" is now "Refresh", see 10.4.* |
+| 7.9 | Trigger a load error (Wi-Fi off), turn Wi-Fi on, menu → Reload. | The page loads (same as Retry). |
+| 7.10 | `pm clear`, launch, hold Back on the setup screen. (UI) | Nothing happens; the app doesn't exit. *Superseded by 8.1.* |
+| 7.11 | Click a cross-site link so the "wants to open" dialog shows, then hold Back. | The dialog stays and keeps focus; no menu. Answer it, then hold Back: the menu opens. |
+
+### Zoom
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 7.12 | Menu → Zoom "+" three times. (UI) | The page beside the panel gets bigger at each press and re-flows (text wraps, no sideways scrolling needed); the value shows 110 %, 125 %, 150 %. |
+| 7.13 | Zoom "−" down to 50 %. | The page shrinks and re-flows into a wider layout; "−" becomes disabled at 50 %. |
+| 7.14 | At 125 %, close the menu, open other pages of the site. (UI) | Every page opens at 125 % without first flashing at 100 %. |
+| 7.15 | At 125 %, move the pointer onto links and buttons and click. | Clicks land exactly under the pointer tip. Scroll mode scrolls the element under the pointer. |
+| 7.16 | At 125 %, play a video full screen. | The video fills the screen normally (zoom doesn't affect full screen). |
+| 7.17 | Force-stop and relaunch. | The site opens at the saved zoom. |
+| 7.18 | Menu → press the "125 %" value. (UI) | Zoom returns to 100 %. |
+
+### Desktop site
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 7.19 | Open `https://www.whatismybrowser.com/detect/what-is-my-user-agent/` (change site temporarily), menu → Desktop site on. (UI for the UA string) | The page reloads and shows a Linux desktop Chrome user agent (no "Android", no "wv"). |
+| 7.20 | On your own site, turn Desktop site on. | The page reloads with the site's desktop layout (if it has one). Turn it off: the TV/mobile layout returns. |
+| 7.21 | With Desktop site on, play a video, use full screen and the remote keys. | Same behaviour as 4.6–4.14. |
+| 7.22 | With Desktop site on, play the Widevine asset on the Shaka demo (4.26). | It plays. |
+| 7.23 | Force-stop and relaunch. | Desktop site is still on (the desktop layout loads directly). |
+
+### D-pad mode
+
+Good test page: a site with its own TV/keyboard navigation (e.g. `https://www.youtube.com/tv` if
+it loads, or any site with keyboard-navigable tiles).
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 7.24 | *Superseded by 9.1–9.3: D-pad mode no longer passes keys to the site.* Menu → D-pad mode on, close the menu. (UI) | The pointer disappears. Arrows move the site's own highlight (or scroll the page if the site has none); OK activates the highlighted item. |
+| 7.25 | *Superseded by 9.1–9.3.* In D-pad mode, hold OK. | No scroll mode; the site gets the OK key. |
+| 7.26 | In D-pad mode, press Play/Pause on a page with a video. | The video pauses/resumes with the on-screen display, as in pointer mode. On a page with no video the key goes to the page. |
+| 7.27 | In D-pad mode, start a video full screen. | OK = play/pause, Left/Right = seek, Up = pointer over the video, as in 4.6–4.14. Back leaves full screen and you are back in D-pad mode (no pointer). |
+| 7.28 | In D-pad mode, press Back on a page. | Normal Back chain (site popup, history, exit toast). |
+| 7.29 | *Superseded by 9.5–9.7: the menu toggle is per site now.* Turn D-pad mode off from the menu. | The pointer reappears where it was and works. |
+| 7.30 | *Superseded by 9.5–9.7.* Turn D-pad mode on, force-stop and relaunch. | The app starts in D-pad mode. |
+
+### Settings
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 7.31 | Menu → Settings. (UI) | A full-screen Settings page; the first row is highlighted. The video page behind it is not reloaded. *The first row is now Theme, see 11.1.* |
+| 7.32 | Move through all rows with Up/Down. | Focus moves row by row; the list scrolls to keep the focused row visible. |
+| 7.33 | Toggle Desktop site and D-pad mode, change zoom here. | Same effects as from the menu; the menu shows the same values afterwards. *The D-pad row in the menu is now "Switch mode", see 10.18; in Settings it is now the "Default navigation mode" row, see 11.5.* |
+| 7.34 | "Change site". | The setup screen opens prefilled with the current URL (as in 2.20b). Back returns to the browser. *Superseded by 8.18 (removed).* |
+| 7.35 | Choose "Always allow" for a site (5.14), then open Settings. | The domain is listed under Always-allowed sites. |
+| 7.36 | Select it, choose Remove. (UI) | It disappears from the list. Clicking a link to that site asks again (5.8). |
+| 7.37 | Select a domain, choose Keep (or press Back on the confirm). | Nothing is removed. |
+| 7.38 | Press Back on Settings. (UI) | The menu is shown with "Settings" highlighted. Back again returns to the page, which never reloaded. |
+| 7.39 | About row. | Shows the version (0.1.0). |
+
+### Icon and banner
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 7.40 | Google TV home → Apps (and the favourites row). | The new banner (play mark + "UMU VIDEO BROWSER") is shown sharp, nothing cut off at the edges. |
+| 7.41 | Settings → Apps → See all apps. | The new round/adaptive icon is shown, not the Android robot. |
+
+## Milestone 8: Onboarding, sites and home screen
+
+Notes: start with `adb shell pm clear com.umuieme.videowebbrowser` for the onboarding cases.
+For the migration cases, install the Milestone 7 build first (or keep your current install), then
+install this build over it without clearing. Cases covered by UI tests are marked (UI); still run
+them once on the TV for feel.
+
+Automated coverage (`SitesAndHomeTest`, `SiteDaoTest`, plus JVM unit tests): onboarding choices,
+Back through the steps and validation (8.1-8.8), migration and relaunch (8.42, 8.44), Home focus
+restore after Back (8.15), double Back to exit (8.16), Settings button and hold Back on Home
+(8.17-8.18), history-then-Home Back order (8.19), resume open and save (8.23, 8.26 logic),
+Site start page and All sites (8.27-8.28), add, duplicate, edit, delete, keep and move (8.30-8.37).
+Hold OK is simulated with the tile's long-click action in UI tests, so the real 1-second hold feel
+is still worth one manual pass (8.32). Note for 8.19 in automation: a page loaded over the site's
+first page keeps that first page in history, so it takes one extra Back before Home.
+
+### Onboarding
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 8.1 | `pm clear`, launch. (UI) | "How do you want to use the remote?" with two large choices, Pointer and D-pad. Pointer is highlighted. "Step 1 of 3". |
+| 8.2 | Move between the choices with Left/Right (or Up/Down), choose D-pad. | The step shows D-pad selected and moves to the Theme step. |
+| 8.3 | On Theme, highlight and choose Light. | The onboarding screen turns light immediately. Choose Dark: it turns dark again. Choose Light and continue. |
+| 8.4 | On Theme, press Back. (UI) | Back to step 1 with D-pad still selected. |
+| 8.5 | On "Add your first site", press OK on the address field. | The keyboard opens with a URL layout; the field never opens the keyboard just by getting focus. |
+| 8.6 | Enter `youtube`, Open. (UI) | "That doesn't look like a website address…"; you stay on the step. |
+| 8.7 | Enter your site's address, leave Name empty, Open. (UI) | The site opens full screen in D-pad mode (no pointer); *now with the highlight ring, see 9.8*. |
+| 8.8 | Press Back until the site has no history. (UI) | Home: one tile named after the site's domain, focused. The home screen is light. |
+| 8.9 | Force-stop and relaunch. | Home opens directly (no onboarding), light theme, D-pad mode still on. |
+| 8.10 | `pm clear`, launch, press Back on step 1. | The app closes. |
+
+### Home grid
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 8.11 | On Home, look at the layout. | "Your sites" title, Settings button top-right, tiles in a grid, an "Add site" tile last, a hint about holding OK. Nothing touches the screen edges. |
+| 8.12 | Open a site, wait until it has fully loaded, go back to Home. | The tile now shows the site's icon (if the site has one) instead of the letter. |
+| 8.13 | Add a site that has no favicon (or before ever opening it). | A coloured tile with the site's first letter. The same site always gets the same colour. |
+| 8.14 | Add 7+ sites, move focus around the grid. | Focus moves tile by tile; the grid scrolls to keep the focused tile visible. |
+| 8.15 | Open the third site, Back to Home. (UI) | Focus is back on the third site's tile, at the same scroll position. |
+| 8.16 | On Home, press Back once, then again within 2 s. (UI) | First: "Press Back again to exit". Second: the app closes. |
+| 8.17 | On Home, hold Back. (UI) | Settings opens. Back returns to Home. |
+| 8.18 | On Home, press OK on the Settings button. (UI) | Settings opens (no "Change site" row). Back returns to Home. |
+
+### Opening sites, Back and resume
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 8.19 | Open a site, click through two pages, press Back three times. (UI) | 1st and 2nd: previous pages. 3rd: Home. No exit toast inside a site. |
+| 8.20 | Open a site with a site popup open, press Back. | The popup closes first (as in 6.18); the next Backs go through history, then Home. |
+| 8.21 | Full-screen video in a site, press Back repeatedly. | Pointer hides (if shown), full screen ends, then popups/history, then Home. Same order as 6.17. |
+| 8.22 | Hold Back inside a site. | The menu opens (as in 7.1). *Menu contents: see 10.1.* |
+| 8.23 | Open a site, go to a deep page (e.g. a video page), press Back until Home. Open the same tile again. (UI) | The deep page opens, not the start page. |
+| 8.24 | On a single-page site that changes the URL without reloading, move to another page, go Home, reopen. | The page you were last on opens. |
+| 8.25 | Inside a site, follow a link to another site with "Allow once" (5.8), then go Home and reopen the tile. | The last page **on your site** opens, not the other site. |
+| 8.26 | Force-stop the app while on a deep page; relaunch; open that tile. | The deep page opens. |
+| 8.27 | Menu → Site start page. (UI) | The site's start address loads (not the resumed page). |
+| 8.28 | Menu → All sites. (UI) | Home; the tile you came from is focused. *"All sites" is now "Home", see 10.5.* |
+| 8.29 | Open a site whose URL fails (e.g. Wi-Fi off). | Error panel with Retry and **All sites**; All sites returns Home. |
+
+### Add, edit, move, delete
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 8.30 | Home → Add site; enter an address; leave Name empty; Save. (UI) | Back on Home, the new tile is focused and named after the domain. |
+| 8.31 | Add the same address again. (UI) | "This site is already in your sites"; nothing added. |
+| 8.32 | Hold OK on a tile. | An options panel on the right: Open, Edit, Move, Delete. Focus stays in the panel; Back closes it. |
+| 8.33 | Options → Edit; change the name; Save. (UI) | The tile shows the new name. |
+| 8.34 | Options → Edit; change the address to a different site; Save; open it. | The new address opens (the old resume page is forgotten); the old icon is replaced by a letter until the new site's icon loads. |
+| 8.35 | Options → Move; press Right twice, then OK. (UI) | The tile moves two places right while you press; after OK it stays there. Relaunch: order kept. |
+| 8.36 | Options → Move; press Down, then Back. | The tile moves one row down; Back ends move mode and keeps the new place. |
+| 8.37 | Options → Delete → Keep; then Delete → Delete. (UI) | Keep: nothing changes. Delete: the tile disappears; focus moves to a neighbouring tile. |
+| 8.38 | Delete all sites. | Only the "Add site" tile, focused. Adding a site works. |
+
+### Navigation policy per site
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 8.39 | Add two sites A and B. In A, click a link to B. | The "B wants to open" dialog appears (other saved sites are not trusted automatically). |
+| 8.40 | "Always allow" a domain in site A, then open site B and click a link to that domain. | It opens without asking (the allowlist is shared by all sites). |
+| 8.41 | Open site A from a resumed deep page; click links within A, including ones that redirect between A's own domains (as in 5.11). | Same behaviour as when opening A from its start page: no asks inside the site. |
+
+### Migration from the Milestone 7 build
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 8.42 | With the Milestone 7 build installed and a site set, install this build over it (no `pm clear`), launch. (UI) | No onboarding. Home shows one tile for your old site, still dark. |
+| 8.43 | Check zoom, Desktop site, D-pad mode and the "Always allow" list. | All the same as before the update. |
+| 8.44 | Force-stop and relaunch twice. | Still exactly one tile (the migration doesn't repeat). |
+
+### Theme
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 8.45 | With Light chosen in onboarding, open the menu on a site and open Settings. | Menu panel and Settings are light and readable. The pointer and the video on-screen display keep their usual look over video. *The theme can now also be changed in Settings, see 11.2 to 11.4.* |
+| 8.46 | `pm clear`, choose System in onboarding. | The app follows the TV's system setting (on most TVs this means light). *Also reachable from Settings, see 11.4.* |
+
+## Milestone 9: D-pad spatial navigation
+
+Notes: use the physical remote. Good test pages: a news or video site with many links and
+thumbnails, a site with a cookie/consent popup, a long article, a page with an embedded
+(iframe) video player, and a search box. Cases covered by UI tests are marked (UI). Still run
+them once on the TV for feel.
+
+### Switching modes
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 9.1 | Open a site in Pointer mode. Menu → D-pad mode on, close the menu, press Down. (UI) | The pointer disappears. A ring highlights the link or button nearest to where the pointer was (the top-left corner if you never moved it). Nothing is clicked. *"Menu → D-pad mode on" is now "Menu → Switch to D-pad" (the menu closes by itself).* |
+| 9.2 | Press the arrows around the page. (UI) | The ring jumps to the nearest item in that direction and slides smoothly. On grids and lists it moves row by row and column by column, never diagonally across the page. |
+| 9.3 | Hold OK about a second on a highlighted item. (UI) | Pointer mode: the pointer appears at the centre of that item, the ring disappears, nothing is clicked. Holding longer doesn't start scroll mode. |
+| 9.4 | Now in Pointer mode, hold OK. | Scroll mode, as in 6.x. Pointer behaviour is unchanged. |
+| 9.5 | Switch site A to D-pad. Go Home, open site B (never switched). Then open A again. (UI) | B opens with the pointer. A opens in D-pad mode. *"Menu → D-pad mode on" is now "Menu → Switch to D-pad".* |
+| 9.6 | Force-stop and relaunch, open A. | Still D-pad mode. |
+| 9.7 | Settings → "D-pad by default" on. Add a new site and open it. (UI) | The new site opens in D-pad mode. A and B keep the modes you chose for them. *"D-pad by default" is now the Default navigation mode row, see 11.5.* |
+| 9.8 | `pm clear`, choose D-pad in onboarding, add a site. | The site opens in D-pad mode. The first arrow press shows the ring. |
+
+### Moving and scrolling
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 9.9 | On a page with a long grid or list of thumbnails, press Down repeatedly. (UI) | The ring moves item by item. The page scrolls to keep it visible, with some space below it (it doesn't sit on the screen edge). |
+| 9.10 | Hold Down. | The ring keeps stepping at a steady pace and stops as soon as you let go. It doesn't run on afterwards or skip items. |
+| 9.11 | Move along a horizontal row or carousel with Left/Right. | The ring moves along the visible items. The carousel's own arrow buttons can be highlighted and pressed. Items hidden by the carousel are skipped. |
+| 9.12 | On a long article, move past the last link into plain text with Down. (UI) | The page scrolls about a third of the screen per press. When the next link comes into view, the ring jumps to it. |
+| 9.13 | At the very bottom or top of a page with nothing further, press Down or Up. (UI) | Nothing happens. The ring stays, no error. |
+| 9.14 | From the first item of the content, press Up a few times. | The ring reaches the site's header and menu links. |
+| 9.15 | On a page whose layout changes while you look (lazy loading, a banner appearing). | The ring follows its item. If the item disappears, the next arrow press starts again from nearby. |
+| 9.16 | Open a link, so a new page loads. | No ring until you press an arrow. Then it shows near where it last was. |
+
+### OK
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 9.17 | Highlight a link and press OK. (UI) | It opens, exactly as a tap would. A short pulse on the ring shows the press. |
+| 9.18 | Highlight an inline video's play button (or the video) and press OK. | It plays, with sound. |
+| 9.19 | Highlight a search field and press OK. | The on-screen keyboard opens. Type, then close it with Done or Back. The arrows move the ring again (out of the field). |
+| 9.20 | Highlight a dropdown (`select`) and press OK. | The list opens. Pick an item with the arrows and OK. |
+| 9.21 | Scroll the highlighted item off screen (9.12), press OK. | Nothing is clicked. The ring reappears on a visible item. |
+| 9.22 | Highlight an embedded player from another site (iframe) and press OK. | The player gets a tap in its centre (usually starts playing). Its inner buttons need the pointer (hold OK). A large player that is playing is controlled with OK and Left/Right instead, see 9.37–9.40. |
+
+### Popups
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 9.23 | Open a site that shows a cookie or consent popup, press arrows. (UI) | The ring stays inside the popup. Its buttons can be reached, and OK on "Accept" closes it. |
+| 9.24 | A popup with a long scrollable text: press Down past its last visible button. | The popup's text scrolls, not the page behind it. |
+| 9.25 | With a popup open, press Back. | The popup closes (6.18). The next arrow continues on the page near where the ring was. |
+| 9.26 | Click a link to another site so the "wants to open" dialog shows (5.8). | The dialog has focus and the ring doesn't move. Answer it, and the arrows move the ring again. |
+
+### With other features
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 9.27 | Start a video full screen from D-pad mode. | OK = play/pause, Left/Right = seek, Up = pointer over the video (4.6–4.14). Back leaves full screen, and you're in D-pad mode with the ring where it was. |
+| 9.28 | Press Play/Pause in D-pad mode on a page with a video. | The video pauses and resumes with the on-screen display (as 7.26). |
+| 9.29 | Hold Back in D-pad mode. | The menu opens and the arrows move in the menu. Close it, and the ring is still there and moves again. *"Menu → D-pad mode on" is now "Menu → Switch to D-pad".* |
+| 9.30 | Zoom 150 % (menu), then navigate and press OK. | The ring lines up with the items, and OK opens the highlighted one. |
+| 9.31 | Desktop site on, navigate and press OK. | Same as 9.30. |
+| 9.32 | A site with its own TV/keyboard navigation (e.g. a "TV" version of a video site). | The ring navigates its links and buttons. If that is awkward on a site, hold OK for the pointer. |
+
+### Fixes after Milestone 11 (ring look and Up/Down order)
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 9.33 | In D-pad mode, move the ring over header links, buttons, thumbnails and plain clickable boxes. | Only the white ring shows, the same on every item. No yellow (or site-coloured) focus border around links or buttons, before or after the white ring arrives. |
+| 9.34 | Move the ring away from a link that it highlighted, then point at that link with the pointer (hold OK). | The link looks like it did before (the site's own styling is back). |
+| 9.35 | On a search page with a wide search field above a row of tabs and a dropdown, highlight the field and press Down. | The ring goes to the left-most item of the row below (the first tab), not to the field's clear (✕) button and not to the wide dropdown. Right from the field reaches the clear button. |
+| 9.36 | On a grid of thumbnails, press Down and Up a few times from different columns. | The ring always moves straight down or up within the same column. From a wide item (a header, a banner) it goes to the left-most item of the next row. Repeating the same presses gives the same result every time. |
+| 9.37 | In D-pad mode, open a movie and press Play so the player page fills the screen. Press an arrow. | The ring is on the player. |
+| 9.38 | With the ring on the player and the video not started yet, press OK. | The player gets a tap in its centre and the video starts (as 9.22). |
+| 9.39 | With the ring on the playing player: press OK, then OK again. Press Right and Left. Hold Right. | OK pauses and resumes, with the on-screen display. Right/Left seek 10 s forward/back. Holding seeks repeatedly at the full-screen pace. The ring stays on the player. |
+| 9.40 | With the ring on the player, press Up or Down. | The ring leaves the player to the page's other items (header, back link), if there are any. |
+| 9.41 | On a heavy page (many thumbnails), press arrows quickly a few times. | Every press moves the ring, even when the page is slow. Holding an arrow doesn't run on after you let go. |
+
+### Hold OK cycles the three modes (replaces 9.4 and the "OK leaves scroll mode" parts of 6.x)
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 9.42 | In D-pad mode, hold OK. | Pointer mode, the pointer at the highlighted item (as 9.3). |
+| 9.43 | In Pointer mode, hold OK. | Scroll mode (as 6.x). Keep holding: it stays in scroll mode, it doesn't go on to D-pad. |
+| 9.44 | In scroll mode, release OK, then hold OK again. | D-pad mode: the pointer disappears, and the next arrow shows the ring near where the pointer was. Nothing is clicked. |
+| 9.45 | After 9.44, go Home and open the site again. | It opens in D-pad mode. |
+| 9.46 | In scroll mode, press OK briefly. Enter scroll mode again and press Back. | Both return to Pointer mode, with no click. |
+
+## Milestone 10: Address bar, history, bookmarks
+
+Notes: use the physical remote and real sites. Searching used the fixed engine of that milestone; it is now the Search engine setting (DuckDuckGo by default), see 11.6.
+Cases covered by UI tests are marked (UI). Still run them once on the TV for feel. Typed text with a
+space, such as `javascript: x`, is a search (no address has spaces), not an error; only
+`javascript:x` without a space shows the "Only http and https" error.
+
+Automation: the (UI) cases above are `AddressBarHistoryBookmarksTest` (case numbers there follow the
+plan, 1 to 15), plus `HistoryDaoTest`, `BookmarkDaoTest` and `AppDatabaseMigrationTest` for the
+database. They use `.test` hosts and local fixtures only, so no UI test types a search; 10.11 stays
+manual. Fixture pages are loaded with `historyUrl` = the base URL, so WebView reports the same
+URL for the page as for a real site (with `null` WebView says `about:blank` and titles never reach
+the history row). Typed `.test` addresses end on the error panel, so the UI tests assert on the back
+stack, the WebView instance and the database, not on page content. Still manual because feel
+matters: the on-screen keyboard over the suggestions (10.13, 10.14), long menu scrolling (10.2),
+real sites and video (10.6, 10.10, 10.29).
+
+### Menu
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 10.1 | On a site's first page, hold Back. (UI) | The menu shows Back, Forward, Refresh, Home, Address bar, Bookmark page, Bookmarks, History, Switch to D-pad (or pointer), Site start page, Page zoom, Desktop site, Settings. Refresh is highlighted. Back and Forward look disabled and OK on them does nothing. |
+| 10.2 | Move through the whole menu with Up/Down. | Focus visits every row, including the disabled ones; the panel scrolls; focus never leaves the panel. |
+| 10.3 | Open two links on the site, then menu → Back, then menu → Forward. (UI) | Back shows the previous page; Forward returns. The menu closes each time. |
+| 10.4 | Menu → Refresh. (UI) | The page reloads; the menu closes. On an error panel it retries (as 7.9). |
+| 10.5 | Menu → Home. (UI) | The Home grid, with the site's tile focused. |
+| 10.6 | Play a video inline, open the menu, choose Back. | The previous page shows; the video stops with its page. |
+
+### Address bar
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 10.7 | On a page, menu → Address bar. (UI) | A full-screen address bar; the keyboard opens at once with the current address selected. Typing replaces it. |
+| 10.8 | Type another page of the same site, press Go. (UI) | It opens in the same site; Back (remote) returns to the page you came from. |
+| 10.9 | Type the address of another saved site's page, Go. (UI) | That site opens on that page. Back until the start → Home. Reopen that site's tile later: it resumes there. |
+| 10.10 | Type an address that isn't one of your sites (e.g. `wikipedia.org`), Go. (UI) | It opens with no "wants to open" question. Links within it work without asking; a link to another site asks (5.8). Back to the start → Home. No new tile appears on Home. |
+| 10.11 | Type `cats`, Go. | DuckDuckGo results for "cats" open (the engine is a setting now, see 11.6). Clicking a result asks before leaving. |
+| 10.12 | Type `javascript:alert(1)`, Go. (UI) | "Only http and https addresses are supported."; nothing opens. |
+| 10.13 | Type a few letters of a page you visited or bookmarked. (UI) | Under "Go to …" or "Search DuckDuckGo for …", up to eight matching pages appear while you type, bookmarks first. |
+| 10.14 | Close the keyboard (Back), press Down to a suggestion, OK. (UI) | That page opens. |
+| 10.15 | Open the address bar and don't type. | Your bookmarks and recently visited pages are listed. |
+| 10.16 | In the address bar, press Back until it closes. (UI) | First Back closes the keyboard; the next returns to the menu with "Address bar" highlighted. The page behind was not reloaded (a playing video keeps its position). |
+| 10.17 | Home → "Search or type address", type a site address, Go. (UI) | It opens; Back to the start → Home. |
+
+### Switch mode
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 10.18 | On a Pointer site, menu → Switch to D-pad. (UI) | The menu closes; the pointer is gone; the first arrow press shows the ring (9.1). Reopen the menu: the row now says "Switch to pointer". |
+| 10.19 | Menu → Switch to pointer. (UI) | The menu closes; the pointer appears; the site remembers Pointer next time (9.5). |
+| 10.20 | On a page opened from the address bar that isn't a saved site, switch mode, go Home, open it again from History. | The mode change applied while you were there; the reopened visit starts with the default mode again. |
+
+### Bookmarks
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 10.21 | On a page, menu → Bookmark page. (UI) | The menu stays open and the row now reads "Remove bookmark". |
+| 10.22 | Menu → Bookmarks. (UI) | The page is listed with its title and address, newest first. |
+| 10.23 | OK on a bookmark of another site. (UI) | It opens (as 10.9 or 10.10). |
+| 10.24 | Hold OK on a bookmark → Delete → Keep; then Delete → Delete. (UI) | Keep: nothing changes. Delete: it disappears. |
+| 10.25 | Menu → Remove bookmark on a bookmarked page. (UI) | It is gone from Bookmarks. |
+| 10.26 | Home → Bookmarks, Back. (UI) | Bookmarks opens; Back returns to Home. |
+| 10.27 | With no bookmarks, open Bookmarks. | "No bookmarks yet…" with a hint. |
+
+### History
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 10.28 | Browse a few pages on two sites, then menu → History. (UI) | The pages are listed under "Today", newest first, with their titles. Each page appears once even if visited several times. |
+| 10.29 | On a single-page site (URL changes without reloading), move around, open History. | The pages you moved through are listed. |
+| 10.30 | OK on an entry. (UI) | It opens (as 10.8–10.10). |
+| 10.31 | Hold OK on an entry → Remove. (UI) | It disappears from the list. |
+| 10.32 | Clear history → Keep; then Clear history → Clear. (UI) | Keep: nothing changes. Clear: "No history yet". The address bar no longer suggests those pages (bookmarks still are). |
+| 10.33 | The next day, open History. | Yesterday's pages are under "Yesterday". |
+| 10.34 | Home → History, Back. (UI) | History opens; Back returns to Home. |
+| 10.35 | Force-stop and relaunch, open History and Bookmarks. | Both are unchanged. |
+
+### Upgrade
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 10.36 | Install this build over the Milestone 9 build (no `pm clear`). | Home shows the same sites in the same order; per-site modes and resume pages are kept; History and Bookmarks are empty. |
+
+## Milestone 11: Settings additions and polish
+
+Notes: use the physical remote and real sites. Cases covered by UI tests are marked (UI). Still run
+them once on the TV for feel. For 11.21 to 11.25 compare against the Milestone 10 build if in doubt.
+The search engine for new installs and installs that never chose one is **DuckDuckGo**.
+
+### Theme and appearance
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 11.1 | Home → Settings. (UI) | Sections Appearance, Playback and browsing, Always-allowed sites, Clear browsing data, About. Theme is highlighted. |
+| 11.2 | Theme → Light. (UI) | The options open under the row with the current theme marked. Choosing Light turns the whole app light at once; focus returns to the Theme row. |
+| 11.3 | With Light on, visit Home, the menu over a page, address bar, History, Bookmarks, the site editor, a site's error panel (Wi-Fi off) and onboarding (Run setup again). | All readable, with the same panel style; the focus highlight is clearly visible everywhere. The pointer, video display and "Blocked" hint keep their dark look over video. Repeat with Dark. |
+| 11.4 | Theme → System. | Follows the TV's setting (on most TVs this means light). |
+
+### Default navigation mode and search engine
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 11.5 | Settings → Default navigation mode → D-pad. Open a site you never switched, and a site you did switch to Pointer. (UI) | The unswitched site opens in D-pad mode (the first arrow shows the ring). The switched site keeps the pointer. |
+| 11.6 | Settings → Search engine (DuckDuckGo is selected on a fresh install) → pick each engine in turn. Address bar, type `cats`, Go. (UI for the label) | The action row says "Search <engine> for “cats”"; that engine's results open. |
+| 11.7 | Open a choice row, press Back. (UI) | The options close and nothing changes. |
+
+### Ad blocking and force dark
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 11.8 | Settings → Block ads off. Open an ad-heavy page of a site, Refresh. | Ads load again (Logcat `VWB-Policy`: `blocked 0 ad requests`). Pop-ups and redirects to other sites are still blocked or asked about (5.x). |
+| 11.9 | Block ads on again, Refresh. | Ads are gone again; `blocked N ad requests` with N > 0. |
+| 11.10 | Settings → Force dark websites on, over a light site without its own dark mode (e.g. a plain article page). | After Back to the page it reloads dark (light text on a dark background); images and video look normal. |
+| 11.11 | Force dark on, a site that has its own dark theme. | The site's own dark theme is used (not an inverted look). |
+| 11.12 | Force dark off. | The light site from 11.10 is light again after the reload. Sites with their own dark theme stay dark (every page is told "dark preferred"). |
+| 11.13 | On a TV whose WebView is too old (or skip). | The Force dark row is disabled and says it needs a newer Android System WebView. |
+
+### Clear browsing data
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 11.14 | Clear history → Keep, then Clear history → Clear. (UI) | Keep: nothing changes. Clear: the row says "Cleared"; History is empty; bookmarks and sites are unchanged. |
+| 11.15 | Sign in to a site. Clear cookies and site data → Clear. Open the site again (from Home). (UI for the cookie) | You are signed out. Bookmarks, sites, the "Always allow" list and settings are unchanged. |
+| 11.16 | Clear cache → Clear, from Home and from Settings over a page. (UI) | "Cleared" each time, no crash; the next page load takes a moment longer (nothing cached). |
+
+### Run setup again
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 11.17 | Settings → Run setup again. (UI) | Onboarding step 1 with your current mode selected. |
+| 11.18 | On step 1 press Back. (UI) | Home (the app does not close). |
+| 11.19 | Run setup again, change mode and theme, on step 3 choose Done. (UI) | Home with all your sites; the new mode and theme apply. |
+| 11.20 | Run setup again from Settings over a playing video, finish with Open and a new address. (UI) | The page is left; the new site opens; Back → Home with the new tile next to the old ones. Force-stop during setup and relaunch → Home. |
+
+### Fixes from earlier milestones
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 11.21 | On Home, press OK twice fast on a tile, and on Add site. (UI) | The site (or editor) opens once; no crash. Back once returns Home. |
+| 11.22 | In the site editor, press Save twice fast. (UI) | One new tile, no crash. |
+| 11.23 | Open a site, browse ten pages, go Home. | The tile icon is still correct. (Optional: `adb shell run-as com.umuieme.videowebbrowser ls -l files/favicons` shows the file wasn't rewritten on every page.) |
+| 11.24 | D-pad mode on a page whose whole body is clickable, and on a page with a small chat bubble in a corner. (UI) | The first arrow highlights a real link or button, not the whole page; the ring can leave the chat bubble and reach the page. Cookie popups that are modal or cover a large part of the screen still keep the ring inside (9.23). |
+| 11.25 | D-pad mode, highlight an item, hold OK. (UI) | The pointer appears directly at the item; it never flashes at its old place first. |
+
+### Upgrade and backup
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 11.26 | Install this build over the Milestone 10 build (no `pm clear`). | Same sites, history, bookmarks and theme. Default navigation mode matches the old "D-pad by default"; the search engine is DuckDuckGo; ad blocking on; force dark off. |
+| 11.27 | `adb shell bmgr backupnow com.umuieme.videowebbrowser`, then uninstall, reinstall and `adb shell bmgr restore` (optional, needs a Google account on the TV). | Sites, history, bookmarks, favicons and settings return; you are signed out of sites (WebView data is not backed up). |
+
+## Milestone 12: Release build
+
+Notes: needs the four GitHub secrets from [docs/RELEASING.md](RELEASING.md).
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| 12.1 | Add the four secrets, push tag `v0.2.0` (or the first real version). | The Release workflow passes; the Releases page has `v0.2.0` with generated notes, `UmuVideoBrowser-0.2.0.apk` and its `.sha256`. |
+| 12.2 | Delete one secret (or use a fork without them) and run the workflow from Actions. | The run fails at the secret check, naming the missing secret; nothing is published. Restore it and Re-run all jobs: passes. |
+| 12.3 | `shasum -a 256 -c` the downloaded `.sha256`; `apksigner verify --print-certs` the APK. | Checksum OK; the certificate is your release key, not "Android Debug". |
+| 12.4 | `adb install` the release APK on the TV. | Installs; the launcher shows the banner and "Umu Video Browser"; onboarding runs. |
+| 12.5 | Settings > About. | Version `0.2.0` (no `-debug`). |
+| 12.6 | Release build smoke test: add a video site, play a video full screen, Play/Pause, Left/Right seek, Back leaves full screen. | All work as in the debug build (proves R8 kept the media bridge). |
+| 12.7 | Release build: pointer, hold OK through D-pad and scroll modes, hold Back menu, address bar search, a blocked pop-up toast, ad blocking on a site with ads. | Same behaviour as the debug build; no crash. |
+| 12.8 | Install a debug build from Android Studio. | Appears next to the release as "Umu Video Browser Debug", with its own empty data; the release keeps its sites. |
+| 12.9 | Tag `v0.2.1`, install it with `adb install -r` over 12.4. | Upgrade succeeds; sites, history, bookmarks and settings are kept. |
+| 12.10 | `adb install -r` the older `v0.2.0` APK over `v0.2.1`. | Refused as a downgrade (`INSTALL_FAILED_VERSION_DOWNGRADE`). |
+
+## Review fixes before the first release
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| R.1 | Open a saved site, follow a link to another site and pick "Allow once"; let that page load fully. Go Home. | The site's tile still shows its own icon, not the other site's. |
+| R.2 | Open a site whose start page redirects to another domain (e.g. `site.com` → `cdn-site.tv`). Menu > Site start page, then open a link on the redirected domain. | The link opens without the "another site" question, and Home > the tile resumes on that page. |
+| R.3 | Same site as R.2, turn off Wi-Fi, open a page on the redirected domain so it fails, turn Wi-Fi on, Retry. | The page loads; links on that domain still open without being asked about. |
+| R.4 | On a page that changes its URL by itself (e.g. a video page that adds a timestamp), open the address bar and wait a few seconds without typing. | The suggestions keep showing recent history and bookmarks; they don't switch to matches for the old URL. |
+| R.5 | Menu > Zoom in, press OK twice quickly (from 100%). | Zoom moves two steps, not one. |
+| R.6 | Push a release tag (with 12.1). | The Release workflow log shows the `lint` task running before `assembleRelease`. |
+| R.7 | Set the TV's date a year ahead (or use a site with an expired certificate), open a saved site and click a link on it. Go Home and open the site again. | The certificate error panel shows; reopening the site starts on its start page (or last good page), not on the failed one; History doesn't list the failed page. |
+| R.8 | Play a video full screen, press the TV Home button, come back to the app, press Back. Repeat in scroll mode. | Back leaves full screen (or scroll mode) first; it doesn't go back a page or return Home. |
+| R.9 | D-pad mode: highlight a large player, then let the page go to another page with a video (next episode, or Back to a page with a preview). Press Left/Right and OK before any arrow. | Left/Right and OK act on the page (move/tap), not on the video. |
+| R.10 | On the emulator (needs `adb root`; the TV won't allow it): browse a few pages deep into a site. Kill the WebView renderer: find its pid with `adb shell ps -A \| grep sandboxed_process`, then `adb shell kill <pid>`. Press Retry on the panel. | The page you were on reloads, not the site's start page. |
+| R.11 | Address bar: type `cat videos` with the on-screen keyboard and press Go. | The keyboard has a space bar; a search for "cat videos" opens. Typing an address like `example.com` still opens it. |
+| R.12 | Open a page, menu > Settings > Clear history, close Settings and reload the page (menu > Refresh). Open History. | The page is listed again. |
+| R.13 | Site editor and onboarding: on a text field with the keyboard closed, press OK, then Down and Up; Left/Right while editing. | OK reopens the keyboard; Down/Up move to the next/previous row; Left/Right move the cursor. Same in the address bar. |

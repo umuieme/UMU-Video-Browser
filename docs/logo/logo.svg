@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 160" width="480" height="160" role="img" aria-labelledby="title">
+  <title id="title">Umu Video Browser</title>
+  <!-- Navy plate (the banner/launcher background) so the logo reads on light and dark pages. -->
+  <rect width="480" height="160" rx="28" fill="#121826"/>
+
+  <!-- Mark: icon.svg artwork (54,54 centre) scaled 1.6x and centred at (88,80). -->
+  <g transform="translate(1.6,-6.4) scale(1.6)">
+    <circle cx="54" cy="54" r="30" fill="none" stroke="#B0BEC5" stroke-width="10"
+            stroke-dasharray="39.125 8" stroke-dashoffset="19.56"/>
+    <g fill="#121826">
+      <path d="M54,20.5 L50.5,26 H57.5 Z"/>
+      <path d="M87.5,54 L82,50.5 V57.5 Z"/>
+      <path d="M54,87.5 L50.5,82 H57.5 Z"/>
+      <path d="M20.5,54 L26,50.5 V57.5 Z"/>
+    </g>
+    <circle cx="54" cy="54" r="17" fill="#E53935"/>
+    <path fill="#FFFFFF" d="M49,45 L49,63 L64.5,54 Z"/>
+  </g>
+
+  <!-- Wordmark: "UMU" large, "VIDEO BROWSER" tracked out underneath, like the TV banner's two lines. -->
+  <g font-family="Inter, 'Segoe UI', Roboto, 'Helvetica Neue', Helvetica, Arial, sans-serif">
+    <text x="165" y="92" font-size="58" font-weight="700" fill="#FFFFFF" letter-spacing="2">UMU</text>
+    <text x="167" y="124" font-size="22" font-weight="600" fill="#B0BEC5" letter-spacing="4">VIDEO BROWSER</text>
+  </g>
+</svg>

@@ -1,57 +1,205 @@
 package com.umuieme.videowebbrowser.ui
 
+import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.umuieme.videowebbrowser.VideoWebBrowserApp
-import com.umuieme.videowebbrowser.browser.UrlError
-import com.umuieme.videowebbrowser.browser.UrlNormalizer
-import com.umuieme.videowebbrowser.browser.UrlResult
+import com.umuieme.videowebbrowser.browser.address.AddressAction
+import com.umuieme.videowebbrowser.browser.address.AddressInput
+import com.umuieme.videowebbrowser.browser.BrowsingDataCleaner
+import com.umuieme.videowebbrowser.browser.address.AddressRouter
+import com.umuieme.videowebbrowser.browser.address.CurrentVisit
+import com.umuieme.videowebbrowser.browser.address.Destination
+import com.umuieme.videowebbrowser.browser.address.SUGGESTION_LIMIT
+import com.umuieme.videowebbrowser.browser.address.Suggestion
+import com.umuieme.videowebbrowser.browser.address.SuggestionRanker
+import com.umuieme.videowebbrowser.browser.policy.HomeDomains
+import com.umuieme.videowebbrowser.browser.policy.NavigationPolicy
+import com.umuieme.videowebbrowser.browser.policy.ResumePolicy
 import com.umuieme.videowebbrowser.browser.policy.SitePermissions
+import com.umuieme.videowebbrowser.data.BrowserSettings
+import com.umuieme.videowebbrowser.data.ClearDataKind
+import com.umuieme.videowebbrowser.data.NavigationMode
+import com.umuieme.videowebbrowser.data.SearchEngine
 import com.umuieme.videowebbrowser.data.SettingsRepository
-import com.umuieme.videowebbrowser.input.InputTuning
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import com.umuieme.videowebbrowser.data.ThemeMode
+import com.umuieme.videowebbrowser.data.ZoomLevels
+import com.umuieme.videowebbrowser.data.bookmarks.Bookmark
+import com.umuieme.videowebbrowser.data.bookmarks.BookmarksRepository
+import com.umuieme.videowebbrowser.data.history.HistoryEntry
+import com.umuieme.videowebbrowser.data.history.HistoryRepository
+import com.umuieme.videowebbrowser.data.sites.LegacyHomeUrlMigration
+import com.umuieme.videowebbrowser.data.sites.Site
+import com.umuieme.videowebbrowser.data.sites.SiteInputError
+import com.umuieme.videowebbrowser.data.sites.SiteInputResult
+import com.umuieme.videowebbrowser.data.sites.SiteInputValidator
+import com.umuieme.videowebbrowser.data.sites.SitesRepository
+import com.umuieme.videowebbrowser.ui.nav.AppNavigator
+import com.umuieme.videowebbrowser.ui.nav.AppRoute
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
- * The app's single ViewModel. Turns the saved home URL into a [BrowserUiState] and handles
- * setup submissions. It survives configuration changes; the Activity and Compose UI don't.
+ * The app's single ViewModel. Combines the saved settings, the sites table, bookmarks and the
+ * screen state it owns (back stack, overlay, form errors) into one [AppUiState], and handles every
+ * user action. It survives configuration changes; the Activity and Compose UI don't.
  */
-class BrowserViewModel(private val settings: SettingsRepository) : ViewModel() {
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
+class BrowserViewModel(
+    private val settings: SettingsRepository,
+    private val sites: SitesRepository,
+    private val legacyMigration: LegacyHomeUrlMigration,
+    private val history: HistoryRepository,
+    private val bookmarks: BookmarksRepository,
+    private val dataCleaner: BrowsingDataCleaner,
+) : ViewModel() {
 
-    // Validation error from the last setup submission; it lives here so it isn't lost on recreation.
-    private val setupError = MutableStateFlow<UrlError?>(null)
+    /** The part of the UI state that lives only here (not in a database). Null stack = still starting. */
+    private data class Local(
+        val backStack: List<AppRoute>? = null,
+        val overlay: AppOverlay = AppOverlay.None,
+        val focusSiteId: Long? = null,
+        val editorError: SiteInputError? = null,
+        val onboardingError: SiteInputError? = null,
+        val addressError: AddressError? = null,
+        val currentUrl: String? = null,
+        val pendingLoad: PendingLoad? = null,
+        val visitNavigationMode: NavigationMode? = null,
+        val clearedData: Set<ClearDataKind> = emptySet(),
+    ) {
+        /** True while [kind] is on screen, as an overlay over a page or as a route. */
+        fun shows(kind: AppOverlay, route: AppRoute): Boolean {
+            val top = backStack?.last()
+            return top == route || (top is AppRoute.Browser && overlay == kind)
+        }
 
-    // True while the user is changing the saved site ("Change site" on an error panel).
-    // Kept here, not in Compose, so a configuration change doesn't drop them back into the
-    // broken site mid-edit.
-    private val changingSite = MutableStateFlow(false)
+        /** Shows [newOverlay]; the "Cleared" marks belong to one Settings visit, so leaving Settings drops them. */
+        fun withOverlay(newOverlay: AppOverlay) =
+            copy(overlay = newOverlay, clearedData = if (newOverlay == AppOverlay.Settings) clearedData else emptySet())
+    }
 
-    val uiState: StateFlow<BrowserUiState> =
-        combine(settings.homeUrl, setupError, changingSite) { homeUrl, error, changing ->
-            when {
-                homeUrl == null -> BrowserUiState.NeedsSetup(error)
-                changing -> BrowserUiState.NeedsSetup(error, currentUrl = homeUrl)
-                else -> BrowserUiState.Browsing(homeUrl)
+    /** What the databases and DataStore hold, as one value for the final combine. */
+    private class Stored(
+        val sites: List<Site>,
+        val settings: BrowserSettings,
+        val themeMode: ThemeMode,
+        val bookmarks: List<Bookmark>,
+    )
+
+    private val local = MutableStateFlow(Local())
+
+    private val addressQuery = MutableStateFlow("")
+
+    private val stored: Flow<Stored> =
+        combine(sites.sites, settings.browserSettings, settings.themeMode, bookmarks.bookmarks, ::Stored)
+
+    // Both lists are computed only while their screen shows, so browsing never queries for them.
+    private val addressSuggestions: Flow<List<Suggestion>> =
+        local.map { it.shows(AppOverlay.AddressBar, AppRoute.AddressBar) }
+            .distinctUntilChanged()
+            .flatMapLatest { showing ->
+                if (!showing) {
+                    flowOf(emptyList())
+                } else {
+                    // Blank text (nothing typed yet) answers at once; typing waits for a pause.
+                    addressQuery
+                        .debounce { if (it.isBlank()) 0L else SUGGESTION_DEBOUNCE_MS }
+                        .distinctUntilChanged()
+                        .map { suggestionsFor(it) }
+                }
+            }
+
+    private val historyList: Flow<List<HistoryEntry>?> =
+        local.map { it.shows(AppOverlay.History, AppRoute.History) }
+            .distinctUntilChanged()
+            .flatMapLatest { showing -> if (showing) history.recent else flowOf(null) }
+
+    val uiState: StateFlow<AppUiState> =
+        combine(local, stored, addressSuggestions, historyList) { state, data, suggestions, historyEntries ->
+            val stack = state.backStack
+            if (stack == null) {
+                AppUiState.Loading
+            } else {
+                AppUiState.Ready(
+                    backStack = stack,
+                    sites = data.sites,
+                    settings = data.settings,
+                    themeMode = data.themeMode,
+                    overlay = state.overlay,
+                    focusSiteId = state.focusSiteId,
+                    editorError = state.editorError,
+                    onboardingError = state.onboardingError,
+                    bookmarks = data.bookmarks,
+                    history = historyEntries,
+                    addressSuggestions = suggestions,
+                    addressError = state.addressError,
+                    currentUrl = state.currentUrl,
+                    pendingLoad = state.pendingLoad,
+                    visitNavigationMode = state.visitNavigationMode,
+                    clearedData = state.clearedData,
+                )
             }
         }.stateIn(
             scope = viewModelScope,
-            // Stop reading DataStore 5 s after the UI stops collecting (app in background);
+            // Stop reading the stores 5 s after the UI stops collecting (app in background);
             // the last value is kept, so returning to the app never flashes Loading again.
             started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = BrowserUiState.Loading,
+            initialValue = AppUiState.Loading,
         )
+
+    // The last page saved per visit, so the same URL reported twice (page finished and history
+    // update) is written once.
+    private var lastRemembered: Pair<Long, String>? = null
+
+    // The last page recorded in history, for the same reason.
+    private var lastRecorded: String? = null
+
+    // The visit on screen, for deciding where a typed address opens. Null off a page.
+    private var currentVisit: CurrentVisit? = null
+
+    private var nextLoadToken = 0L
+
+    // True while a site is being written (editor Save, onboarding Open), so a second quick OK
+    // can't validate against the same list and insert a duplicate. Main thread only.
+    private var siteWriteInFlight = false
+
+    // Whether an icon was already written during this visit, so the same icon isn't rewritten on every page.
+    private var faviconSavedThisVisit = false
+
+    // Icon writes run one after another, so the flag above is read after the previous write finished.
+    private val faviconWrites = Mutex()
+
+    // History writes run one after another, so a title can never overtake the visit it belongs to.
+    private val historyWrites = Mutex()
+
+    init {
+        viewModelScope.launch {
+            // The migration first: a user who still has the old single site must start on Home.
+            legacyMigration.run()
+            val done = settings.onboardingDone.first()
+            local.update { it.copy(backStack = AppNavigator.startStack(done)) }
+        }
+    }
 
     // "Allow once" domains. In memory only: kept across configuration changes (the ViewModel
     // survives those), forgotten when the process ends. That is the "session".
@@ -76,62 +224,443 @@ class BrowserViewModel(private val settings: SettingsRepository) : ViewModel() {
         if (always) viewModelScope.launch { settings.addAllowedDomain(domain) }
     }
 
+    // ---- Navigation ------------------------------------------------------------------------
+
+    private val currentStack: List<AppRoute>? get() = local.value.backStack
+    private val topRoute: AppRoute? get() = currentStack?.last()
+
     /**
-     * Validates [input] and saves it. On success we don't change the state ourselves: the
-     * repository's Flow emits the new URL and [uiState] becomes Browsing on its own.
+     * Replaces the back stack. Form errors belong to the screen that showed them, and an overlay
+     * only exists over the page it was opened on, so both reset when the top screen changes.
      */
-    fun submitUrl(input: String) {
-        when (val result = UrlNormalizer.normalize(input)) {
-            is UrlResult.Valid -> {
-                setupError.value = null
-                viewModelScope.launch {
-                    settings.saveHomeUrl(result.url)
-                    // After the save, so the browser never flashes the old URL. Also covers
-                    // re-submitting the same URL, where DataStore emits nothing new.
-                    changingSite.value = false
-                }
-            }
-            is UrlResult.Invalid -> setupError.value = result.error
+    private fun setStack(stack: List<AppRoute>, focusSiteId: Long? = null, newVisitUrl: String? = null) {
+        val top = stack.last()
+        val onPage = top is AppRoute.Browser
+        if (!onPage) currentVisit = null
+        local.update { state ->
+            val sameVisit = onPage && top == state.backStack?.last()
+            state.copy(
+                backStack = stack,
+                clearedData = emptySet(),
+                overlay = if (sameVisit) state.overlay else AppOverlay.None,
+                focusSiteId = focusSiteId,
+                editorError = null,
+                onboardingError = null,
+                addressError = null,
+                // Page state belongs to the visit: it starts with [newVisitUrl] and ends when the page is left.
+                currentUrl = if (onPage) newVisitUrl ?: state.currentUrl else null,
+                pendingLoad = if (onPage && newVisitUrl == null) state.pendingLoad else null,
+                visitNavigationMode = if (onPage && newVisitUrl == null) state.visitNavigationMode else null,
+            )
         }
     }
 
-    /** Called when the user edits the URL, so a stale error doesn't stay on screen. */
-    fun clearSetupError() {
-        setupError.value = null
+    /**
+     * Starts a visit by showing [newStack], whose top is the visit's Browser route, and seeds what
+     * belongs to one visit (the home domains, the last saved and recorded page, the unsaved
+     * visit's mode). [siteUrl] is the site's start URL; for an unsaved visit ([siteId] null) it is
+     * the address itself.
+     */
+    private fun enterVisit(newStack: List<AppRoute>, siteId: Long?, siteUrl: String, openUrl: String) {
+        lastRemembered = null
+        lastRecorded = null
+        faviconSavedThisVisit = false
+        currentVisit = CurrentVisit(siteId, HomeDomains.initial(siteUrl, openUrl))
+        setStack(newStack, newVisitUrl = openUrl)
     }
 
-    private val _menuHintVisible = MutableStateFlow(false)
-    private var menuHintJob: Job? = null
+    /** Back from a route that has no handling of its own (the editor, Settings from Home). */
+    fun navigateBack() {
+        currentStack?.let { setStack(AppNavigator.pop(it)) }
+    }
+
+    /** Opens [siteId] on its last page (or its start page) and marks it as the last opened. */
+    fun openSite(siteId: Long) {
+        viewModelScope.launch {
+            val site = sites.site(siteId) ?: return@launch
+            sites.markOpened(siteId)
+            val stack = currentStack ?: return@launch
+            // After the last suspension: a second OK on the tile got here too, and only the first may push.
+            if (topRoute != AppRoute.Home) return@launch
+            enterVisit(AppNavigator.openSite(stack, site), site.id, site.url, site.lastUrl ?: site.url)
+        }
+    }
+
+    /** Back to the Home grid from wherever the user is. */
+    fun showHome() {
+        currentStack?.let { setStack(AppNavigator.toHome(it)) }
+    }
+
+    fun openAddSite() = pushFromHome(AppRoute.SiteEditor(siteId = null))
+
+    fun openEditSite(siteId: Long) = pushFromHome(AppRoute.SiteEditor(siteId))
+
+    private fun pushFromHome(route: AppRoute) {
+        if (topRoute == AppRoute.Home) push(route)
+    }
+
+    private fun push(route: AppRoute) {
+        currentStack?.let { setStack(AppNavigator.push(it, route)) }
+    }
+
+    /** Home asks for its focus request to be forgotten once it has been applied. */
+    fun onFocusHandled() {
+        local.update { it.copy(focusSiteId = null) }
+    }
 
     /**
-     * True for a moment after a long Back press. Placeholder for the app menu (Milestone 7),
-     * which will replace this with real "menu open" state.
+     * Hold Back detected. On a page it toggles the menu; on Home it opens Settings (the page menu
+     * has nothing to act on there); on any other screen it does nothing.
      */
-    val menuHintVisible: StateFlow<Boolean> = _menuHintVisible.asStateFlow()
-
-    /** Hold Back detected. Shows the hint; a second request restarts its timer. */
     fun onMenuRequested() {
-        menuHintJob?.cancel()
-        _menuHintVisible.value = true
-        menuHintJob = viewModelScope.launch {
-            delay(InputTuning.MENU_HINT_VISIBLE_MS.milliseconds)
-            _menuHintVisible.value = false
+        when (topRoute) {
+            is AppRoute.Browser -> local.update { it.withOverlay(OverlayNavigator.onHoldBack(it.overlay)) }
+            AppRoute.Home -> push(AppRoute.Settings)
+            else -> Unit
         }
     }
 
-    /** Opens the setup screen prefilled with the saved URL, e.g. when that site won't load. */
-    fun changeSite() {
-        setupError.value = null
-        changingSite.value = true
+    /** Short Back while the menu or a screen opened from it is showing over a page: close one level. */
+    fun onOverlayBack() = local.update { it.withOverlay(OverlayNavigator.onBack(it.overlay)) }
+
+    /**
+     * Settings, the address bar, Bookmarks or History: an overlay over a page (menu row), or the
+     * matching route from Home. Anything else is ignored, and so is [AppOverlay.None] and
+     * [AppOverlay.Menu].
+     */
+    fun openOverlayOrRoute(kind: AppOverlay) {
+        val route = when (kind) {
+            AppOverlay.Settings -> AppRoute.Settings
+            AppOverlay.AddressBar -> AppRoute.AddressBar
+            AppOverlay.Bookmarks -> AppRoute.Bookmarks
+            AppOverlay.History -> AppRoute.History
+            AppOverlay.None, AppOverlay.Menu -> return
+        }
+        when (topRoute) {
+            is AppRoute.Browser -> local.update { it.withOverlay(OverlayNavigator.open(kind)).copy(addressError = null) }
+            AppRoute.Home -> push(route)
+            else -> Unit
+        }
     }
 
-    /** Back from "Change site": return to the browser with the saved URL unchanged. */
-    fun cancelChangeSite() {
-        setupError.value = null
-        changingSite.value = false
+    fun closeOverlay() = local.update { it.withOverlay(AppOverlay.None) }
+
+    // ---- Sites -----------------------------------------------------------------------------
+
+    /**
+     * Validates and stores a site from the editor: adds one when [siteId] is null, otherwise edits
+     * it. On success returns to Home with the saved tile focused; otherwise the error is shown.
+     */
+    fun saveSite(siteId: Long?, name: String, url: String) {
+        if (siteWriteInFlight) return
+        siteWriteInFlight = true
+        viewModelScope.launch {
+            try {
+                val existing = sites.sites.first()
+                // After the suspension: a second Save may have finished the first one's screen already.
+                if (topRoute != AppRoute.SiteEditor(siteId)) return@launch
+                when (val result = SiteInputValidator.validate(name, url, existing, editingId = siteId)) {
+                    is SiteInputResult.Invalid -> local.update { it.copy(editorError = result.error) }
+                    is SiteInputResult.Valid -> {
+                        val savedId = if (siteId == null) {
+                            sites.add(result.name, result.url)?.id
+                        } else {
+                            sites.update(siteId, result.name, result.url)
+                            siteId
+                        }
+                        if (savedId == null) {
+                            local.update { it.copy(editorError = SiteInputError.DUPLICATE) }
+                            return@launch
+                        }
+                        lastRemembered = null
+                        val stack = currentStack ?: return@launch
+                        setStack(AppNavigator.pop(stack), focusSiteId = savedId)
+                    }
+                }
+            } finally {
+                siteWriteInFlight = false
+            }
+        }
+    }
+
+    /** The user edited the editor's fields, so a stale error shouldn't stay on screen. */
+    fun clearEditorError() = local.update { it.copy(editorError = null) }
+
+    fun deleteSite(siteId: Long) {
+        viewModelScope.launch { sites.delete(siteId) }
+    }
+
+    /** Stores the new grid order after "Move". */
+    fun reorderSites(ids: List<Long>) {
+        viewModelScope.launch { sites.reorder(ids) }
+    }
+
+    /**
+     * A page of the visit shown by [route] finished loading or changed its URL ([AppRoute.Browser.siteId]
+     * is null for an unsaved visit). Ignored unless [route] is the visit on screen: an old WebView can
+     * still report while the screen fades to a new one. The page is recorded in history when it is an
+     * http(s) page, and for a saved site also saved as the resume page when it is on one of the
+     * site's [homeDomains] and different from the last one saved.
+     *
+     * @param title the page's title if it already arrived for this URL, else null.
+     */
+    fun onPageVisited(route: AppRoute.Browser, url: String, homeDomains: Set<String>, title: String?) {
+        if (route != topRoute) return
+        val siteId = route.siteId
+        currentVisit = CurrentVisit(siteId, homeDomains)
+        local.update { it.copy(currentUrl = url) }
+        if (siteId != null && ResumePolicy.shouldRemember(url, homeDomains) && lastRemembered != siteId to url) {
+            lastRemembered = siteId to url
+            viewModelScope.launch { sites.rememberPage(siteId, url) }
+        }
+        if (lastRecorded != url) {
+            lastRecorded = url
+            writeHistory { history.recordVisit(url, title) }
+        }
+    }
+
+    /** The page at [url] reported its [title]; stored on its history row if it has one. */
+    fun onPageTitle(url: String, title: String) {
+        writeHistory { history.updateTitle(url, title) }
+    }
+
+    private fun writeHistory(write: suspend () -> Unit) {
+        viewModelScope.launch { historyWrites.withLock { write() } }
+    }
+
+    /**
+     * The WebView reported an icon while showing [url]. Saved for [siteId] only when that page is
+     * on one of the visit's [homeDomains] (same rule as the resume page), so an allowed-once other
+     * site can't put its icon on this site's tile. The repository keeps the larger one. Unsaved
+     * visits keep none.
+     */
+    fun onFavicon(siteId: Long?, url: String?, homeDomains: Set<String>, icon: Bitmap) {
+        if (siteId == null || url == null || !ResumePolicy.shouldRemember(url, homeDomains)) return
+        viewModelScope.launch {
+            faviconWrites.withLock {
+                if (sites.saveFavicon(siteId, icon, faviconSavedThisVisit)) faviconSavedThisVisit = true
+            }
+        }
+    }
+
+    // ---- Address bar, history, bookmarks ---------------------------------------------------
+
+    /** The user pressed Go in the address bar with [text]: open it, search for it, or refuse it. */
+    fun submitAddress(text: String) {
+        when (val action = AddressInput.parse(text)) {
+            AddressAction.Blank -> Unit
+            AddressAction.Unsupported -> local.update { it.copy(addressError = AddressError.UNSUPPORTED_SCHEME) }
+            is AddressAction.Navigate -> navigateTo(action.url)
+            // The saved engine is read now, so the search always uses the stored choice.
+            is AddressAction.Search -> viewModelScope.launch {
+                navigateTo(settings.browserSettings.first().searchEngine.searchUrl(action.query))
+            }
+        }
+    }
+
+    /**
+     * Opens [url], an address the user chose (typed, suggested, from History or Bookmarks), so it
+     * is never asked about by the navigation policy. See [AddressRouter] for where it opens: in
+     * the page on screen, in a saved site, or in an unsaved visit.
+     */
+    fun navigateTo(url: String) {
+        if (NavigationPolicy.domainOf(url) == null) return
+        viewModelScope.launch {
+            val stack = currentStack ?: return@launch
+            val savedSites = sites.sites.first()
+            val current = currentVisit.takeIf { topRoute is AppRoute.Browser }
+            when (val destination = AddressRouter.route(url, current, savedSites)) {
+                is Destination.InPlace -> local.update {
+                    it.withOverlay(AppOverlay.None).copy(pendingLoad = PendingLoad(nextLoadToken++, destination.url))
+                }
+                is Destination.SavedSite -> {
+                    val site = savedSites.first { it.id == destination.siteId }
+                    sites.markOpened(site.id)
+                    enterVisit(AppNavigator.openVisit(stack, site.id, destination.url), site.id, site.url, destination.url)
+                }
+                is Destination.Unsaved ->
+                    enterVisit(AppNavigator.openVisit(stack, null, destination.url), null, destination.url, destination.url)
+            }
+        }
+    }
+
+    /** The WebView has taken the load asked for with [token]; forget it so it never runs twice. */
+    fun onPendingLoadHandled(token: Long) {
+        local.update { if (it.pendingLoad?.token == token) it.copy(pendingLoad = null) else it }
+    }
+
+    /** The address bar's text changed ([query] is blank while it still shows the prefilled page address). */
+    fun onAddressQueryChanged(query: String) {
+        addressQuery.value = query
+        local.update { it.copy(addressError = null) }
+    }
+
+    private suspend fun suggestionsFor(query: String): List<Suggestion> {
+        val text = query.trim()
+        return if (text.isEmpty()) {
+            SuggestionRanker.rank(text, history.latest(SUGGESTION_LIMIT), bookmarks.latest(SUGGESTION_LIMIT))
+        } else {
+            SuggestionRanker.rank(text, history.search(text, SUGGESTION_SOURCE_LIMIT), bookmarks.search(text, SUGGESTION_SOURCE_LIMIT))
+        }
+    }
+
+    /** Bookmarks [url] or, if it already is, removes the bookmark. */
+    fun toggleBookmark(url: String, title: String?) {
+        viewModelScope.launch { bookmarks.toggle(url, title) }
+    }
+
+    fun removeBookmark(id: Long) {
+        viewModelScope.launch { bookmarks.remove(id) }
+    }
+
+    // Both forget lastRecorded, so the page on screen is recorded again when it next reports its URL.
+    fun removeHistoryEntry(id: Long) {
+        lastRecorded = null
+        viewModelScope.launch { history.remove(id) }
+    }
+
+    fun clearHistory() {
+        lastRecorded = null
+        viewModelScope.launch { history.clear() }
+    }
+
+    // ---- Onboarding ------------------------------------------------------------------------
+
+    /** Step 1: saved at once as the default navigation mode, so a killed app keeps the choice. */
+    fun chooseNavigationMode(mode: NavigationMode) = setDefaultNavigationMode(mode)
+
+    /** Run setup again: onboarding on top of Home, so Back from step 1 returns Home. Nothing is deleted. */
+    fun replayOnboarding() {
+        if (topRoute == AppRoute.Onboarding) return
+        currentStack?.let { setStack(AppNavigator.replayOnboarding(it)) }
+    }
+
+    /** "Done" on the replayed last step: back to Home without adding a site. */
+    fun finishReplay() {
+        if (topRoute != AppRoute.Onboarding) return
+        currentStack?.let { setStack(AppNavigator.toHome(it)) }
+    }
+
+    /**
+     * Step 3: validates the first site, stores it, marks onboarding done and opens the site with
+     * Home underneath. An invalid address keeps the user on the step with an error.
+     */
+    fun finishOnboarding(name: String, url: String) {
+        if (siteWriteInFlight) return
+        siteWriteInFlight = true
+        viewModelScope.launch {
+            try {
+                val existing = sites.sites.first()
+                if (topRoute != AppRoute.Onboarding) return@launch
+                when (val result = SiteInputValidator.validate(name, url, existing)) {
+                    is SiteInputResult.Invalid -> local.update { it.copy(onboardingError = result.error) }
+                    is SiteInputResult.Valid -> {
+                        val site = sites.add(result.name, result.url)
+                        if (site == null) {
+                            local.update { it.copy(onboardingError = SiteInputError.DUPLICATE) }
+                            return@launch
+                        }
+                        sites.markOpened(site.id)
+                        settings.setOnboardingDone(true)
+                        enterVisit(AppNavigator.finishOnboarding(site), site.id, site.url, site.url)
+                    }
+                }
+            } finally {
+                siteWriteInFlight = false
+            }
+        }
+    }
+
+    fun clearOnboardingError() = local.update { it.copy(onboardingError = null) }
+
+    // ---- Settings --------------------------------------------------------------------------
+
+    fun setDesktopMode(enabled: Boolean) {
+        viewModelScope.launch { settings.setDesktopMode(enabled) }
+    }
+
+    /** Step 2 of onboarding and the Theme row; the whole app recolours because the theme comes from the state. */
+    fun setThemeMode(mode: ThemeMode) {
+        viewModelScope.launch { settings.setThemeMode(mode) }
+    }
+
+    /** How the remote works on sites that have no mode of their own; never touches a site's saved choice. */
+    fun setDefaultNavigationMode(mode: NavigationMode) {
+        viewModelScope.launch { settings.setDefaultNavigationMode(mode) }
+    }
+
+    fun setSearchEngine(engine: SearchEngine) {
+        viewModelScope.launch { settings.setSearchEngine(engine) }
+    }
+
+    fun setForceDark(enabled: Boolean) {
+        viewModelScope.launch { settings.setForceDark(enabled) }
+    }
+
+    fun setAdBlocking(enabled: Boolean) {
+        viewModelScope.launch { settings.setAdBlocking(enabled) }
+    }
+
+    /**
+     * Clears one kind of data after the user confirmed it, then marks it cleared for the Settings
+     * row. If the WebView provider is missing the call throws; nothing is marked and nothing crashes.
+     */
+    fun clearData(kind: ClearDataKind) {
+        viewModelScope.launch {
+            try {
+                when (kind) {
+                    ClearDataKind.History -> {
+                        lastRecorded = null
+                        history.clear()
+                    }
+                    ClearDataKind.CookiesAndSiteData -> dataCleaner.clearCookiesAndSiteData()
+                    ClearDataKind.Cache -> dataCleaner.clearCache()
+                }
+                local.update { it.copy(clearedData = it.clearedData + kind) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // The row simply doesn't say "Cleared", so the user can try again.
+            }
+        }
+    }
+
+    /**
+     * Remembers how the remote works on [siteId] (menu row, or hold OK in D-pad mode). An unsaved
+     * visit ([siteId] null) has no row: its choice lasts until the visit ends.
+     */
+    fun setSiteNavigationMode(siteId: Long?, mode: NavigationMode) {
+        if (siteId == null) {
+            local.update { it.copy(visitNavigationMode = mode) }
+        } else {
+            viewModelScope.launch { sites.setNavigationMode(siteId, mode) }
+        }
+    }
+
+    fun zoomIn() = setZoom(ZoomLevels::next)
+
+    fun zoomOut() = setZoom(ZoomLevels::previous)
+
+    fun resetZoom() {
+        viewModelScope.launch { settings.setZoomPercent(ZoomLevels.DEFAULT) }
+    }
+
+    /** Removes [domain] from the "Always allow" list; the guard sees it on the next navigation. */
+    fun removeAllowedDomain(domain: String) {
+        viewModelScope.launch { settings.removeAllowedDomain(domain) }
+    }
+
+    private fun setZoom(step: (Int) -> Int) {
+        viewModelScope.launch { settings.updateZoomPercent(step) }
     }
 
     companion object {
+        /** Wait for a pause in typing before querying the databases for suggestions. */
+        private const val SUGGESTION_DEBOUNCE_MS = 150L
+
+        /** Rows fetched per table before ranking keeps the best [SUGGESTION_LIMIT]. */
+        private const val SUGGESTION_SOURCE_LIMIT = 50
+
         /**
          * Tells ViewModelProvider how to build this ViewModel. The framework creates ViewModels
          * itself (so it can keep them across recreation), so constructor arguments must come
@@ -139,8 +668,15 @@ class BrowserViewModel(private val settings: SettingsRepository) : ViewModel() {
          */
         val Factory = viewModelFactory {
             initializer {
-                val app = this[APPLICATION_KEY] as VideoWebBrowserApp
-                BrowserViewModel(app.container.settingsRepository)
+                val container = (this[APPLICATION_KEY] as VideoWebBrowserApp).container
+                BrowserViewModel(
+                    container.settingsRepository,
+                    container.sitesRepository,
+                    container.legacyHomeUrlMigration,
+                    container.historyRepository,
+                    container.bookmarksRepository,
+                    container.browsingDataCleaner,
+                )
             }
         }
     }

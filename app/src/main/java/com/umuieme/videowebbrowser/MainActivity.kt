@@ -7,20 +7,17 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.ViewModelProvider
-import com.umuieme.videowebbrowser.browser.back.PageBackCallback
 import com.umuieme.videowebbrowser.input.BackKeyTracker
 import com.umuieme.videowebbrowser.input.BackPress
 import com.umuieme.videowebbrowser.input.KeyRouter
 import com.umuieme.videowebbrowser.ui.AppRoot
 import com.umuieme.videowebbrowser.ui.BrowserViewModel
-import com.umuieme.videowebbrowser.ui.theme.VideoWebBrowserTheme
 
 /**
  * The app's single Activity. It owns window-level concerns (full screen, the Back key) and
@@ -29,16 +26,6 @@ import com.umuieme.videowebbrowser.ui.theme.VideoWebBrowserTheme
 class MainActivity : ComponentActivity() {
 
     private val container get() = (application as VideoWebBrowserApp).container
-
-    // Lowest step of the Back chain (close popup / history / exit). Added first, in onCreate, so
-    // every callback added later (scroll mode, full screen, dialogs) is asked before it.
-    private val pageBackCallback by lazy {
-        PageBackCallback(
-            scripts = container.pageScripts,
-            onExit = ::finish,
-            onExitHint = { Toast.makeText(this, R.string.back_again_to_exit, Toast.LENGTH_SHORT).show() },
-        )
-    }
 
     // Lives as long as the Activity. Screens register key handlers on it while they're shown.
     private val keyRouter = KeyRouter()
@@ -59,20 +46,16 @@ class MainActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         hideSystemBars()
 
-        // Registered with the Activity as lifecycle owner, so it is removed automatically when
-        // the Activity is destroyed.
-        onBackPressedDispatcher.addCallback(this, pageBackCallback)
-
         setContent {
-            VideoWebBrowserTheme {
-                AppRoot(
-                    keyRouter = keyRouter,
-                    onWebViewChanged = { pageBackCallback.webView = it },
-                    adBlockerHolder = container.adBlockerHolder,
-                    pageScripts = container.pageScripts,
-                    viewModel = viewModel,
-                )
-            }
+            // AppRoot applies the theme itself, because the chosen theme comes from the ViewModel.
+            AppRoot(
+                keyRouter = keyRouter,
+                adBlockerHolder = container.adBlockerHolder,
+                pageScripts = container.pageScripts,
+                faviconFile = container.faviconStore::file,
+                forceDarkSupported = container.forceDarkSupported,
+                viewModel = viewModel,
+            )
         }
     }
 
@@ -81,7 +64,8 @@ class MainActivity : ComponentActivity() {
      *
      * - **Back** is always taken here, so it never reaches the WebView directly (WebView would
      *   otherwise navigate back on its own and skip our chain). A short press goes to
-     *   OnBackPressedDispatcher, which runs the Back chain; a hold opens the menu. This relies on
+     *   OnBackPressedDispatcher, which runs the Back chain (it lives in the browser route and the
+     *   other screens, see BackStepCallback); a hold opens the menu, or Settings on Home. This relies on
      *   targetSdk 35: from 36, predictive back delivers Back outside dispatchKeyEvent (see
      *   CLAUDE.md). The on-screen keyboard still closes on Back: Android offers the key to the
      *   IME before the Activity sees it.

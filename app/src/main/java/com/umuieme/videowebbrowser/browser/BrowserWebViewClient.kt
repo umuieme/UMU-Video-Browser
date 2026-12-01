@@ -69,11 +69,23 @@ class BrowserWebViewClient(
     override fun onPageFinished(view: WebView, url: String) {
         guard.onPageFinished(url)
         listener.onPageFinished(url)
+        // Before onUrlChanged: a page that failed its certificate check must already carry its
+        // error, or it would be saved to History and as the site's resume page.
         reportSslFailureIfPage(view, url)
+        listener.onUrlChanged(url)
         calibrationScript?.let { script ->
             // evaluateJavascript returns the script's last value, JSON-encoded.
             view.evaluateJavascript(script) { result -> Log.d(CALIBRATION_TAG, "$result url=$url") }
         }
+    }
+
+    /**
+     * The history entry changed: a new page committed, or a single-page app called
+     * `history.pushState`/`replaceState`. No page load happens in the second case, so this is the
+     * only place such a URL change is seen.
+     */
+    override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+        listener.onUrlChanged(url)
     }
 
     override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {

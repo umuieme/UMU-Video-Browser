@@ -31,8 +31,17 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build debug APK and run lint
-        run: ./gradlew assembleDebug lint
+      # The unsigned release build catches R8, resource shrinking and lintVitalRelease problems
+      # on the PR instead of on a tag build; `test` runs the JVM unit tests so a broken test
+      # fails the PR rather than the release workflow.
+      - name: Build debug and release APKs, run lint and unit tests
+        run: ./gradlew assembleDebug assembleRelease lint test
+
+      - name: Test the tag-to-version script
+        run: bash scripts/version-from-tag.test.sh
+
+      - name: Check the release APK
+        run: bash scripts/check-release-apk.sh app/build/outputs/apk/release/app-release-unsigned.apk
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
