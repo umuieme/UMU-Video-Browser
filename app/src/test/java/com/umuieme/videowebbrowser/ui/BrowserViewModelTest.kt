@@ -877,9 +877,9 @@ class BrowserViewModelTest {
         val icon = Mockito.mock(Bitmap::class.java)
         Mockito.`when`(icon.width).thenReturn(64)
 
-        vm.onFavicon(ids.single(), icon)
+        vm.onFavicon(ids.single(), "https://example.com/", setOf("example.com"), icon)
         eventually("first icon saved") { faviconStore.saved.size == 1 }
-        vm.onFavicon(ids.single(), icon)
+        vm.onFavicon(ids.single(), "https://example.com/", setOf("example.com"), icon)
         // Nothing to poll for (a skipped write leaves no trace), so give the queued write time to run.
         runBlocking { delay(200) }
         assertEquals(listOf(ids.single()), faviconStore.saved)
@@ -888,8 +888,25 @@ class BrowserViewModelTest {
         vm.navigateBack()
         vm.awaitStack(listOf(AppRoute.Home))
         vm.openSiteAndWait(ids.single())
-        vm.onFavicon(ids.single(), icon)
+        vm.onFavicon(ids.single(), "https://example.com/", setOf("example.com"), icon)
         eventually("saved again in the new visit") { faviconStore.saved.size == 2 }
+    }
+
+    @Test
+    fun `an icon from a page off the site's domains is not saved`() {
+        val (vm, ids) = startOnHome("https://example.com")
+        vm.openSiteAndWait(ids.single())
+        val icon = Mockito.mock(Bitmap::class.java)
+        Mockito.`when`(icon.width).thenReturn(64)
+
+        // An allowed-once page on another site, and a page with no URL yet.
+        vm.onFavicon(ids.single(), "https://other.org/", setOf("example.com"), icon)
+        vm.onFavicon(ids.single(), null, setOf("example.com"), icon)
+        runBlocking { delay(200) }
+        assertEquals(emptyList<Long>(), faviconStore.saved)
+
+        vm.onFavicon(ids.single(), "https://www.example.com/watch", setOf("example.com"), icon)
+        eventually("on-site icon saved") { faviconStore.saved.size == 1 }
     }
 
     @Test

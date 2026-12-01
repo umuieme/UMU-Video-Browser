@@ -109,7 +109,7 @@ import com.umuieme.videowebbrowser.ui.video.VideoOsd
  *   ViewModel decides whether to save it as the resume page and records it in history (with the
  *   title if it already arrived).
  * @param onPageTitle the page at a URL reported its title.
- * @param onFavicon the page reported its icon.
+ * @param onFavicon the page at a URL reported its icon (with this visit's home domains).
  * @param pendingLoad an address to load in this WebView, from the address bar, History or
  *   Bookmarks; run once, then [onPendingLoadHandled] tells the ViewModel.
  * @param bookmarkedUrls the URLs that are bookmarked, for the menu's Bookmark row.
@@ -139,7 +139,7 @@ fun BrowserScreen(
     onShowSites: () -> Unit,
     onPageVisited: (url: String, homeDomains: Set<String>, title: String?) -> Unit,
     onPageTitle: (url: String, title: String) -> Unit,
-    onFavicon: (Bitmap) -> Unit,
+    onFavicon: (url: String?, homeDomains: Set<String>, icon: Bitmap) -> Unit,
     pendingLoad: PendingLoad?,
     onPendingLoadHandled: (token: Long) -> Unit,
     bookmarkedUrls: Set<String>,
@@ -202,7 +202,7 @@ fun BrowserScreen(
                 if (url != null && pageState.mainFrameError == null) currentOnPageTitle(url, title)
             }
 
-            override fun onIcon(icon: Bitmap) = currentOnFavicon(icon)
+            override fun onIcon(url: String?, icon: Bitmap) = currentOnFavicon(url, guard.homeDomains, icon)
         }
     }
     val webViewResult = remember(creationAttempt) {
@@ -324,7 +324,7 @@ fun BrowserScreen(
                         pageState.rendererGone = false
                         creationAttempt++
                     } else {
-                        guard.loadSite(webView, siteUrl, siteUrl)
+                        guard.reloadSite(webView, siteUrl, siteUrl)
                     }
                     onCloseOverlay()
                 },
@@ -362,12 +362,12 @@ private fun reloadPage(
 }
 
 /**
- * Loads a page that failed again. A page on the site goes through [NavigationGuard.loadSite], so
- * the site stays home; any other page (allowed once) is just a trusted load.
+ * Loads a page that failed again. A page on the site goes through [NavigationGuard.reloadSite], so
+ * the visit's home domains stay; any other page (allowed once) is just a trusted load.
  */
 private fun retryPage(webView: WebView, guard: NavigationGuard, failedUrl: String, siteUrl: String) {
     if (NavigationPolicy.domainOf(failedUrl) in guard.homeDomains) {
-        guard.loadSite(webView, failedUrl, siteUrl)
+        guard.reloadSite(webView, failedUrl, siteUrl)
     } else {
         guard.loadTrusted(webView, failedUrl)
     }

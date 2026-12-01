@@ -807,3 +807,14 @@ Notes: needs the four GitHub secrets from [docs/RELEASING.md](RELEASING.md).
 | 12.8 | Install a debug build from Android Studio. | Appears next to the release as "Umu Video Browser Debug", with its own empty data; the release keeps its sites. |
 | 12.9 | Tag `v0.2.1`, install it with `adb install -r` over 12.4. | Upgrade succeeds; sites, history, bookmarks and settings are kept. |
 | 12.10 | `adb install -r` the older `v0.2.0` APK over `v0.2.1`. | Refused as a downgrade (`INSTALL_FAILED_VERSION_DOWNGRADE`). |
+
+## Review fixes before the first release
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| R.1 | Open a saved site, follow a link to another site and pick "Allow once"; let that page load fully. Go Home. | The site's tile still shows its own icon, not the other site's. |
+| R.2 | Open a site whose start page redirects to another domain (e.g. `site.com` → `cdn-site.tv`). Menu > Site start page, then open a link on the redirected domain. | The link opens without the "another site" question, and Home > the tile resumes on that page. |
+| R.3 | Same site as R.2, turn off Wi-Fi, open a page on the redirected domain so it fails, turn Wi-Fi on, Retry. | The page loads; links on that domain still open without being asked about. |
+| R.4 | On a page that changes its URL by itself (e.g. a video page that adds a timestamp), open the address bar and wait a few seconds without typing. | The suggestions keep showing recent history and bookmarks; they don't switch to matches for the old URL. |
+| R.5 | Menu > Zoom in, press OK twice quickly (from 100%). | Zoom moves two steps, not one. |
+| R.6 | Push a release tag (with 12.1). | The Release workflow log shows the `lint` task running before `assembleRelease`. |

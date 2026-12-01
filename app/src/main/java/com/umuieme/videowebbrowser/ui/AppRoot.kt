@@ -137,7 +137,7 @@ fun AppRoot(
                                 onShowSites = viewModel::showHome,
                                 onPageVisited = { url, homeDomains, title -> viewModel.onPageVisited(route, url, homeDomains, title) },
                                 onPageTitle = viewModel::onPageTitle,
-                                onFavicon = { icon -> viewModel.onFavicon(route.siteId, icon) },
+                                onFavicon = { url, homeDomains, icon -> viewModel.onFavicon(route.siteId, url, homeDomains, icon) },
                                 pendingLoad = state.pendingLoad,
                                 onPendingLoadHandled = viewModel::onPendingLoadHandled,
                                 bookmarkedUrls = bookmarkedUrls,

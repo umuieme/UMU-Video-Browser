@@ -428,9 +428,14 @@ class BrowserViewModel(
         viewModelScope.launch { historyWrites.withLock { write() } }
     }
 
-    /** The WebView reported an icon for [siteId]; the repository keeps the larger one. Unsaved visits keep none. */
-    fun onFavicon(siteId: Long?, icon: Bitmap) {
-        if (siteId == null) return
+    /**
+     * The WebView reported an icon while showing [url]. Saved for [siteId] only when that page is
+     * on one of the visit's [homeDomains] (same rule as the resume page), so an allowed-once other
+     * site can't put its icon on this site's tile. The repository keeps the larger one. Unsaved
+     * visits keep none.
+     */
+    fun onFavicon(siteId: Long?, url: String?, homeDomains: Set<String>, icon: Bitmap) {
+        if (siteId == null || url == null || !ResumePolicy.shouldRemember(url, homeDomains)) return
         viewModelScope.launch {
             faviconWrites.withLock {
                 if (sites.saveFavicon(siteId, icon, faviconSavedThisVisit)) faviconSavedThisVisit = true
@@ -640,8 +645,7 @@ class BrowserViewModel(
     }
 
     private fun setZoom(step: (Int) -> Int) {
-        val current = (uiState.value as? AppUiState.Ready)?.settings?.zoomPercent ?: ZoomLevels.DEFAULT
-        viewModelScope.launch { settings.setZoomPercent(step(current)) }
+        viewModelScope.launch { settings.updateZoomPercent(step) }
     }
 
     companion object {

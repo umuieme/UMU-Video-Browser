@@ -35,6 +35,6 @@ interface PageListener {
      */
     fun onTitle(url: String?, title: String) {}
 
-    /** The page reported its favicon. */
-    fun onIcon(icon: Bitmap) {}
+    /** The page reported its favicon. [url] is the page the WebView was showing then, or null. */
+    fun onIcon(url: String?, icon: Bitmap) {}
 }

@@ -5,6 +5,8 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -89,6 +91,16 @@ class SettingsRepositoryTest {
     fun `zoom is snapped to a known level before storing`() = runTest {
         repository.setZoomPercent(103)
         assertEquals(100, repository.browserSettings.first().zoomPercent)
+    }
+
+    @Test
+    fun `two zoom steps started together both apply`() = runTest {
+        // Both start before either write lands; each must step from the other's result.
+        val first = async(Dispatchers.IO) { repository.updateZoomPercent(ZoomLevels::next) }
+        val second = async(Dispatchers.IO) { repository.updateZoomPercent(ZoomLevels::next) }
+        awaitAll(first, second)
+        val expected = ZoomLevels.next(ZoomLevels.next(ZoomLevels.DEFAULT))
+        assertEquals(expected, repository.browserSettings.first().zoomPercent)
     }
 
     @Test

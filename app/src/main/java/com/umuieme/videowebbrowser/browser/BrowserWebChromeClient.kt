@@ -33,7 +33,7 @@ class BrowserWebChromeClient(
     }
 
     override fun onReceivedIcon(view: WebView, icon: Bitmap) {
-        listener.onIcon(icon)
+        listener.onIcon(view.url, icon)
     }
 
     override fun getDefaultVideoPoster(): Bitmap = transparentPoster

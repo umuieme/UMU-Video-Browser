@@ -75,12 +75,15 @@ fun AddressBarScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val state = rememberTextFieldState(initialText, TextRange(0, initialText.length))
+    // Captured once: the page behind can change its URL (pushState, a redirect) while this is open,
+    // and the field keeps its first text, so later values of initialText must not be compared.
+    val openedWith = remember { initialText }
+    val state = rememberTextFieldState(openedWith, TextRange(0, openedWith.length))
     val fieldFocus = remember { FocusRequester() }
     val currentOnQueryChanged by rememberUpdatedState(onQueryChanged)
-    LaunchedEffect(state, initialText) {
+    LaunchedEffect(state) {
         snapshotFlow { state.text.toString() }.collect { text ->
-            currentOnQueryChanged(if (text == initialText) "" else text)
+            currentOnQueryChanged(if (text == openedWith) "" else text)
         }
     }
 

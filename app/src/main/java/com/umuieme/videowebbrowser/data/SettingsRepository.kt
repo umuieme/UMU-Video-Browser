@@ -132,6 +132,17 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { prefs -> prefs[Keys.AD_BLOCKING] = enabled }
     }
 
+    /**
+     * Replaces the stored zoom with [step] of it, read and written in one DataStore edit, so two
+     * quick presses each move a step (reading the UI state could see the old value twice).
+     */
+    suspend fun updateZoomPercent(step: (Int) -> Int) {
+        dataStore.edit { prefs ->
+            val current = ZoomLevels.snap(prefs[Keys.PAGE_ZOOM_PERCENT] ?: ZoomLevels.DEFAULT)
+            prefs[Keys.PAGE_ZOOM_PERCENT] = ZoomLevels.snap(step(current))
+        }
+    }
+
     /** Stores [percent] snapped to the nearest [ZoomLevels] step. */
     suspend fun setZoomPercent(percent: Int) {
         dataStore.edit { prefs -> prefs[Keys.PAGE_ZOOM_PERCENT] = ZoomLevels.snap(percent) }
