@@ -57,12 +57,3 @@ no new tag is needed.
 - `shasum -a 256 -c UmuVideoBrowser-x.y.z.apk.sha256`.
 - `apksigner verify --print-certs UmuVideoBrowser-x.y.z.apk` shows your certificate, not
   "Android Debug".
-
-## First install on the TV: one-time uninstall
-
-Earlier debug builds were installed as `com.umuieme.videowebbrowser` with the debug key. The
-release has the same id with your release key, so Android refuses to update it
-(`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). Uninstall the old build once
-(`adb uninstall com.umuieme.videowebbrowser`) and re-add your sites; that deletes its sites,
-history and bookmarks. Debug builds now use `com.umuieme.videowebbrowser.debug`, so this won't
-happen again.

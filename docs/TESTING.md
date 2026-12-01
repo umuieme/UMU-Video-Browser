@@ -800,7 +800,7 @@ Notes: needs the four GitHub secrets from [docs/RELEASING.md](RELEASING.md).
 | 12.1 | Add the four secrets, push tag `v0.2.0` (or the first real version). | The Release workflow passes; the Releases page has `v0.2.0` with generated notes, `UmuVideoBrowser-0.2.0.apk` and its `.sha256`. |
 | 12.2 | Delete one secret (or use a fork without them) and run the workflow from Actions. | The run fails at the secret check, naming the missing secret; nothing is published. Restore it and Re-run all jobs: passes. |
 | 12.3 | `shasum -a 256 -c` the downloaded `.sha256`; `apksigner verify --print-certs` the APK. | Checksum OK; the certificate is your release key, not "Android Debug". |
-| 12.4 | Uninstall the old debug-signed `com.umuieme.videowebbrowser` from the TV, `adb install` the release APK. | Installs; the launcher shows the banner and "Umu Video Browser"; onboarding runs. |
+| 12.4 | `adb install` the release APK on the TV. | Installs; the launcher shows the banner and "Umu Video Browser"; onboarding runs. |
 | 12.5 | Settings > About. | Version `0.2.0` (no `-debug`). |
 | 12.6 | Release build smoke test: add a video site, play a video full screen, Play/Pause, Left/Right seek, Back leaves full screen. | All work as in the debug build (proves R8 kept the media bridge). |
 | 12.7 | Release build: pointer, hold OK through D-pad and scroll modes, hold Back menu, address bar search, a blocked pop-up toast, ad blocking on a site with ads. | Same behaviour as the debug build; no crash. |
