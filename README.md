@@ -137,13 +137,14 @@ keystore the release build is unsigned; to sign it locally, copy `keystore.prope
 
 CI (GitHub Actions) builds the debug and the unsigned release APK, runs lint and the release
 checks on every push to `main` and on pull requests, and attaches the debug APK to the run as an
-artifact. Pushing a tag such as `v1.2.3` builds a signed release and publishes it on the Releases
-page; see [docs/RELEASING.md](docs/RELEASING.md).
+artifact. Pushing a tag such as `v1.2.3` builds a signed release APK and an App Bundle (`.aab`,
+for Google Play) and publishes both on the Releases page; see [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Install a release
 
 1. Download `UmuVideoBrowser-x.y.z.apk` and its `.sha256` from the
-   [Releases](../../releases) page.
+   [Releases](../../releases) page. (The `.aab` next to it is for Google Play and can't be
+   installed directly.)
 2. Check the download: `shasum -a 256 -c UmuVideoBrowser-x.y.z.apk.sha256`.
 3. Install it with `adb install -r UmuVideoBrowser-x.y.z.apk` (see the adb section below), or open
    the file on the TV with a file manager or downloader app after allowing unknown sources.

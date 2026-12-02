@@ -797,7 +797,7 @@ Notes: needs the four GitHub secrets from [docs/RELEASING.md](RELEASING.md).
 
 | # | Steps | Expected result |
 |---|-------|-----------------|
-| 12.1 | Add the four secrets, push tag `v0.2.0` (or the first real version). | The Release workflow passes; the Releases page has `v0.2.0` with generated notes, `UmuVideoBrowser-0.2.0.apk` and its `.sha256`. |
+| 12.1 | Add the four secrets, push tag `v0.2.0` (or the first real version). | The Release workflow passes; the Releases page has `v0.2.0` with generated notes, `UmuVideoBrowser-0.2.0.apk`, `UmuVideoBrowser-0.2.0.aab` and a `.sha256` for each. |
 | 12.2 | Delete one secret (or use a fork without them) and run the workflow from Actions. | The run fails at the secret check, naming the missing secret; nothing is published. Restore it and Re-run all jobs: passes. |
 | 12.3 | `shasum -a 256 -c` the downloaded `.sha256`; `apksigner verify --print-certs` the APK. | Checksum OK; the certificate is your release key, not "Android Debug". |
 | 12.4 | `adb install` the release APK on the TV. | Installs; the launcher shows the banner and "Umu Video Browser"; onboarding runs. |
@@ -807,6 +807,7 @@ Notes: needs the four GitHub secrets from [docs/RELEASING.md](RELEASING.md).
 | 12.8 | Install a debug build from Android Studio. | Appears next to the release as "Umu Video Browser Debug", with its own empty data; the release keeps its sites. |
 | 12.9 | Tag `v0.2.1`, install it with `adb install -r` over 12.4. | Upgrade succeeds; sites, history, bookmarks and settings are kept. |
 | 12.10 | `adb install -r` the older `v0.2.0` APK over `v0.2.1`. | Refused as a downgrade (`INSTALL_FAILED_VERSION_DOWNGRADE`). |
+| 12.11 | `keytool -printcert -jarfile UmuVideoBrowser-0.2.0.aab`, then upload the AAB to an internal testing track in Play Console and install from Play on the TV (optional, needs a Play developer account). | Same certificate as the APK (12.3); Play accepts the bundle; the app installs, shows the banner and plays a video like 12.6. |
 
 ## Review fixes before the first release
 
