@@ -1,5 +1,30 @@
 # Progress
 
+All twelve milestones are done. Each one was planned, built, reviewed and tested through the
+`/milestone` pipeline (see "Built with Claude Code" in the [README](../README.md)); the plans are
+in [plans/](plans).
+
+## Overview
+
+| # | Milestone | Status |
+|---|-----------|--------|
+| 1 | Skeleton: TV manifest, launcher banner, CI building the debug APK | Done |
+| 2 | First-run URL screen, full-screen WebView, settings (DataStore) | Done |
+| 3 | Pointer mode: on-screen pointer moved with the arrows, OK clicks | Done |
+| 4 | Video playback: full screen, player remote controls, media keys, screen kept on while playing, DRM (Widevine) | Done |
+| 5 | Navigation policy: pop-up, redirect and intent:// blocking, domain allowlist, ad-domain blocking | Done |
+| 6 | Scroll mode, Back handling (closes site popups, goes back), hold Back detection | Done |
+| 7 | Settings screen and menu, zoom, desktop user agent, D-pad mode, icon and banner | Done |
+| 8 | Onboarding, sites and home screen: first-run setup, home grid of sites, resume last page | Done |
+| 9 | D-pad spatial navigation | Done |
+| 10 | Address bar, history, bookmarks | Done |
+| 11 | Settings additions and polish | Done |
+| 12 | Release build: signed R8 APK published on GitHub Releases | Done |
+
+## Checklist
+
+The `/milestone` orchestrator reads and ticks these lines.
+
 - [x] 1. Skeleton: TV manifest, Gradle config, banner, GitHub repo, CI building the debug APK
 - [x] 2. Full-screen WebView + first-run URL screen + DataStore settings
 - [x] 3. Pointer mode

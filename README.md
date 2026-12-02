@@ -2,15 +2,37 @@
   <img src="docs/logo/logo.svg" alt="Umu Video Browser logo: a TV remote D-pad around a red play button" width="420">
 </p>
 
-# Umu Video Browser
+<h1 align="center">Umu Video Browser</h1>
 
-A native Android TV browser built for watching videos on websites with a TV remote.
+<p align="center">
+  <b>Watch videos on any website with just your TV remote.</b><br>
+  A native Android TV browser that gets you past pop-ups and redirects to a smooth, full-screen video.
+</p>
+
+<p align="center">
+  <a href="https://github.com/umuieme/UMU-Video-Browser/actions/workflows/android.yml"><img src="https://github.com/umuieme/UMU-Video-Browser/actions/workflows/android.yml/badge.svg" alt="Android CI"></a>
+  <a href="https://github.com/umuieme/UMU-Video-Browser/releases/latest"><img src="https://img.shields.io/github/v/release/umuieme/UMU-Video-Browser" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/min%20Android-9%20(API%2028)-3DDC84?logo=android&logoColor=white" alt="Min Android 9 (API 28)">
+</p>
+
+<!-- Demo GIF: D-pad through a thumbnail row → open a video → full screen → seek.
+<p align="center"><img src="docs/screenshots/demo.gif" alt="Demo: D-pad through thumbnails, open a video, full screen, seek" width="720"></p>
+-->
+
+> **Umu Video Browser** is the app name. The repository is
+> [UMU-Video-Browser](https://github.com/umuieme/UMU-Video-Browser), and the Android project and
+> package use the code name **VideoWebBrowser** (`com.umuieme.videowebbrowser`). They're all the
+> same app.
+
 Kotlin + Jetpack Compose for TV, with the site rendered in a full-screen WebView.
 
 Features: smooth full-screen video, remote keys that control the player, blocking the
 popups and redirects that get in the way of a video, an on-screen pointer, a scroll mode
 for dialogs and lists, an address bar with history and bookmarks. It only relies on keys every remote has (arrows, OK, Back, Play/Pause).
 The site URL is chosen at first run; nothing is hardcoded.
+
+All twelve milestones are done; the build history is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## Screenshots
 
@@ -24,26 +46,62 @@ Taken on the Android TV emulator (1080p) with [vimeo.com](https://vimeo.com) add
 
 ![Vimeo in D-pad mode with the highlight ring on the Learn more button](docs/screenshots/dpad-mode.jpg)
 
-## Status
+<!-- More screenshots to add:
+| Full-screen video with the on-screen display | Scroll mode on a dialog |
+|----------------------------------------------|-------------------------|
+| ![Big Buck Bunny playing full screen with the app's on-screen display](docs/screenshots/video-osd.jpg) | ![Scroll mode scrolling a site dialog](docs/screenshots/scroll-mode.jpg) |
 
-All twelve milestones are done:
+| Hold-Back menu | Blocked pop-up hint |
+|----------------|---------------------|
+| ![The app menu opened by holding Back](docs/screenshots/menu.jpg) | ![The "Blocked: …" hint after a pop-up was stopped](docs/screenshots/blocked-hint.jpg) |
+-->
 
-| # | Milestone | Status |
-|---|-----------|--------|
-| 1 | Skeleton: TV manifest, launcher banner, CI building the debug APK | Done |
-| 2 | First-run URL screen, full-screen WebView, settings (DataStore) | Done |
-| 3 | Pointer mode: on-screen pointer moved with the arrows, OK clicks | Done |
-| 4 | Video playback: full screen, player remote controls, media keys, screen kept on while playing, DRM (Widevine) | Done |
-| 5 | Navigation policy: pop-up, redirect and intent:// blocking, domain allowlist, ad-domain blocking | Done |
-| 6 | Scroll mode, Back handling (closes site popups, goes back), hold Back detection | Done |
-| 7 | Settings screen and menu, zoom, desktop user agent, D-pad mode, icon and banner | Done |
-| 8 | Onboarding, sites and home screen: first-run setup, home grid of sites, resume last page | Done |
-| 9 | D-pad spatial navigation | Done |
-| 10 | Address bar, history, bookmarks | Done |
-| 11 | Settings additions and polish | Done |
-| 12 | Release build: signed R8 APK published on GitHub Releases | Done |
+## How it works
 
-### Remote controls so far
+```mermaid
+flowchart LR
+    Remote["TV remote"] --> Activity["MainActivity<br/>dispatchKeyEvent"]
+    Activity --> Modes["Input mode<br/>D-pad / Pointer / Scroll"]
+    Modes -->|"native touch, hover,<br/>wheel MotionEvents"| WebView
+    Modes -->|"evaluateJavascript"| Spatial["spatial-nav.js"]
+    Activity -->|"Play/Pause, seek"| Media["MediaController"]
+    Media <-->|"WebMessageListener"| Agent["media-agent.js<br/>in every frame"]
+    Agent --- WebView
+    Spatial --- WebView
+    WebView -->|"navigations,<br/>requests, pop-ups"| Guard["NavigationGuard<br/>policy + ad blocker"]
+```
+
+- **Remote input becomes real input.** Pointer clicks, hover and scrolling are sent to the WebView
+  as native `MotionEvent`s (touch, hover, wheel), not JavaScript `dispatchEvent`. Chromium treats
+  them as a real finger or mouse: the DOM events are trusted, they count as a user gesture (needed
+  for `play()` with sound, full screen, the keyboard), and they land inside cross-origin iframes.
+  See [InputInjector.kt](app/src/main/java/com/umuieme/videowebbrowser/input/InputInjector.kt).
+- **A media agent in every frame.** [media-agent.js](app/src/main/assets/js/media-agent.js) is
+  injected with `addDocumentStartJavaScript` into every document and iframe, of any origin, before
+  the page's own scripts. It talks to Kotlin through `addWebMessageListener`, where each frame's
+  reply proxy is its address, so Play/Pause and seek reach even an embedded cross-origin player.
+  See [MediaController.kt](app/src/main/java/com/umuieme/videowebbrowser/browser/media/MediaController.kt).
+- **Spatial navigation by the W3C rules.** In D-pad mode,
+  [spatial-nav.js](app/src/main/assets/js/spatial-nav.js) finds the clickable elements, scores
+  candidates in the pressed direction following the CSS Spatial Navigation draft, keeps the ring
+  in view, traps it inside an open site dialog and scrolls when there is nothing to jump to.
+- **Pop-ups caught in a throwaway WebView.** WebView doesn't tell you where `window.open()` is
+  going, so `onCreateWindow` hands it an off-screen WebView with JavaScript off, reads the first
+  URL it's asked to load, cancels it and destroys the view. The URL then goes through the
+  navigation rules. See [PopupCatcher.kt](app/src/main/java/com/umuieme/videowebbrowser/browser/policy/PopupCatcher.kt).
+- **Navigation rules and ad-domain blocking.** A small, unit-tested
+  [NavigationPolicy](app/src/main/java/com/umuieme/videowebbrowser/browser/policy/NavigationPolicy.kt)
+  decides every navigation: non-http(s) schemes like `intent:` are blocked, iframes are allowed,
+  the current site and the allowlist are trusted, pop-ups to other sites are blocked, redirects of
+  loads the app started are allowed, and a click to another site asks first. Everything else is
+  blocked, with a short "Blocked: …" hint. Requests to known ad domains are dropped in
+  `shouldInterceptRequest`.
+- **A release workflow with least privilege.** [release.yml](.github/workflows/release.yml) splits
+  the work into two jobs: `build` holds the signing secrets but has a read-only token, and
+  `publish` has the write token to create the GitHub Release but never sees the secrets. The
+  signature, R8 output and App Bundle are verified before anything is published.
+
+### Remote controls
 
 | Key | On a page | Video in full screen |
 |-----|-----------|----------------------|
@@ -114,6 +172,53 @@ settings, and leaves out WebView data such as logins.
 If the site won't load, the error screen offers **Retry** and **All sites**.
 
 The manual test checklist for the TV is in [docs/TESTING.md](docs/TESTING.md).
+
+## Known limitations
+
+- **DRM quality.** Android System WebView gets Widevine at a lower security level than native
+  apps on most TVs, so DRM-protected sites may serve a lower resolution than their native TV app.
+- **Cross-origin iframes in D-pad mode.** Injected scripts can't see inside an iframe from another
+  domain, so the D-pad ring can't move between the controls of an embedded player; OK just taps the
+  player. The media keys (Play/Pause, seek) and the player's own controls still reach it, through the
+  media agent and native taps. The pointer works inside iframes as usual.
+- **No diagonal pointer movement on some remotes.** Remotes that send only one key at a time can't
+  hold two arrows together, so the pointer moves horizontally or vertically, not diagonally.
+
+## Built with Claude Code
+
+This app was built with [Claude Code](https://claude.com/claude-code), using a small agent pipeline
+committed in [.claude/](.claude). I'm a Flutter/web developer and was new to native Android, so I
+set it up to plan, build and check each milestone in separate steps, with me deciding the direction.
+
+**How the work is split.** The [`/milestone`](.claude/skills/milestone/SKILL.md) skill is an
+orchestrator that never writes production code. It runs one milestone at a time through four
+subagents, each with its own tools and instructions in [.claude/agents/](.claude/agents):
+
+| Agent | Job | Tools |
+|-------|-----|-------|
+| [planner](.claude/agents/planner.md) | Turns the milestone into a step-by-step plan in [docs/plans/](docs/plans) | read, search, web, write the plan; no shell |
+| [coder](.claude/agents/coder.md) | Implements the approved plan, then fixes review and test findings | read, edit, shell |
+| [reviewer](.claude/agents/reviewer.md) | Reviews the diff against the plan and CLAUDE.md; returns APPROVE or CHANGES REQUESTED | read, search, read-only git; **can't edit** |
+| [tester](.claude/agents/tester.md) | Runs `assembleDebug lint test`, UI tests on an Android TV emulator, and adds the manual cases to [docs/TESTING.md](docs/TESTING.md) | read, edit, shell |
+| [shipper](.claude/agents/shipper.md) | Pushes `develop` and opens the PR into `main`, only when I run [`/ship`](.claude/skills/ship/SKILL.md) | read, shell |
+
+**What I decided.** The architecture and constraints are in [CLAUDE.md](CLAUDE.md) and the agents
+treat them as fixed: native Kotlin, Compose for TV, MVVM with manual DI, remote keys handled in
+`dispatchKeyEvent`, only the keys every remote has, targetSdk 35 to keep hold-Back working, and
+injected JavaScript kept in `assets/js/`. I wrote the milestone list, approved every plan before
+coding, answered the "DECISION NEEDED" questions the planner raised, and did the final testing on
+my TV. I merge every PR myself.
+
+**How review and testing are enforced.**
+
+- A milestone can't be committed until the reviewer approves and the tester passes. Blocking
+  findings go back to the coder, at most three rounds, then it stops and asks me.
+- The reviewer has no edit tools, so it can't quietly fix what it's meant to judge.
+- Web behaviour is tested against local HTML fixtures in `app/src/androidTest/assets`, never real
+  websites.
+- Only the orchestrator runs state-changing git (`add`, `commit` on `develop`), after checking that
+  no keystore or secret file is staged. Nothing pushes except `/ship`, and nothing amends, resets
+  or force-pushes. Signing and secrets are never changed without asking me.
 
 ## Requirements
 
@@ -193,6 +298,18 @@ For the release build, install the release APK instead and launch `com.umuieme.v
 (the same `monkey` command without `.debug`).
 
 Or run the `app` configuration from Android Studio with the TV selected as the device.
+
+## Credits and notes
+
+- **Ad-domain list:** the adware and malware domains in
+  [ad-domains.txt](app/src/main/assets/blocklist/ad-domains.txt) come from the
+  [StevenBlack unified hosts](https://github.com/StevenBlack/hosts) list (MIT, © Steven Black).
+- **Not affiliated with Vimeo.** The screenshots show [vimeo.com](https://vimeo.com) for
+  demonstration only; the app works with any site you add.
+<!-- Add with the video screenshots:
+- **Video in the screenshots:** *Big Buck Bunny* © 2008 Blender Foundation, [peach.blender.org](https://peach.blender.org),
+  licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+-->
 
 ## License
 
