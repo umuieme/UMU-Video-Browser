@@ -87,12 +87,15 @@ flowchart LR
   in view, traps it inside an open site dialog and scrolls when there is nothing to jump to.
 - **Pop-ups caught in a throwaway WebView.** WebView doesn't tell you where `window.open()` is
   going, so `onCreateWindow` hands it an off-screen WebView with JavaScript off, reads the first
-  URL it's asked to load, cancels it and destroys the view. The URL then goes through the
-  navigation rules. See [PopupCatcher.kt](app/src/main/java/com/umuieme/videowebbrowser/browser/policy/PopupCatcher.kt).
+  URL it's asked to load and cancels it. The view is kept alive off-screen for a while, so the
+  page's `window.open()` result still looks open (click-to-play overlays that see a closed window
+  just open another ad). The URL goes through the navigation rules; a same-site pop-up opens in
+  place only if it is the link you clicked. See [PopupCatcher.kt](app/src/main/java/com/umuieme/videowebbrowser/browser/policy/PopupCatcher.kt).
 - **Navigation rules and ad-domain blocking.** A small, unit-tested
   [NavigationPolicy](app/src/main/java/com/umuieme/videowebbrowser/browser/policy/NavigationPolicy.kt)
   decides every navigation: non-http(s) schemes like `intent:` are blocked, iframes are allowed,
-  the current site and the allowlist are trusted, pop-ups to other sites are blocked, redirects of
+  listed ad hosts are blocked silently, the current site and the allowlist are trusted, pop-ups to
+  other sites are blocked, redirects of
   loads the app started are allowed, and a click to another site asks first. Everything else is
   blocked, with a short "Blocked: …" hint. Requests to known ad domains are dropped in
   `shouldInterceptRequest`.

@@ -37,3 +37,7 @@ The `/milestone` orchestrator reads and ticks these lines.
 - [x] 10. Address bar, history, bookmarks — URL/search bar with history and bookmark suggestions, typed-URL routing (in place / saved site / unsaved visit), History screen (grouped, clearable), Bookmarks screen, expanded menu (Back, Forward, Refresh, Home, Address bar, Bookmark page, Bookmarks, History, Switch mode), Home header buttons, Room v3
 - [x] 11. Settings additions & polish — theme, default navigation mode, search engine (DuckDuckGo default), force-dark websites, ad blocking toggle, clear history/cookies/cache, run setup again, shared side panel and overlay colours, backup rules, six M8/M9 reviewer fixes, dead-code and test cleanup
 - [x] 12. Release build & GitHub Releases — tag-triggered release workflow (signed APK, GitHub Release with generated notes, manual dry run), optional signing from env vars or keystore.properties, version from tag, `.debug` app id for debug builds, R8 release-APK check script, PR CI also builds the unsigned release, RELEASING.md, README and TESTING.md updates
+
+## Fixes after the milestones
+
+- [x] Ad pop-ups and inline video playback on embed-player sites (bug report: desicinemas.pk): ad-list-aware navigation policy (silent, iframes included), script pop-ups swallowed with the window kept "open" instead of replacing the page, never-block list for player infrastructure, click shield for invisible overlays, debug block logs. Plan: [plans/fix-ad-popups-video-playback.md](plans/fix-ad-popups-video-playback.md)

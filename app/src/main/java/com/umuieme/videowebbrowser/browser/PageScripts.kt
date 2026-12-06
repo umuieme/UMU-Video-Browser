@@ -35,6 +35,9 @@ class PageScripts(private val readAsset: (path: String) -> String) {
     private val zoom by lazy { read("js/zoom.js") }
     private val spatialNav by lazy { read("js/spatial-nav.js") }
 
+    /** click-shield.js as it is, installed at document start by [ClickShield]; it needs no wrapper. */
+    val clickShield by lazy { read("js/click-shield.js") }
+
     /**
      * scroll-locator.js for a pointer at ([fx], [fy]) (fractions of the viewport) and a gesture
      * direction per axis ([dx], [dy] in -1..1, positive = right/down).

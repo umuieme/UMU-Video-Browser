@@ -2,6 +2,7 @@ package com.umuieme.videowebbrowser.browser
 
 import com.umuieme.videowebbrowser.input.Direction
 import org.json.JSONObject
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -34,5 +35,10 @@ class PageScriptsTest {
         listOf("\"i\":3", "\"reveal\":true", "\"marginFraction\":0.1").forEach { assertTrue(it, focus.contains(it)) }
         assertTrue(scripts.spatialCurrent(true).contains("vwbSpatialCurrent({\"flash\":true})"))
         assertTrue(scripts.spatialClear().contains("vwbSpatialClear({})"))
+    }
+
+    @Test
+    fun `click shield is the raw asset`() {
+        assertEquals("/* js/click-shield.js */", scripts.clickShield)
     }
 }

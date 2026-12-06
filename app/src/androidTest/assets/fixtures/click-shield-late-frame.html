@@ -1,0 +1,18 @@
+<!doctype html><html data-vwb-shield-window-ms="4000"><head><meta charset="utf-8"><title>click-shield-late-frame</title>
+<style>
+  body { margin: 0; }
+  iframe { position: fixed; left: 0; top: 0; width: 960px; height: 500px; border: 0; opacity: 0; }
+</style></head>
+<body>
+<iframe id="stuck" srcdoc="<body>ad</body>"></iframe>
+<script>
+  // The test calls these: first insertLate() after #stuck used up its own window, then fadeLate().
+  function insertLate() {
+    var f = document.createElement('iframe');
+    f.id = 'late';
+    f.srcdoc = '<body>player</body>';
+    document.body.appendChild(f);
+  }
+  function fadeLate() { document.getElementById('late').style.opacity = '1'; }
+</script>
+</body></html>

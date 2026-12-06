@@ -66,6 +66,7 @@ import com.umuieme.videowebbrowser.browser.PageListener
 import com.umuieme.videowebbrowser.browser.DesktopUserAgent
 import com.umuieme.videowebbrowser.browser.WebDarkening
 import com.umuieme.videowebbrowser.browser.PageScripts
+import com.umuieme.videowebbrowser.browser.ClickShield
 import com.umuieme.videowebbrowser.browser.PageZoom
 import com.umuieme.videowebbrowser.browser.WebViewFactory
 import com.umuieme.videowebbrowser.browser.back.PageBackCallback
@@ -183,6 +184,7 @@ fun BrowserScreen(
     // Created once per attempt and kept across recompositions. Never create a WebView inside
     // AndroidView's update block or the composable body: that would rebuild it and reload the page.
     val pageZoom = remember(creationAttempt) { PageZoom(pageScripts) }
+    val clickShield = remember(creationAttempt) { ClickShield(pageScripts) }
     // Page events for this WebView: the shared page state, plus the zoom fallback after a load.
     val currentOnPageVisited by rememberUpdatedState(onPageVisited)
     val currentOnPageTitle by rememberUpdatedState(onPageTitle)
@@ -215,7 +217,10 @@ fun BrowserScreen(
         // The settings at creation pick the user agent; later changes go through WebViewHost.
         WebViewFactory.create(
             context, pageListener, fullscreen, mediaController, guard, browserSettings, policyUi::onDownloadBlocked,
-        )
+        ).also { result ->
+            // Before the first load, so the very first document already has the shield.
+            result.getOrNull()?.let { clickShield.setEnabled(it, browserSettings.adBlocking) }
+        }
     }
 
     // The Back chain of a site: close popup, then history, then Home. Registered here, before the
@@ -273,7 +278,7 @@ fun BrowserScreen(
             key(webView) {
                 WebViewHost(
                     webView, siteUrl, openUrl, visitPosition, pageState, fullscreen, mediaController, guard, policyUi, keyRouter,
-                    pageScripts, pageZoom, browserSettings, navigationMode, onNavigationModeChange,
+                    pageScripts, pageZoom, clickShield, browserSettings, navigationMode, onNavigationModeChange,
                     overlay != AppOverlay.None, backCallback, onShowSites, onAllowSite,
                     pendingLoad, onPendingLoadHandled,
                 )
@@ -393,6 +398,7 @@ private fun BoxScope.WebViewHost(
     keyRouter: KeyRouter,
     pageScripts: PageScripts,
     pageZoom: PageZoom,
+    clickShield: ClickShield,
     browserSettings: BrowserSettings,
     navigationMode: NavigationMode,
     onNavigationModeChange: (NavigationMode) -> Unit,
@@ -446,6 +452,7 @@ private fun BoxScope.WebViewHost(
             // custom view and tells WebView).
             fullscreen.exitByUser()
             pageZoom.release()
+            clickShield.release()
             // Destroys a pop-up catcher that may still be waiting for its URL.
             guard.release()
             // Detach first: destroy() on a WebView still attached to a window logs errors
@@ -455,6 +462,10 @@ private fun BoxScope.WebViewHost(
             webView.destroy()
         }
     }
+
+    // Later changes of Block ads; a LaunchedEffect (not a SideEffect) so it never touches a WebView
+    // that onDispose has already destroyed.
+    LaunchedEffect(webView, browserSettings.adBlocking) { clickShield.setEnabled(webView, browserSettings.adBlocking) }
 
     // Zoom before the load below (effects run in declaration order), so the very first document
     // is already zoomed; later changes re-run it.

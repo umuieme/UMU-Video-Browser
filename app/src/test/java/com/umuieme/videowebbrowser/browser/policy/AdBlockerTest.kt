@@ -62,6 +62,31 @@ class AdBlockerTest {
     }
 
     @Test
+    fun `never-block hosts and their subdomains are not blocked even when listed`() {
+        val withNever = AdBlocker.parse(
+            "ads.example.com\nlicense.example.com\n".reader().buffered(),
+            neverBlock = AdBlocker.parseList("# why\nlicense.example.com\n".reader().buffered()),
+        )
+        assertFalse(withNever.isBlocked("license.example.com", emptySet()))
+        assertFalse(withNever.isBlocked("a.license.example.com", emptySet()))
+    }
+
+    @Test
+    fun `a sibling of a never-block host is still blocked`() {
+        val withNever = AdBlocker.parse(
+            "example.com\n".reader().buffered(),
+            neverBlock = setOf("license.example.com"),
+        )
+        assertFalse(withNever.isBlocked("license.example.com", emptySet()))
+        assertTrue(withNever.isBlocked("ads.example.com", emptySet()))
+    }
+
+    @Test
+    fun `without a never-block list behaviour is unchanged`() {
+        assertTrue(AdBlocker(setOf("ads.example.com")).isBlocked("ads.example.com", emptySet()))
+    }
+
+    @Test
     fun `holder starts empty so nothing is blocked before loading`() {
         val holder = AdBlockerHolder()
         assertNull(holder.adBlocker)

@@ -250,8 +250,8 @@ Notes:
 
 | # | Steps | Expected result |
 |---|-------|-----------------|
-| 5.1 | On a video page of the home site whose first click opens an ad pop-up, click the play button. | No new page appears; the video page stays. Hint at the top: "Blocked: <ad domain>" for about 2.5 s. Logcat: `blocked PopUp`. A second click plays the video. |
-| 5.2 | Click a link on the home site that opens in a new tab (target=_blank) to another page **of the same site**. | The page opens in place of the current one (no hint). Back returns to the previous page. |
+| 5.1 | On a video page of the home site whose first click opens an ad pop-up, click the play button. | No new page appears; the video page stays. Hint at the top: "Blocked: <ad domain>" for about 2.5 s. Logcat: `blocked PopUp`. A second click plays the video. The click shield and the parked pop-up may make the first click play. |
+| 5.2 | Click a link on the home site that opens in a new tab (target=_blank) to another page **of the same site**. | The page opens in place of the current one (no hint). Back returns to the previous page. A same-site pop-up opens in place only from a clicked link; script pop-ups are swallowed (F.47-F.48). |
 | 5.3 | On the w3schools window.open demo, click "Try it" (it opens a cross-site page). | Nothing opens; hint "Blocked: w3schools.com" (or the target's domain). No question is asked for pop-ups. |
 | 5.4 | Leave a page open that tries to open pop-ups on a timer (many ad-heavy sites do). | Nothing ever opens and no hint appears (WebView drops script-only pop-ups before the app sees them). |
 
@@ -826,3 +826,29 @@ Notes: needs the four GitHub secrets from [docs/RELEASING.md](RELEASING.md).
 | R.11 | Address bar: type `cat videos` with the on-screen keyboard and press Go. | The keyboard has a space bar; a search for "cat videos" opens. Typing an address like `example.com` still opens it. |
 | R.12 | Open a page, menu > Settings > Clear history, close Settings and reload the page (menu > Refresh). Open History. | The page is listed again. |
 | R.13 | Site editor and onboarding: on a text field with the keyboard closed, press OK, then Down and Up; Left/Right while editing. | OK reopens the keyboard; Down/Up move to the next/previous row; Left/Right move the cursor. Same in the address bar. |
+
+## Bug fixes
+
+### Ad pop-ups and video playback on embed-player sites (fix/ad-popups-video-playback)
+
+Debug build. Keep `adb logcat -s VWB-Policy VWB-Media VWB-Popup VWB-AdBlock` running. Use a movie page on desicinemas.pk
+(or any similar site with an embedded third-party player). Brave on the same page is the reference.
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| F.40 | Open a movie page, pick a player option (e.g. "Option 01") and press WATCH ONLINE. | The player appears inline on the same page, like in Brave. The page is not replaced or reloaded and no "wants to open" dialog appears. |
+| F.41 | Click the player's play button (first click), then again if needed. | The video starts on the first or second click and keeps playing. The player area never turns into an ad page or a blank frame. Logcat shows any pop-up as `swallowed ScriptPopUp` or `blocked PopUp`/`AdDomain`. |
+| F.42 | With the video playing, go full screen; use OK/Play-Pause, Left/Right, Back. | Same as 4.6-4.14: plays full screen, the remote controls it, Back leaves full screen. |
+| F.43 | On the movie page, click several empty areas, the logo and the player border. | The page stays. No ad page and no "wants to open" dialog for ad domains. At most a "Blocked: <domain>" hint for unlisted cross-site pop-ups. An invisible full-page link or frame over the player is the click shield's job (F.53); it never hides anything you can see. |
+| F.44 | If a visible in-page ad box (banner, interstitial, "allow notifications") covers the page, press Back once. | Back closes it (M6 close-modal). If it doesn't, note what the box looks like; visible-ad hiding is a separate feature. |
+| F.45 | If F.41 failed: Settings > Block ads off, reload the movie page (menu > Refresh), try to play. Turn Block ads back on afterwards. | If the video plays with Block ads off, the ad list blocks something the player needs: copy the `ad-blocked <host>` lines from the failing run for never-block.txt. |
+| F.46 | If F.41 failed with Block ads off too: Settings > Desktop site on, reload, try to play. Turn it off afterwards. | If it plays now, the host refuses WebView's mobile user agent; report it (follow-up decision). |
+| F.47 | On your home site, click a same-site link that opens in a new tab (5.2). | It opens in place with no hint; Back returns. |
+| F.48 | On a page of your home site whose ads open a same-site page on click (or a site that "opens itself in a new tab"), click once. | The page stays; nothing reloads. Logcat: `swallowed ScriptPopUp` or `ignored same page`. |
+| F.49 | During F.40-F.43, read logcat. | `ad-blocked <host>` lists each blocked host once per page; `popup … ->` lines show what happened to each pop-up. Save the log if anything still fails. |
+| F.50 | On the w3schools `window.open` demo and `target=_blank` demo (M5 notes), click "Try it". | Both are blocked with the "Blocked: <domain>" hint; no dialog (5.3 unchanged). |
+| F.51 | Open the cross-origin iframe test page (4.18) and play its video. | It plays; nothing on the player is hidden. The shield leaves a visible or fading-in player frame clickable (F.53). |
+| F.52 | Browse a normal site for a few minutes with Block ads on (menus, search, a login). | Nothing that worked before is hidden or unclickable. Visible banners, menus and player controls stay clickable (the shield only hides invisible catchers). |
+| F.53 | Click shield. On the movie page, press OK on the empty page area and on the player area before pressing WATCH ONLINE, then press WATCH ONLINE and press OK on the player as soon as it appears (also while it is still fading in). | An invisible full-page link does nothing (no new page, no hint) and the next click reaches the page. A transparent frame laid over the page is click-through until it fades in; once the player is visible it is clickable and its play button works. |
+| F.54 | Parked pop-up. Click the player or the page so that an ad tries to open a pop-up (logcat `popup <url> link=false -> blocked PopUp` or `swallowed ScriptPopUp`, or `blocked AdDomain`). Click again several times. | Each pop-up is swallowed: the page stays, the player keeps working and the click is never answered with another ad page. A "Blocked: <domain>" hint shows only for unlisted cross-site pop-ups. The page sees its pop-up window as still open for a while; opening another page or waiting a minute frees it (no crash, no slowdown after many clicks). |
+| F.55 | Never-block list. With Block ads on, load a page whose player uses JW Player (its licence check is `entitlements.jwplayer.com`). Read logcat. | `entitlements.jwplayer.com` never appears in an `ad-blocked <host>` line, even though the ad list contains it, and the player starts. With Block ads on, other listed hosts still show up in `ad-blocked` lines. |
