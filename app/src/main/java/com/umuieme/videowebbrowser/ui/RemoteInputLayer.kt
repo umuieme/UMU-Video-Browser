@@ -54,6 +54,7 @@ import com.umuieme.videowebbrowser.input.isFullscreen
 import com.umuieme.videowebbrowser.ui.pointer.PointerOverlay
 import com.umuieme.videowebbrowser.ui.pointer.PointerState
 import com.umuieme.videowebbrowser.ui.video.OsdState
+import com.umuieme.videowebbrowser.ui.video.OsdEvent
 import com.umuieme.videowebbrowser.ui.video.osdEventFor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -198,10 +199,11 @@ fun RemoteInputLayer(
     // Auto-hide: restarts on every activity; never hides while moving or in scroll mode.
     // `visible` is checked inside rather than used as a key: this effect sets it to false itself,
     // and a key change would cancel the effect in the middle of its own fade-out.
-    LaunchedEffect(state.activityCount, moving, state.scrollMode) {
+    LaunchedEffect(state.activityCount, moving, state.scrollMode, session) {
         if (moving || state.scrollMode || !state.visible) return@LaunchedEffect
         delay(InputTuning.IDLE_HIDE_MS.milliseconds)
         state.visible = false
+        session.onPointerFaded()
         state.alpha.animateTo(0f, tween(InputTuning.FADE_OUT_MS))
     }
 
@@ -402,6 +404,7 @@ private class InputSession(
                 is InputCommand.ScrollGestureStarted -> startScrollGesture(command.held)
                 is InputCommand.Media -> if (!onMedia(command.action)) passThrough = true
                 is InputCommand.PointerVisibility -> if (command.visible) showPointerOverVideo() else hidePointer()
+                InputCommand.WakeControls -> wakeVideoControls()
             }
         }
         deadline = controller.nextDeadlineMs
@@ -470,6 +473,7 @@ private class InputSession(
     private var lastPlayerSeekMs = 0L
 
     private fun onSpatialMove(direction: Direction, isRepeat: Boolean) {
+        if (direction == Direction.Up || direction == Direction.Down) wakePlayerControls(isRepeat)
         val seekSign = when (direction) {
             Direction.Left -> -1
             Direction.Right -> 1
@@ -483,6 +487,17 @@ private class InputSession(
         if (isRepeat && now - lastPlayerSeekMs < InputTuning.SEEK_REPEAT_INTERVAL_MS) return
         lastPlayerSeekMs = now
         onMedia(MediaAction.SeekBy(seekSign * InputTuning.SEEK_STEP_SEC))
+    }
+
+    /**
+     * Up/Down with the ring on a playing player: show the player's controls and the OSD. The ring
+     * then still moves if there is something above or below.
+     */
+    private fun wakePlayerControls(isRepeat: Boolean) {
+        val centre = spatial.playerCentre
+        if (isRepeat || !controlsPlayer || centre == null) return
+        injector.wakeHover(centre.fx * webView.width, centre.fy * webView.height)
+        showStatusOsd()
     }
 
     private fun onSpatialActivate() {
@@ -630,6 +645,23 @@ private class InputSession(
             state.clickPulse.snapTo(0f)
             state.clickPulse.animateTo(1f, tween(InputTuning.CLICK_PULSE_MS))
         }
+    }
+
+    /** Up/Down in D-pad full screen: hover the video's centre so its controls show, and show the OSD. */
+    private fun wakeVideoControls() {
+        val view = injector.target ?: return
+        injector.wakeHover(view.width / 2f, view.height / 2f)
+        showStatusOsd()
+    }
+
+    /** Play state and time, only when the agent knows the video (otherwise there is nothing true to show). */
+    private fun showStatusOsd() {
+        if (media.activeVideo.value != null) osd.show(OsdEvent.Status)
+    }
+
+    /** The pointer faded out: over a full-screen video the arrows go back to controlling it. */
+    fun onPointerFaded() {
+        apply(controller.fullscreenPointerFaded())
     }
 
     /** Shows the pointer instantly (cancelling any fade) and restarts the idle timer. */

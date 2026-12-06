@@ -10,6 +10,7 @@ import com.umuieme.videowebbrowser.input.InputCommand.PointerModeChosen
 import com.umuieme.videowebbrowser.input.InputCommand.ScrollGestureStarted
 import com.umuieme.videowebbrowser.input.InputCommand.SpatialActivate
 import com.umuieme.videowebbrowser.input.InputCommand.SpatialMove
+import com.umuieme.videowebbrowser.input.InputCommand.WakeControls
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -596,5 +597,103 @@ class RemoteInputControllerTest {
         val commands = controller.switchMode(InputMode.Scroll)
         assertEquals(listOf(DirectionsChanged(emptySet())), commands)
         assertEquals(InputMode.Scroll, controller.mode)
+    }
+
+    // --- D-pad base mode in full screen ---
+
+    private fun dpadFullscreenController() =
+        RemoteInputController(InputMode.DPad, longPressMs = 500).also { it.enterFullscreen() }
+
+    @Test
+    fun `dpad full screen - up and down wake the controls and keep video control`() {
+        val dpad = dpadFullscreenController()
+        for (key in listOf(RemoteKey.Up, RemoteKey.Down)) {
+            val down = dpad.onKeyDown(key, 0)
+            assertTrue(down.consumed)
+            assertEquals(listOf(WakeControls), down.commands)
+            assertEquals(InputMode.FullscreenVideo, dpad.mode)
+            assertEquals(KeyResult.ConsumedNoOp, dpad.onKeyUp(key, 50))
+        }
+        assertEquals(KeyResult.ConsumedNoOp, dpad.onKeyDown(RemoteKey.Up, 100, isRepeat = true))
+    }
+
+    @Test
+    fun `dpad full screen - seek and toggle still work right after up`() {
+        val dpad = dpadFullscreenController()
+        dpad.onKeyDown(RemoteKey.Up, 0)
+        dpad.onKeyUp(RemoteKey.Up, 50)
+        assertEquals(listOf(Media(MediaAction.SeekBy(10))), dpad.onKeyDown(RemoteKey.Right, 100).commands)
+        dpad.onKeyUp(RemoteKey.Right, 150)
+        assertEquals(listOf(Media(MediaAction.TogglePlay)), dpad.onKeyDown(RemoteKey.Ok, 200).commands)
+    }
+
+    @Test
+    fun `base mode at key time decides what up does in full screen`() {
+        val dpad = dpadFullscreenController()
+        dpad.setDPadMode(false)
+        assertEquals(
+            listOf(PointerVisibility(true)),
+            dpad.onKeyDown(RemoteKey.Up, 0).commands,
+        )
+        assertEquals(InputMode.FullscreenPointer, dpad.mode)
+
+        controller.enterFullscreen()
+        controller.setDPadMode(true)
+        assertEquals(listOf(WakeControls), controller.onKeyDown(RemoteKey.Up, 0).commands)
+        assertEquals(InputMode.FullscreenVideo, controller.mode)
+    }
+
+    // --- The pointer fading out over a full-screen video ---
+
+    @Test
+    fun `pointer fading out returns the arrows to the video`() {
+        controller.enterFullscreen()
+        controller.onKeyDown(RemoteKey.Up, 0)
+        controller.onKeyUp(RemoteKey.Up, 50)
+        assertEquals(InputMode.FullscreenPointer, controller.mode)
+
+        controller.fullscreenPointerFaded()
+        assertEquals(InputMode.FullscreenVideo, controller.mode)
+        assertEquals(listOf(Media(MediaAction.SeekBy(-10))), controller.onKeyDown(RemoteKey.Left, 100).commands)
+        controller.onKeyUp(RemoteKey.Left, 150)
+        assertEquals(listOf(Media(MediaAction.TogglePlay)), controller.onKeyDown(RemoteKey.Ok, 200).commands)
+    }
+
+    @Test
+    fun `pointer fading out also works after the menu switched the base mode`() {
+        val dpad = dpadFullscreenController()
+        dpad.setDPadMode(false)
+        dpad.onKeyDown(RemoteKey.Up, 0)
+        dpad.onKeyUp(RemoteKey.Up, 50)
+        dpad.fullscreenPointerFaded()
+        assertEquals(InputMode.FullscreenVideo, dpad.mode)
+        assertEquals(listOf(Media(MediaAction.SeekBy(10))), dpad.onKeyDown(RemoteKey.Right, 100).commands)
+    }
+
+    @Test
+    fun `pointer fading out is a no-op outside the full-screen pointer`() {
+        for (mode in listOf(InputMode.Pointer, InputMode.DPad, InputMode.Scroll)) {
+            val c = RemoteInputController(mode)
+            assertTrue(c.fullscreenPointerFaded().isEmpty())
+            assertEquals(mode, c.mode)
+        }
+        controller.enterFullscreen()
+        assertTrue(controller.fullscreenPointerFaded().isEmpty())
+        assertEquals(InputMode.FullscreenVideo, controller.mode)
+    }
+
+    @Test
+    fun `pointer fading out is ignored while an arrow or OK is held`() {
+        controller.enterFullscreen()
+        controller.onKeyDown(RemoteKey.Up, 0)
+        controller.onKeyUp(RemoteKey.Up, 50)
+        controller.onKeyDown(RemoteKey.Right, 100)
+        assertTrue(controller.fullscreenPointerFaded().isEmpty())
+        assertEquals(InputMode.FullscreenPointer, controller.mode)
+        controller.onKeyUp(RemoteKey.Right, 150)
+
+        controller.onKeyDown(RemoteKey.Ok, 200)
+        assertTrue(controller.fullscreenPointerFaded().isEmpty())
+        assertEquals(InputMode.FullscreenPointer, controller.mode)
     }
 }

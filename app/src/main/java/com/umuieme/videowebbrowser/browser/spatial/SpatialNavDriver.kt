@@ -55,6 +55,13 @@ class SpatialNavDriver(
     var onPlayer = false
         private set
 
+    /**
+     * Centre of the ring as a fraction of the viewport while it is on a player ([onPlayer]),
+     * else null. Where to hover to wake the player's controls.
+     */
+    val playerCentre: ViewportPoint?
+        get() = if (onPlayer) anchor else null
+
     /** An arrow press: highlight the next item in [direction], or scroll if there is none. */
     fun move(direction: Direction, isRepeat: Boolean) {
         if (released) return

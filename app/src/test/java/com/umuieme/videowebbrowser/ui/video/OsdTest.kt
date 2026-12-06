@@ -56,4 +56,18 @@ class OsdTest {
         osd.show(OsdEvent.Paused)
         assertEquals(first + 1, osd.showCount)
     }
+
+    @Test
+    fun `status replaces a seek burst and a seek after it starts a new one`() {
+        val osd = OsdState()
+        osd.show(OsdEvent.Seek(10))
+        val before = osd.showCount
+        osd.show(OsdEvent.Status)
+        assertEquals(OsdEvent.Status, osd.event)
+        assertTrue(osd.visible)
+        assertEquals(before + 1, osd.showCount)
+
+        osd.show(OsdEvent.Seek(10))
+        assertEquals(OsdEvent.Seek(10), osd.event)
+    }
 }
