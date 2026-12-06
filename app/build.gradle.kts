@@ -59,9 +59,9 @@ android {
     defaultConfig {
         applicationId = "com.umuieme.videowebbrowser"
         minSdk = 28
-        // Deliberately below compileSdk: targetSdk 36+ turns on predictive back, which stops
-        // KEYCODE_BACK reaching dispatchKeyEvent. See CLAUDE.md > Decisions.
-        targetSdk = 35
+        // Tracks compileSdk (latest stable). Predictive back (which would stop KEYCODE_BACK
+        // reaching dispatchKeyEvent) is opted out in the manifest. See CLAUDE.md > Decisions.
+        targetSdk = 37
         versionCode = vwbVersionCode
         versionName = vwbVersionName
 
@@ -103,12 +103,6 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
-    }
-
-    lint {
-        // targetSdk is intentionally held at 35 (see the comment on targetSdk above and
-        // CLAUDE.md > Decisions). Re-enable this check when that decision is revisited.
-        disable += "OldTargetApi"
     }
 }
 

@@ -18,11 +18,12 @@ public portfolio repo, so code quality, README and CI matter.
 - Injected JavaScript lives in assets/js/*.js, not inline strings.
 - minSdk 28; compileSdk tracks the latest stable Android release (currently 37);
   latest stable library versions; JDK 17; Gradle Kotlin DSL + version catalog.
-- targetSdk stays 35 for now: with 35, KEYCODE_BACK still reaches dispatchKeyEvent on all
-  devices. Raising to 36 enables predictive back and requires redesigning hold-Back = menu.
+- targetSdk tracks compileSdk (currently 37), with predictive back opted out via
+  android:enableOnBackInvokedCallback="false" on <application>, so KEYCODE_BACK still reaches
+  dispatchKeyEvent on all devices. Google calls that opt-out temporary; when a future targetSdk
+  ignores it, hold-Back = menu needs a redesign.
 - Back is detected in dispatchKeyEvent for hold-to-open-menu, and short presses are forwarded
-  to OnBackPressedDispatcher. This requires targetSdk 35; raising to 36 (predictive back)
-  needs a redesign.
+  to OnBackPressedDispatcher. This depends on the predictive-back opt-out above.
 - The repo is generic ("tv-web-shell"): the site URL is set at first run, never hardcoded.
 - Only rely on remote keys every remote has: arrows, OK, Back, Play/Pause.
   Hold OK cycles the modes D-pad → Pointer → Scroll → D-pad (short OK or Back in Scroll returns
