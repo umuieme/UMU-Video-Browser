@@ -20,18 +20,16 @@
 <p align="center"><img src="docs/screenshots/demo.gif" alt="Demo: D-pad through thumbnails, open a video, full screen, seek" width="720"></p>
 -->
 
-> **Umu Video Browser** is the app name. The repository is
-> [UMU-Video-Browser](https://github.com/umuieme/UMU-Video-Browser), and the Android project and
-> package use the code name **VideoWebBrowser** (`com.umuieme.videowebbrowser`). They're all the
-> same app.
+## Highlights
 
-Kotlin + Jetpack Compose for TV, with the site rendered in a full-screen WebView.
+- **Full-screen video with remote control:** Play/Pause, OK and the arrows control the site's player.
+- **D-pad and pointer navigation:** jump between links like a TV app, or move an on-screen pointer.
+- **Pop-up and redirect blocking:** pop-ups, `intent:` links, redirect chains and ad domains are stopped.
+- **Scroll mode for dialogs:** scroll whatever is under the pointer: dialogs, lists, rows or the page.
+- **Address bar, history and bookmarks**, with search suggestions as you type.
+- **Works with any site you add:** nothing is hardcoded, and it only needs the keys every remote has.
 
-Features: smooth full-screen video, remote keys that control the player, blocking the
-popups and redirects that get in the way of a video, an on-screen pointer, a scroll mode
-for dialogs and lists, an address bar with history and bookmarks. It only relies on keys every remote has (arrows, OK, Back, Play/Pause).
-The site URL is chosen at first run; nothing is hardcoded.
-
+Built with Kotlin and Jetpack Compose for TV, with the site rendered in a full-screen WebView.
 All twelve milestones are done; the build history is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## Screenshots
@@ -101,7 +99,7 @@ flowchart LR
   `publish` has the write token to create the GitHub Release but never sees the secrets. The
   signature, R8 output and App Bundle are verified before anything is published.
 
-### Remote controls
+## Remote controls
 
 | Key | On a page | Video in full screen |
 |-----|-----------|----------------------|
@@ -112,64 +110,12 @@ flowchart LR
 | Hold Back | App menu: Back, Forward, Refresh, Home, Address bar, Bookmark page, Bookmarks, History, Switch mode, site start page, zoom, desktop site, settings (on the home grid: Settings) | App menu |
 | Play/Pause | Controls the video on the page | Play/pause |
 
-### Sites and home screen
+## Using the app
 
-On first run the app asks how the remote should work (pointer or D-pad), which theme to use
-(dark, light or system) and your first site. After that it opens on a grid of your sites, each with
-its favicon or a coloured letter tile. Hold OK on a tile to edit, move or delete it. Opening a site
-resumes the page you were last on there; Back on the site's first page returns to the grid.
-Existing installs keep their saved site as the first tile.
-
-### Address bar, history and bookmarks
-
-The address bar (menu, or the **Search or type address** button on the home grid) takes a web
-address or a search. Text that isn't an address is searched with the engine chosen in Settings
-(DuckDuckGo, Google, Bing or Brave Search; DuckDuckGo until you choose). While you type it suggests matching bookmarks and history pages, and the keyboard
-opens at once. Only http and https addresses are accepted.
-
-An address you open stays in the page you are on when it belongs to the same site. If it belongs to
-another saved site, that site opens on it. Anything else opens as a visit that isn't one of your
-sites: it trusts only its own domain, saves no resume page, icon or mode, and Back at its start
-returns to the grid. None of these are asked about or blocked, because you chose them.
-
-Every http(s) page you see is kept in **History** (one entry per page, the newest 2000), grouped by
-day and clearable. **Bookmark page** in the menu saves the current page to **Bookmarks**. Hold OK on a
-history entry or bookmark for its options. Menu **Back** and **Forward** use the page's own history.
-
-### D-pad navigation
-
-In D-pad mode the arrows jump a visible ring between the page's links, buttons and other clickable
-things, picking the nearest one in that direction (the W3C CSS Spatial Navigation rules). The page
-scrolls to keep the ring in view, and while a site popup is open the ring stays inside it. Where
-there is nothing to jump to, the page (or the popup) scrolls instead. OK taps the highlighted item
-like a finger would, and holding OK switches to the pointer. Each site remembers whether you last
-used the pointer or the D-pad; sites you haven't switched follow the "Default navigation mode" in Settings.
-
-### Settings
-
-The app menu (hold Back) has the browser controls (**Back**, **Forward**, **Refresh**, **Home**),
-the screens above (**Address bar**, **Bookmark page**, **Bookmarks**, **History**), **Switch mode**
-(pointer or D-pad for the current site, see below), **Site start page**, page **zoom** (50 % to
-200 %), **Desktop site** (sends a desktop Chrome user agent) and **Settings**.
-
-**Settings** has, in sections:
-
-- **Appearance**: theme (Dark, Light or System) and **Force dark websites**, which darkens pages
-  that have no dark theme of their own (needs a current Android System WebView; the row is disabled
-  otherwise). Pages are always told that dark is preferred, so sites with their own dark theme use it.
-- **Playback and browsing**: the default navigation mode for sites you haven't switched, the search
-  engine, **Block ads** (only the ad-domain list; pop-up, redirect and `intent:` blocking always
-  stay on), Desktop site and page zoom.
-- **Always-allowed sites**, with confirmed removal.
-- **Clear browsing data**: history, cookies and site data, and the cache, each with a confirmation.
-  Bookmarks, sites, settings and the allowlist are never touched.
-- **About**: **Run setup again** (the first-run steps over your existing sites, with the last step
-  optional) and the version.
-
-Everything is stored on the device. Android's backup keeps the sites, history, bookmarks, icons and
-settings, and leaves out WebView data such as logins.
-
-If the site won't load, the error screen offers **Retry** and **All sites**.
+First run asks for a navigation mode (pointer or D-pad), a theme and your first site. After that
+the app opens on a grid of your sites; opening one resumes the page you were last on, and Back on
+its first page returns to the grid. Hold Back for the menu: address bar, history, bookmarks, zoom,
+desktop site and Settings. The full walkthrough is in the [user guide](docs/USER_GUIDE.md).
 
 The manual test checklist for the TV is in [docs/TESTING.md](docs/TESTING.md).
 
@@ -198,13 +144,13 @@ subagents, each with its own tools and instructions in [.claude/agents/](.claude
 |-------|-----|-------|
 | [planner](.claude/agents/planner.md) | Turns the milestone into a step-by-step plan in [docs/plans/](docs/plans) | read, search, web, write the plan; no shell |
 | [coder](.claude/agents/coder.md) | Implements the approved plan, then fixes review and test findings | read, edit, shell |
-| [reviewer](.claude/agents/reviewer.md) | Reviews the diff against the plan and CLAUDE.md; returns APPROVE or CHANGES REQUESTED | read, search, read-only git; **can't edit** |
+| [reviewer](.claude/agents/reviewer.md) | Reviews the diff against the plan and CLAUDE.md; returns APPROVE or CHANGES REQUESTED | read, search, read-only git (by its instructions); no edit tools |
 | [tester](.claude/agents/tester.md) | Runs `assembleDebug lint test`, UI tests on an Android TV emulator, and adds the manual cases to [docs/TESTING.md](docs/TESTING.md) | read, edit, shell |
 | [shipper](.claude/agents/shipper.md) | Pushes `develop` and opens the PR into `main`, only when I run [`/ship`](.claude/skills/ship/SKILL.md) | read, shell |
 
 **What I decided.** The architecture and constraints are in [CLAUDE.md](CLAUDE.md) and the agents
 treat them as fixed: native Kotlin, Compose for TV, MVVM with manual DI, remote keys handled in
-`dispatchKeyEvent`, only the keys every remote has, targetSdk 35 to keep hold-Back working, and
+`dispatchKeyEvent`, only the keys every remote has, the latest targetSdk with predictive back opted out to keep hold-Back working, and
 injected JavaScript kept in `assets/js/`. I wrote the milestone list, approved every plan before
 coding, answered the "DECISION NEEDED" questions the planner raised, and did the final testing on
 my TV. I merge every PR myself.
@@ -213,7 +159,8 @@ my TV. I merge every PR myself.
 
 - A milestone can't be committed until the reviewer approves and the tester passes. Blocking
   findings go back to the coder, at most three rounds, then it stops and asks me.
-- The reviewer has no edit tools, so it can't quietly fix what it's meant to judge.
+- The reviewer has no edit tools and is told to only read and report, so it doesn't quietly fix
+  what it's meant to judge.
 - Web behaviour is tested against local HTML fixtures in `app/src/androidTest/assets`, never real
   websites.
 - Only the orchestrator runs state-changing git (`add`, `commit` on `develop`), after checking that
@@ -241,14 +188,14 @@ keystore the release build is unsigned; to sign it locally, copy `keystore.prope
 `keystore.properties` and fill it in (see [docs/RELEASING.md](docs/RELEASING.md)).
 
 CI (GitHub Actions) builds the debug and the unsigned release APK, runs lint and the release
-checks on every push to `main` and on pull requests, and attaches the debug APK to the run as an
+checks on every push to `main` or `develop` and on pull requests, and attaches the debug APK to the run as an
 artifact. Pushing a tag such as `v1.2.3` builds a signed release APK and an App Bundle (`.aab`,
 for Google Play) and publishes both on the Releases page; see [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Install a release
 
 1. Download `UmuVideoBrowser-x.y.z.apk` and its `.sha256` from the
-   [Releases](../../releases) page. (The `.aab` next to it is for Google Play and can't be
+   [Releases](https://github.com/umuieme/UMU-Video-Browser/releases) page. (The `.aab` next to it is for Google Play and can't be
    installed directly.)
 2. Check the download: `shasum -a 256 -c UmuVideoBrowser-x.y.z.apk.sha256`.
 3. Install it with `adb install -r UmuVideoBrowser-x.y.z.apk` (see the adb section below), or open
@@ -301,6 +248,8 @@ Or run the `app` configuration from Android Studio with the TV selected as the d
 
 ## Credits and notes
 
+- **Names:** Umu Video Browser is the app; the repo is UMU-Video-Browser and the code name is
+  VideoWebBrowser (`com.umuieme.videowebbrowser`).
 - **Ad-domain list:** the adware and malware domains in
   [ad-domains.txt](app/src/main/assets/blocklist/ad-domains.txt) come from the
   [StevenBlack unified hosts](https://github.com/StevenBlack/hosts) list (MIT, © Steven Black).
