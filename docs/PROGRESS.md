@@ -40,4 +40,4 @@ The `/milestone` orchestrator reads and ticks these lines.
 
 ## Fixes after the milestones
 
-- D-pad keys in full-screen video: Up/Down wake the player's controls and keep video control, and the pointer fading out hands the arrows back to the video (OK, Left/Right and Play/Pause no longer go dead).
+- [x] D-pad keys in full-screen video: Up/Down wake the player's controls and keep video control, and the pointer fading out hands the arrows back to the video (OK, Left/Right and Play/Pause no longer go dead).
