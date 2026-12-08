@@ -607,14 +607,17 @@ class RemoteInputControllerTest {
     @Test
     fun `dpad full screen - up and down wake the controls and keep video control`() {
         val dpad = dpadFullscreenController()
-        for (key in listOf(RemoteKey.Up, RemoteKey.Down)) {
-            val down = dpad.onKeyDown(key, 0)
+        // Presses further apart than the pointer window: each one only wakes the controls.
+        val gap = InputTuning.WAKE_POINTER_WINDOW_MS + 1
+        for ((i, key) in listOf(RemoteKey.Up, RemoteKey.Down).withIndex()) {
+            val at = i * gap
+            val down = dpad.onKeyDown(key, at)
             assertTrue(down.consumed)
             assertEquals(listOf(WakeControls), down.commands)
             assertEquals(InputMode.FullscreenVideo, dpad.mode)
-            assertEquals(KeyResult.ConsumedNoOp, dpad.onKeyUp(key, 50))
+            assertEquals(KeyResult.ConsumedNoOp, dpad.onKeyUp(key, at + 50))
         }
-        assertEquals(KeyResult.ConsumedNoOp, dpad.onKeyDown(RemoteKey.Up, 100, isRepeat = true))
+        assertEquals(KeyResult.ConsumedNoOp, dpad.onKeyDown(RemoteKey.Up, gap + 100, isRepeat = true))
     }
 
     @Test
@@ -695,5 +698,193 @@ class RemoteInputControllerTest {
         controller.onKeyDown(RemoteKey.Ok, 200)
         assertTrue(controller.fullscreenPointerFaded().isEmpty())
         assertEquals(InputMode.FullscreenPointer, controller.mode)
+    }
+
+    // --- D-pad video control: a second Up/Down shows the pointer ---
+
+    @Test
+    fun `dpad full screen - a second up or down while the controls show brings the pointer`() {
+        for (second in listOf(RemoteKey.Up, RemoteKey.Down)) {
+            val dpad = dpadFullscreenController()
+            assertEquals(listOf(WakeControls), dpad.onKeyDown(RemoteKey.Up, 0).commands)
+            dpad.onKeyUp(RemoteKey.Up, 50)
+            val again = dpad.onKeyDown(second, InputTuning.WAKE_POINTER_WINDOW_MS)
+            assertEquals(listOf(PointerVisibility(true)), again.commands)
+            assertEquals(InputMode.FullscreenPointer, dpad.mode)
+            // Its UP arrives in FullscreenPointer without a DOWN and moves nothing.
+            assertEquals(KeyResult.ConsumedNoOp, dpad.onKeyUp(second, InputTuning.WAKE_POINTER_WINDOW_MS + 50))
+        }
+    }
+
+    @Test
+    fun `dpad full screen - after the pointer fades the next up only wakes again`() {
+        val dpad = dpadFullscreenController()
+        dpad.onKeyDown(RemoteKey.Up, 0)
+        dpad.onKeyUp(RemoteKey.Up, 50)
+        dpad.onKeyDown(RemoteKey.Down, 500)
+        dpad.onKeyUp(RemoteKey.Down, 550)
+        assertEquals(InputMode.FullscreenPointer, dpad.mode)
+
+        dpad.fullscreenPointerFaded()
+        assertEquals(InputMode.FullscreenVideo, dpad.mode)
+        assertEquals(listOf(WakeControls), dpad.onKeyDown(RemoteKey.Up, 1_000).commands)
+        assertEquals(InputMode.FullscreenVideo, dpad.mode)
+    }
+
+    @Test
+    fun `dpad full screen - back from the pointer returns to video control and a new wake window`() {
+        val dpad = dpadFullscreenController()
+        dpad.onKeyDown(RemoteKey.Up, 0)
+        dpad.onKeyDown(RemoteKey.Up, 100)
+        assertEquals(InputMode.FullscreenPointer, dpad.mode)
+        assertEquals(listOf(PointerVisibility(false)), dpad.fullscreenPointerBack())
+        assertEquals(listOf(WakeControls), dpad.onKeyDown(RemoteKey.Down, 200).commands)
+    }
+
+    // --- Page-filling player (D-pad mode, no real full screen) ---
+
+    @Test
+    fun `page player - dpad mode gives the remote to the video like full screen`() {
+        val dpad = dpadController()
+        assertEquals(listOf(PointerVisibility(false)), dpad.enterPagePlayer())
+        assertTrue(dpad.isPagePlayer)
+        assertEquals(InputMode.FullscreenVideo, dpad.mode)
+        assertEquals(listOf(Media(MediaAction.TogglePlay)), dpad.onKeyDown(RemoteKey.Ok, 0).commands)
+        dpad.onKeyUp(RemoteKey.Ok, 50)
+        assertEquals(listOf(Media(MediaAction.SeekBy(10))), dpad.onKeyDown(RemoteKey.Right, 100).commands)
+        dpad.onKeyUp(RemoteKey.Right, 150)
+        assertEquals(listOf(WakeControls), dpad.onKeyDown(RemoteKey.Up, 200).commands)
+        dpad.onKeyUp(RemoteKey.Up, 250)
+        assertEquals(listOf(PointerVisibility(true)), dpad.onKeyDown(RemoteKey.Down, 300).commands)
+        assertEquals(InputMode.FullscreenPointer, dpad.mode)
+        assertTrue(dpad.isPagePlayer)
+    }
+
+    @Test
+    fun `page player - only entered from dpad mode`() {
+        assertTrue(controller.enterPagePlayer().isEmpty()) // Pointer mode
+        assertEquals(InputMode.Pointer, controller.mode)
+        val dpad = dpadFullscreenController() // real full screen already
+        assertTrue(dpad.enterPagePlayer().isEmpty())
+        assertFalse(dpad.isPagePlayer)
+    }
+
+    @Test
+    fun `page player - exit returns to dpad, also from the pointer`() {
+        val dpad = dpadController()
+        dpad.enterPagePlayer()
+        dpad.onKeyDown(RemoteKey.Up, 0)
+        dpad.onKeyDown(RemoteKey.Up, 100)
+        assertEquals(InputMode.FullscreenPointer, dpad.mode)
+        dpad.exitPagePlayer()
+        assertEquals(InputMode.DPad, dpad.mode)
+        assertFalse(dpad.isPagePlayer)
+        assertTrue(dpad.exitPagePlayer().isEmpty())
+    }
+
+    @Test
+    fun `page player - real full screen ending does not end it, and real full screen takes over`() {
+        val dpad = dpadController()
+        dpad.enterPagePlayer()
+        assertTrue(dpad.exitFullscreen().isEmpty())
+        assertEquals(InputMode.FullscreenVideo, dpad.mode)
+
+        dpad.enterFullscreen()
+        assertFalse(dpad.isPagePlayer)
+        dpad.exitFullscreen()
+        assertEquals(InputMode.DPad, dpad.mode)
+    }
+
+    @Test
+    fun `page player - turning dpad mode off ends it and switches to the pointer`() {
+        val dpad = dpadController()
+        dpad.enterPagePlayer()
+        assertEquals(listOf(ModeChanged(InputMode.Pointer)), dpad.setDPadMode(false))
+        assertEquals(InputMode.Pointer, dpad.mode)
+        assertFalse(dpad.isPagePlayer)
+    }
+
+    // --- The ring on the player's buttons (D-pad base, video control) ---
+
+    private fun playerRingController() = dpadFullscreenController().also {
+        it.onKeyDown(RemoteKey.Up, 0)
+        it.onKeyUp(RemoteKey.Up, 50)
+        it.enterPlayerRing()
+    }
+
+    @Test
+    fun `player ring - arrows move the ring and OK presses on key up`() {
+        val ring = playerRingController()
+        assertEquals(InputMode.PlayerRing, ring.mode)
+        assertEquals(listOf(SpatialMove(Direction.Right, false)), ring.onKeyDown(RemoteKey.Right, 100).commands)
+        ring.onKeyUp(RemoteKey.Right, 150)
+        assertEquals(listOf(SpatialMove(Direction.Up, false)), ring.onKeyDown(RemoteKey.Up, 200).commands)
+        ring.onKeyUp(RemoteKey.Up, 250)
+        assertEquals(KeyResult.ConsumedNoOp, ring.onKeyDown(RemoteKey.Ok, 300))
+        assertEquals(listOf(SpatialActivate), ring.onKeyUp(RemoteKey.Ok, 350).commands)
+    }
+
+    @Test
+    fun `player ring - a long OK still presses and never switches to the pointer`() {
+        val ring = playerRingController()
+        ring.onKeyDown(RemoteKey.Ok, 100)
+        assertTrue(ring.onTick(700).isEmpty())
+        assertEquals(listOf(SpatialActivate), ring.onKeyUp(RemoteKey.Ok, 900).commands)
+        assertEquals(InputMode.PlayerRing, ring.mode)
+    }
+
+    @Test
+    fun `player ring - back and idle return to video control`() {
+        val ring = playerRingController()
+        assertTrue(ring.fullscreenPointerBack().isEmpty())
+        assertEquals(InputMode.FullscreenVideo, ring.mode)
+        assertEquals(listOf(Media(MediaAction.SeekBy(10))), ring.onKeyDown(RemoteKey.Right, 100).commands)
+        ring.onKeyUp(RemoteKey.Right, 150)
+
+        ring.onKeyDown(RemoteKey.Down, 10_000)
+        ring.onKeyUp(RemoteKey.Down, 10_050)
+        ring.enterPlayerRing()
+        ring.playerRingIdle()
+        assertEquals(InputMode.FullscreenVideo, ring.mode)
+        assertEquals(listOf(Media(MediaAction.TogglePlay)), ring.onKeyDown(RemoteKey.Ok, 10_100).commands)
+    }
+
+    @Test
+    fun `player ring - idle is ignored while a key is held`() {
+        val ring = playerRingController()
+        ring.onKeyDown(RemoteKey.Left, 100)
+        assertTrue(ring.playerRingIdle().isEmpty())
+        assertEquals(InputMode.PlayerRing, ring.mode)
+        ring.onKeyUp(RemoteKey.Left, 150)
+        ring.onKeyDown(RemoteKey.Ok, 200)
+        assertTrue(ring.playerRingIdle().isEmpty())
+    }
+
+    @Test
+    fun `player ring - only entered from D-pad video control`() {
+        assertTrue(controller.enterPlayerRing().isEmpty()) // Pointer mode
+        controller.enterFullscreen() // Pointer base
+        assertTrue(controller.enterPlayerRing().isEmpty())
+        assertTrue(dpadController().enterPlayerRing().isEmpty()) // D-pad, no video
+    }
+
+    @Test
+    fun `player ring - leaving full screen or the page player ends it`() {
+        val ring = playerRingController()
+        ring.exitFullscreen()
+        assertEquals(InputMode.DPad, ring.mode)
+
+        val page = dpadController()
+        page.enterPagePlayer()
+        page.onKeyDown(RemoteKey.Up, 0)
+        page.enterPlayerRing()
+        assertEquals(InputMode.PlayerRing, page.mode)
+        page.exitPagePlayer()
+        assertEquals(InputMode.DPad, page.mode)
+    }
+
+    @Test
+    fun `player ring counts as video control`() {
+        assertTrue(InputMode.PlayerRing.isFullscreen)
     }
 }

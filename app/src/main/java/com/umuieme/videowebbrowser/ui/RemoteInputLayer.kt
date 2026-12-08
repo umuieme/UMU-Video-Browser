@@ -31,6 +31,7 @@ import com.umuieme.videowebbrowser.browser.media.MediaController
 import com.umuieme.videowebbrowser.browser.media.MediaRoute
 import com.umuieme.videowebbrowser.browser.media.MediaRouter
 import com.umuieme.videowebbrowser.browser.media.NativeMediaKeyFallback
+import com.umuieme.videowebbrowser.browser.media.VideoState
 import com.umuieme.videowebbrowser.browser.scroll.ScrollTarget
 import com.umuieme.videowebbrowser.browser.spatial.SpatialNavDriver
 import com.umuieme.videowebbrowser.data.NavigationMode
@@ -64,6 +65,15 @@ import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 
 private const val SCROLL_TAG = "VWB-Scroll"
+
+/** How long after waking a player's controls the page is asked for their buttons (they fade in). */
+private const val PLAYER_RING_DELAY_MS = 250L
+
+/** How often the page is asked for the player's buttons after one wake before giving up. */
+private const val PLAYER_RING_ATTEMPTS = 2
+
+/** While the ring is on a player's buttons: how often the player is kept awake. */
+private const val PLAYER_RING_KEEP_AWAKE_MS = 1_000L
 
 /**
  * Remote control for the browser screen while the page is shown: takes keys from [keyRouter],
@@ -113,6 +123,8 @@ fun RemoteInputLayer(
             keyRouter.unregister(session)
             session.resetInput()
             session.spatial.release()
+            session.stopPagePlayerChecks()
+            session.stopPlayerRingTimer()
             session.injector.release()
         }
     }
@@ -124,9 +136,14 @@ fun RemoteInputLayer(
     // path: Back, the player's button, page navigation) returns to the base mode (pointer or D-pad).
     val isFullscreen = fullscreenView != null
 
-    // A new page document has no ring, so D-pad mode is no longer on a player.
+    // A new page document has no ring and no player yet, so D-pad mode is no longer on a player.
     LaunchedEffect(session) {
-        mediaController.documents.drop(1).collect { session.spatial.onNewDocument() }
+        mediaController.documents.drop(1).collect { session.onNewDocument() }
+    }
+    // D-pad mode: a playing video whose player fills the page gets the remote, like full screen.
+    // The agent reports at least once a second while a video plays, and on layout changes.
+    LaunchedEffect(session) {
+        mediaController.activeVideo.collect { session.onActiveVideo(it) }
     }
     LaunchedEffect(isFullscreen, session) { session.onFullscreenChanged(isFullscreen) }
 
@@ -157,7 +174,7 @@ fun RemoteInputLayer(
     val mode = session.mode
     SideEffect {
         exitScrollBack.isEnabled = mode == InputMode.Scroll
-        fullscreenPointerBack.isEnabled = mode == InputMode.FullscreenPointer
+        fullscreenPointerBack.isEnabled = mode == InputMode.FullscreenPointer || mode == InputMode.PlayerRing
         exitFullscreenBack.isEnabled = isFullscreen
     }
 
@@ -323,6 +340,82 @@ private class InputSession(
         apply(if (showing) controller.enterFullscreen() else controller.exitFullscreen())
     }
 
+    // --- Page-filling player (D-pad mode) ---
+
+    /**
+     * True once a video has played in this document. Before that a page-filling player keeps
+     * normal D-pad navigation, so OK still taps the site's own play button: a native tap is the
+     * user gesture that starts playback with sound.
+     */
+    private var videoPlayedHere = false
+
+    fun onNewDocument() {
+        spatial.onNewDocument()
+        videoPlayedHere = false
+        apply(controller.exitPagePlayer())
+    }
+
+    /**
+     * The active video changed (or reported its time). In D-pad mode, once it has played, ask
+     * the page whether its player fills the page, and enter or leave page-player video control.
+     */
+    fun onActiveVideo(video: VideoState?) {
+        if (video == null) {
+            apply(controller.exitPagePlayer())
+            return
+        }
+        if (video.playing) videoPlayedHere = true
+        if (!videoPlayedHere) return
+        if (controller.mode != InputMode.DPad && !controller.isPagePlayer) return
+        checkPagePlayer()
+    }
+
+    private fun checkPagePlayer() {
+        spatial.probePagePlayer { filling ->
+            if (!filling) {
+                apply(controller.exitPagePlayer())
+                return@probePagePlayer
+            }
+            // Re-checked after the answer: the mode may have changed while the page answered.
+            if (controller.isPagePlayer || controller.mode != InputMode.DPad) return@probePagePlayer
+            apply(controller.enterPagePlayer())
+            // The ring sat on the play button or a control that has since faded; it means nothing now.
+            spatial.clear()
+        }
+    }
+
+    /**
+     * While a page-filling player has the remote, it is re-checked every
+     * [InputTuning.PAGE_PLAYER_RECHECK_MS]: a paused video sends no reports, and the site can
+     * shrink or hide its player at any time. A main-thread Handler post, not a coroutine, so it
+     * runs on real time (also under the Compose test clock) and stops by itself on exit.
+     */
+    private val pagePlayerRecheck = object : Runnable {
+        override fun run() {
+            if (!controller.isPagePlayer) return
+            checkPagePlayer()
+            webView.postDelayed(this, InputTuning.PAGE_PLAYER_RECHECK_MS)
+        }
+    }
+
+    private var pagePlayerChecking = false
+
+    private fun updatePagePlayerChecks() {
+        if (controller.isPagePlayer == pagePlayerChecking) return
+        pagePlayerChecking = controller.isPagePlayer
+        if (pagePlayerChecking) {
+            webView.postDelayed(pagePlayerRecheck, InputTuning.PAGE_PLAYER_RECHECK_MS)
+        } else {
+            webView.removeCallbacks(pagePlayerRecheck)
+        }
+    }
+
+    /** Leaving composition: no more checks (the WebView may be destroyed next). */
+    fun stopPagePlayerChecks() {
+        pagePlayerChecking = false
+        webView.removeCallbacks(pagePlayerRecheck)
+    }
+
     // --- Back chain steps 1–3 ---
 
     fun onExitScrollBack() {
@@ -404,11 +497,18 @@ private class InputSession(
                 is InputCommand.ScrollGestureStarted -> startScrollGesture(command.held)
                 is InputCommand.Media -> if (!onMedia(command.action)) passThrough = true
                 is InputCommand.PointerVisibility -> if (command.visible) showPointerOverVideo() else hidePointer()
-                InputCommand.WakeControls -> wakeVideoControls()
+                InputCommand.WakeControls -> {
+                    wakeVideoControls()
+                    // Only D-pad base mode wakes (see the controller), so try the ring on the buttons.
+                    tryPlayerRing(attemptsLeft = PLAYER_RING_ATTEMPTS)
+                }
             }
         }
+        val previousMode = mode
         deadline = controller.nextDeadlineMs
         mode = controller.mode
+        updatePagePlayerChecks()
+        if (previousMode == InputMode.PlayerRing && mode != InputMode.PlayerRing) leavePlayerRing()
         // Kept in sync on every path (also when full screen starts while scrolling).
         state.scrollMode = controller.mode == InputMode.Scroll
         if (controller.mode != InputMode.Scroll) abandonScrollGesture()
@@ -473,6 +573,11 @@ private class InputSession(
     private var lastPlayerSeekMs = 0L
 
     private fun onSpatialMove(direction: Direction, isRepeat: Boolean) {
+        if (controller.mode == InputMode.PlayerRing) {
+            onPlayerRingActivity()
+            spatial.move(direction, isRepeat)
+            return
+        }
         if (direction == Direction.Up || direction == Direction.Down) wakePlayerControls(isRepeat)
         val seekSign = when (direction) {
             Direction.Left -> -1
@@ -501,13 +606,19 @@ private class InputSession(
     }
 
     private fun onSpatialActivate() {
+        if (controller.mode == InputMode.PlayerRing) {
+            onPlayerRingActivity()
+            spatial.activate()
+            return
+        }
         if (controlsPlayer) onMedia(MediaAction.TogglePlay) else spatial.activate()
     }
 
     /** Returns false when nothing handled the action (the key should pass through). */
     private fun onMedia(action: MediaAction): Boolean {
         val playingBefore = media.activeVideo.value?.playing
-        val route = router.perform(action, fullscreen = controller.mode.isFullscreen)
+        // A page-filling player isn't full screen for routing: native keys would go to the page.
+        val route = router.perform(action, fullscreen = controller.mode.isFullscreen && !controller.isPagePlayer)
         if (route == MediaRoute.PassThrough) return false
         osd.show(osdEventFor(action, if (route == MediaRoute.Agent) playingBefore else null))
         return true
@@ -647,11 +758,93 @@ private class InputSession(
         }
     }
 
-    /** Up/Down in D-pad full screen: hover the video's centre so its controls show, and show the OSD. */
+    /**
+     * First Up/Down in D-pad video control: hover the video's centre so its controls show, and
+     * show the OSD. The target is the full-screen view, or the WebView under a page-filling player.
+     */
     private fun wakeVideoControls() {
+        wakeHoverAtCentre()
+        showStatusOsd()
+    }
+
+    // --- The ring on the player's buttons (D-pad mode, video control) ---
+
+    /** When a key last went to the player ring; it goes after [InputTuning.IDLE_HIDE_MS] without one. */
+    private var lastPlayerRingKeyMs = 0L
+
+    /**
+     * After Up/Down woke the controls: put the ring on the player's buttons, starting at the
+     * bottom-left corner, where the play button usually is. The controls fade in (players animate
+     * their opacity from 0, and the ring skips invisible items), so the page is asked a moment
+     * later, and once more if nothing showed yet. No buttons found (a player in a cross-origin
+     * iframe, or none at all): nothing changes, and a second Up/Down brings the pointer.
+     */
+    private fun tryPlayerRing(attemptsLeft: Int) {
+        webView.postDelayed({
+            // Pressed Up twice (the pointer), Back, or full screen ended meanwhile: too late.
+            if (controller.mode != InputMode.FullscreenVideo) return@postDelayed
+            spatial.playerControls = true
+            spatial.showRingAt(0f, 1f) { found ->
+                when {
+                    found && controller.mode == InputMode.FullscreenVideo -> {
+                        lastPlayerRingKeyMs = SystemClock.uptimeMillis()
+                        apply(controller.enterPlayerRing())
+                        if (controller.mode == InputMode.PlayerRing) startPlayerRingTimer() else leavePlayerRing()
+                    }
+                    found -> leavePlayerRing() // The user moved on while the page answered.
+                    else -> {
+                        spatial.playerControls = false
+                        if (attemptsLeft > 1) tryPlayerRing(attemptsLeft - 1)
+                    }
+                }
+            }
+        }, PLAYER_RING_DELAY_MS)
+    }
+
+    /** A key on the player ring: restart its idle time and keep the player's controls showing. */
+    private fun onPlayerRingActivity() {
+        lastPlayerRingKeyMs = SystemClock.uptimeMillis()
+        wakeHoverAtCentre()
+    }
+
+    /**
+     * While the ring is on the player's buttons: wakes the player every
+     * [PLAYER_RING_KEEP_AWAKE_MS], since players hide their controls on their own idle timer
+     * (often about 3 s), and ends the ring after [InputTuning.IDLE_HIDE_MS] without a key.
+     * A Handler post, so it runs on real time, also under the Compose test clock.
+     */
+    private val playerRingTick = object : Runnable {
+        override fun run() {
+            if (controller.mode != InputMode.PlayerRing) return
+            if (SystemClock.uptimeMillis() - lastPlayerRingKeyMs >= InputTuning.IDLE_HIDE_MS) {
+                apply(controller.playerRingIdle())
+                if (controller.mode != InputMode.PlayerRing) return
+            } else {
+                wakeHoverAtCentre()
+            }
+            webView.postDelayed(this, PLAYER_RING_KEEP_AWAKE_MS)
+        }
+    }
+
+    private fun startPlayerRingTimer() {
+        webView.removeCallbacks(playerRingTick)
+        webView.postDelayed(playerRingTick, PLAYER_RING_KEEP_AWAKE_MS)
+    }
+
+    fun stopPlayerRingTimer() {
+        webView.removeCallbacks(playerRingTick)
+    }
+
+    /** The ring left the player's buttons (Back, idle, full screen ended): remove it. */
+    private fun leavePlayerRing() {
+        stopPlayerRingTimer()
+        spatial.playerControls = false
+        spatial.clear()
+    }
+
+    private fun wakeHoverAtCentre() {
         val view = injector.target ?: return
         injector.wakeHover(view.width / 2f, view.height / 2f)
-        showStatusOsd()
     }
 
     /** Play state and time, only when the agent knows the video (otherwise there is nothing true to show). */

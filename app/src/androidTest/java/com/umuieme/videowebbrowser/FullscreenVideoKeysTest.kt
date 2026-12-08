@@ -9,7 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The remote keys on a full-screen video (docs/TESTING.md F.1-F.5): the arrows and OK must keep
+ * The remote keys on a full-screen video (docs/TESTING.md F.1-F.5, F.14): the arrows and OK must keep
  * controlling the video after the player's controls and the pointer have faded.
  */
 class FullscreenVideoKeysTest : BrowserTestHarness() {
@@ -103,10 +103,36 @@ class FullscreenVideoKeysTest : BrowserTestHarness() {
         pressRemote(right)
         awaitSeek(time, 10.0)
 
+        // Past the pointer window, Down only wakes the controls again.
+        awaitMainLooper(InputTuning.WAKE_POINTER_WINDOW_MS + 300)
         val afterUp = moves()
         pressRemote(down)
         waitUntil("Down woke the controls (moves $afterUp -> ${moves()})") { moves() > afterUp }
+        val afterDown = currentTime()
+        pressRemote(left)
+        awaitSeek(afterDown, -10.0)
         press(KeyEvent.KEYCODE_BACK)
+    }
+
+    @Test
+    fun secondUpWhileTheControlsShowBringsThePointer() {
+        enterFullscreenDPad()
+        pressRemote(up)
+        pressRemote(up) // within the window: the pointer appears over the video
+        waitUntil("the full-screen view has the focus") { fullscreenView() != null }
+        val view = fullscreenView()!!
+        // The Back step that hides the pointer is enabled on recomposition; sync Compose first.
+        compose.waitForIdle()
+        // The first Back only hides the pointer; the video stays full screen.
+        press(KeyEvent.KEYCODE_BACK)
+        awaitMainLooper(500)
+        assertTrue("the first Back hid the pointer, not full screen", view.parent != null)
+        // Video control again: OK pauses.
+        pressRemote(ok)
+        awaitPaused(true)
+        compose.waitForIdle()
+        press(KeyEvent.KEYCODE_BACK)
+        waitUntil("the second Back left full screen") { view.parent == null }
     }
 
     @Test

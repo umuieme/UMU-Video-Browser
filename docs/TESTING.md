@@ -838,11 +838,33 @@ for F.5. (UI) = also covered by FullscreenVideoKeysTest.
 |---|-------|-----------------|
 | F.1 | D-pad mode: start a video and put it full screen (the player's full-screen button, or OK on a player that goes full screen itself). Don't touch the remote until the player's controls have hidden (about 5-10 s). Press OK. (UI) | The video pauses, with the "❚❚ Paused" OSD. OK again plays. |
 | F.2 | Same, controls hidden: press Right, then Left. Hold Right for 3 s. (UI) | Right/Left skip 10 s forward/back with the OSD; holding seeks repeatedly and speeds up, as in 4.7-4.9. |
-| F.3 | Same, controls hidden: press Up, then wait and press Down. (UI) | Each press brings back the player's controls (and the app's OSD with Playing/Paused and the time). No pointer appears. |
+| F.3 | Same, controls hidden: press Up, then wait more than 3 s and press Down. (UI) | Each press brings back the player's controls (and the app's OSD with Playing/Paused and the time). No pointer appears. *A second Up/Down within 3 s shows the pointer, see F.14.* |
 | F.4 | Right after F.3, while the controls are still showing, press Right and OK. | Right still skips 10 s and OK still pauses: the arrows never move into the player's control bar. |
 | F.5 | Pointer mode: video full screen, press Up (pointer appears), then leave the remote alone until the pointer fades. Press Right, then OK. (UI) | Right seeks 10 s and OK pauses, without first showing the pointer. One Back leaves full screen. |
 | F.6 | D-pad mode, full screen: press Play/Pause on the remote with the controls hidden. | Toggles play/pause, as before. |
-| F.7 | D-pad mode on a player page that fills the screen without real full screen (ring on the player, video playing). Wait for the controls to hide, press Up. | The player shows its controls and the OSD appears. If the page has items above the player, the ring moves to them as before (9.40). |
+| F.7 | D-pad mode on a player page that fills the screen without real full screen (ring on the player, video playing). Wait for the controls to hide, press Up. | The player shows its controls and the OSD appears. If the page has items above the player, the ring moves to them as before (9.40). *A player covering at least 75 % of the page now gets the remote like full screen, see F.11.* |
 | F.8 | D-pad mode, full screen: hold Back, menu > Switch mode (to Pointer), close the menu, press Up. | The pointer appears over the video (for subtitles/quality). Back hides it; Back again leaves full screen, back in Pointer mode. |
 | F.9 | With `adb logcat` running on a debug build, repeat F.1 on your own site. | The log shows `TogglePlay -> Agent (fullscreen=true)`. If it shows `NativeKeys` instead, note the site: the agent doesn't see its video (separate fix). |
 | F.10 | D-pad mode, full screen, controls hidden: press Back. | Full screen closes; you're back in D-pad mode with the ring, as in 9.27. |
+
+### Page-filling players and the player's buttons in D-pad mode
+
+Some sites stretch their player over the whole page as soon as a video starts, without real
+full screen (it looks full screen, but the page can't be scrolled). Use such a site in
+**D-pad mode** for F.11-F.13 and F.15-F.17, and any site with a full-screen button for F.14.
+(UI) = also covered by PagePlayerKeysTest or FullscreenVideoKeysTest. F.18-F.22: the highlight on the player's own buttons.
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| F.11 | D-pad mode: highlight the video's play button and press OK. The player fills the page. Wait until its controls hide. Press OK, then Right, then Left. (UI) | OK pauses/plays and Right/Left skip 10 s, with the OSD, exactly like in full screen (F.1, F.2). |
+| F.12 | Same page, controls hidden: press Up once. (UI) | The player shows its controls and the OSD. *The highlight now also goes on the player's buttons, see F.18.* |
+| F.13 | Same page: make the site shrink or close its player (its own close/minimise button via F.14's pointer, or Back if the site closes the player on Back). Wait 1-2 s, then press the arrows. (UI) | The ring is back and the arrows move it around the page; Right/Left no longer seek. |
+| F.14 | D-pad mode, real full screen or a page-filling player whose buttons the highlight can't reach (a player inside another site's iframe): press Up, then within 3 s press Up (or Down) again. Move the pointer to the subtitles/quality button or the progress bar and press OK. (UI) | The first press shows the controls, the second brings up the pointer over the video. OK clicks the button under the pointer (the menu opens / the video jumps). |
+| F.15 | Right after F.14, leave the remote alone until the pointer fades. Press Right, then OK. | Right seeks 10 s and OK pauses: the arrows control the video again. |
+| F.16 | F.14 again, then press Back while the pointer shows. | The pointer hides and the arrows control the video. In real full screen a second Back leaves full screen; on a page-filling player it is the page's normal Back (closes a popup or goes back). |
+| F.18 | D-pad mode, page-filling player with its own buttons (bingebang.sx and similar): controls hidden, press Up. (UI) | The controls appear and the white highlight is on the play/pause button (bottom-left). |
+| F.19 | Right after F.18: press Right a few times, then OK on Subtitles (or Quality, Server, Settings). (UI) | The highlight moves along the control bar without the page shifting; OK opens that menu. The arrows then move through the menu's items, and OK picks one. |
+| F.20 | With the highlight on the player's buttons, stop pressing keys for 5 s, then press Right and OK. | The highlight goes and the controls fade; Right seeks 10 s and OK pauses: video control again. While you keep pressing keys the controls stay visible. |
+| F.21 | F.18, then Back. (UI) | The highlight goes; Right seeks. A second Back is the page's normal Back (or leaves real full screen). |
+| F.22 | D-pad mode: press the player's full-screen button (real full screen), wait for the controls to hide, press Up, then Right and OK. | The highlight is on the player's buttons inside the full-screen view (it is visible, not hidden behind it) and OK presses them. |
+| F.17 | D-pad mode on a page with a muted background video that fills the page (a landing page's hero banner), if you know one. | The ring moves over the page as usual: a muted, looping background video doesn't take the remote. |

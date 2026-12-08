@@ -1,0 +1,11 @@
+# Dev sites: copy this file to dev-sites.txt (untracked, see .gitignore) and list your sites.
+# Debug builds add them at start, so a fresh install (for example after the UI tests
+# uninstalled the app) opens on Home with them instead of onboarding. Release builds ignore it.
+#
+# One site per line:
+#   url
+#   name | url
+#   name | url | dpad        (or pointer: the site's navigation mode)
+# Lines starting with # are skipped. Rebuild the debug app after editing.
+
+Example | https://example.com

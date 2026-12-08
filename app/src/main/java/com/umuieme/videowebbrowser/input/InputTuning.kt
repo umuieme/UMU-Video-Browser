@@ -103,6 +103,20 @@ object InputTuning {
     /** How long Left/Right must be held before steps grow to [SEEK_STEP_FAST_SEC]. */
     const val SEEK_ACCELERATE_AFTER_MS = 2_000L
 
+    /**
+     * D-pad video control: a second Up/Down within this time of the one that woke the player's
+     * controls shows the pointer (for subtitles, quality and the other player buttons). About as
+     * long as players keep their controls visible.
+     */
+    const val WAKE_POINTER_WINDOW_MS = 3_000L
+
+    /**
+     * D-pad mode, while a player that fills the page has the remote: how often the page is asked
+     * whether it still fills it. A paused video sends no reports, so this is what notices a site
+     * shrinking or hiding its player.
+     */
+    const val PAGE_PLAYER_RECHECK_MS = 1_000L
+
     // --- Injection (InputInjector) ---
 
     /** Time between the synthetic touch DOWN and UP of a click. */

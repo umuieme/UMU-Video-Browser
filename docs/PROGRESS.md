@@ -41,3 +41,4 @@ The `/milestone` orchestrator reads and ticks these lines.
 ## Fixes after the milestones
 
 - [x] D-pad keys in full-screen video: Up/Down wake the player's controls and keep video control, and the pointer fading out hands the arrows back to the video (OK, Left/Right and Play/Pause no longer go dead).
+- [ ] D-pad mode on page-filling players and the player's buttons: a playing video whose player fills the page (the site's own "full screen") gets OK, Left/Right and Up/Down like real full screen; Up/Down put the D-pad highlight on the player's own buttons (subtitles, quality, server, settings), with the pointer as the fallback for players the highlight can't reach. Also: dev-sites.txt for debug builds, page inspection in debug builds.
