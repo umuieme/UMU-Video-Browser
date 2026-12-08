@@ -105,10 +105,10 @@ flowchart LR
 
 | Key | On a page | Video in full screen |
 |-----|-----------|----------------------|
-| Arrows | Pointer mode: move the pointer; pushing it against an edge scrolls the page. D-pad mode: jump the highlight between links and buttons | Left/Right seek 10 s (30 s when held); Up/Down show the pointer |
-| OK | Pointer mode: click under the pointer. D-pad mode: tap the highlighted item | Play/pause |
+| Arrows | Pointer mode: move the pointer; pushing it against an edge scrolls the page. D-pad mode: jump the highlight between links and buttons | Left/Right seek 10 s (30 s when held). Up/Down: Pointer mode shows the pointer; D-pad mode shows the player's controls with the highlight on its buttons (the pointer if the player's buttons can't be reached) |
+| OK | Pointer mode: click under the pointer. D-pad mode: tap the highlighted item | Play/pause; with the highlight on the player's buttons, press the highlighted one |
 | Hold OK | Cycles the modes: D-pad → pointer → scroll mode (arrows scroll whatever is under the pointer: dialogs, lists, rows, the page) → D-pad. OK or Back in scroll mode returns to the pointer. The site remembers D-pad or pointer | — |
-| Back | Close the site's popup; otherwise previous page; on the first page, back to the home grid (on the grid, press twice to exit) | Hide the pointer, then leave full screen |
+| Back | Close the site's popup; otherwise previous page; on the first page, back to the home grid (on the grid, press twice to exit) | Hide the pointer or highlight, then leave full screen |
 | Hold Back | App menu: Back, Forward, Refresh, Home, Address bar, Bookmark page, Bookmarks, History, Switch mode, site start page, zoom, desktop site, settings (on the home grid: Settings) | App menu |
 | Play/Pause | Controls the video on the page | Play/pause |
 
@@ -239,6 +239,12 @@ The debug build has the id `com.umuieme.videowebbrowser.debug` and the label "Vi
 Debug", so it can be installed next to the release build (each has its own data). Without a
 keystore the release build is unsigned; to sign it locally, copy `keystore.properties.example` to
 `keystore.properties` and fill it in (see [docs/RELEASING.md](docs/RELEASING.md)).
+
+**Dev sites.** To skip onboarding and typing addresses after every fresh install (the UI tests
+uninstall the app), copy `dev-sites.example.txt` to `dev-sites.txt` (ignored by git) and list
+your sites, one per line as `url`, `name | url` or `name | url | dpad`. Debug builds add them at
+start; release builds never include them. Debug builds also allow inspecting pages from
+`chrome://inspect` over adb.
 
 CI (GitHub Actions) builds the debug and the unsigned release APK, runs lint and the release
 checks on every push to `main` and on pull requests, and attaches the debug APK to the run as an

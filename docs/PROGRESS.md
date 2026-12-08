@@ -37,3 +37,8 @@ The `/milestone` orchestrator reads and ticks these lines.
 - [x] 10. Address bar, history, bookmarks — URL/search bar with history and bookmark suggestions, typed-URL routing (in place / saved site / unsaved visit), History screen (grouped, clearable), Bookmarks screen, expanded menu (Back, Forward, Refresh, Home, Address bar, Bookmark page, Bookmarks, History, Switch mode), Home header buttons, Room v3
 - [x] 11. Settings additions & polish — theme, default navigation mode, search engine (DuckDuckGo default), force-dark websites, ad blocking toggle, clear history/cookies/cache, run setup again, shared side panel and overlay colours, backup rules, six M8/M9 reviewer fixes, dead-code and test cleanup
 - [x] 12. Release build & GitHub Releases — tag-triggered release workflow (signed APK, GitHub Release with generated notes, manual dry run), optional signing from env vars or keystore.properties, version from tag, `.debug` app id for debug builds, R8 release-APK check script, PR CI also builds the unsigned release, RELEASING.md, README and TESTING.md updates
+
+## Fixes after the milestones
+
+- [x] D-pad keys in full-screen video: Up/Down wake the player's controls and keep video control, and the pointer fading out hands the arrows back to the video (OK, Left/Right and Play/Pause no longer go dead).
+- [ ] D-pad mode on page-filling players and the player's buttons: a playing video whose player fills the page (the site's own "full screen") gets OK, Left/Right and Up/Down like real full screen; Up/Down put the D-pad highlight on the player's own buttons (subtitles, quality, server, settings), with the pointer as the fallback for players the highlight can't reach. Also: dev-sites.txt for debug builds, page inspection in debug builds.

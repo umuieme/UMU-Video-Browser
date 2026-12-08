@@ -25,10 +25,13 @@ class PageScriptsTest {
 
     @Test
     fun `spatial entries pass their arguments and put the helpers first`() {
-        val query = scripts.spatialQuery(Direction.Down)
-        assertTrue(query.contains("vwbSpatialQuery({\"dir\":\"down\"})"))
-        assertTrue(query.indexOf("/* js/modals.js */") < query.indexOf("/* js/spatial-nav.js */"))
         // Key order of the JVM's org.json isn't insertion order, so check the parts.
+        val query = scripts.spatialQuery(Direction.Down)
+        assertTrue(query.contains("return vwbSpatialQuery({"))
+        listOf("\"dir\":\"down\"", "\"skipPlayers\":false").forEach { assertTrue(it, query.contains(it)) }
+        assertTrue(scripts.spatialQuery(Direction.Up, skipPlayers = true).contains("\"skipPlayers\":true"))
+        assertTrue(query.indexOf("/* js/modals.js */") < query.indexOf("/* js/spatial-nav.js */"))
+        assertTrue(scripts.pagePlayer().contains("vwbPagePlayer({})"))
         val focus = scripts.spatialFocus(3, true)
         assertTrue(focus.contains("return vwbSpatialFocus({"))
         listOf("\"i\":3", "\"reveal\":true", "\"marginFraction\":0.1").forEach { assertTrue(it, focus.contains(it)) }

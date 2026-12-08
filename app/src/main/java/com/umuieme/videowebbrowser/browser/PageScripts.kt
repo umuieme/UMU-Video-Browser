@@ -54,10 +54,14 @@ class PageScripts(private val readAsset: (path: String) -> String) {
         args = JSONObject().put("stuckKey", stuckKey ?: JSONObject.NULL),
     )
 
-    /** spatial-nav.js: everything clickable on screen, and where to scroll if [direction] has nothing. */
-    fun spatialQuery(direction: Direction): String = spatial(
+    /**
+     * spatial-nav.js: everything clickable on screen, and where to scroll if [direction] has
+     * nothing. [skipPlayers] leaves large video/iframe players out (the ring is on a player's
+     * own buttons).
+     */
+    fun spatialQuery(direction: Direction, skipPlayers: Boolean = false): String = spatial(
         "vwbSpatialQuery",
-        JSONObject().put("dir", direction.name.lowercase()),
+        JSONObject().put("dir", direction.name.lowercase()).put("skipPlayers", skipPlayers),
     )
 
     /** spatial-nav.js: highlight candidate [index] of the last query; [reveal] scrolls it into view. */
@@ -75,6 +79,9 @@ class PageScripts(private val readAsset: (path: String) -> String) {
 
     /** spatial-nav.js: remove the ring and forget the highlighted element. */
     fun spatialClear(): String = spatial("vwbSpatialClear", JSONObject())
+
+    /** spatial-nav.js: whether a video or iframe player fills most of the page (true/false). */
+    fun pagePlayer(): String = spatial("vwbPagePlayer", JSONObject())
 
     private fun spatial(entry: String, args: JSONObject): String = wrap(modals, spatialNav, entry, args)
 

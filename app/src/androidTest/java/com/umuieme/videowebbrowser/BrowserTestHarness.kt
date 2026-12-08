@@ -108,6 +108,8 @@ abstract class BrowserTestHarness {
 
     @Before
     fun clearSettingsAndSites() {
+        // A developer's dev-sites.txt must not add sites to tests that expect none.
+        (targetContext.applicationContext as VideoWebBrowserApp).container.devSitesEnabled = false
         runBlocking {
             targetContext.settingsDataStore.edit { it.clear() }
             (targetContext.applicationContext as VideoWebBrowserApp).container.database.clearAllTables()

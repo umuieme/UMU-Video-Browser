@@ -50,9 +50,9 @@ fun VideoOsd(state: OsdState, video: VideoState?, modifier: Modifier = Modifier)
                     .background(OverlayColors.OsdPlate, RoundedCornerShape(12.dp))
                     .padding(horizontal = 24.dp, vertical = 12.dp),
             ) {
-                state.event?.let { event ->
+                state.event?.label(video?.playing)?.let { label ->
                     Text(
-                        text = event.label(),
+                        text = label,
                         style = MaterialTheme.typography.titleLarge,
                         color = OverlayColors.OnPlate,
                     )
@@ -75,8 +75,14 @@ fun VideoOsd(state: OsdState, video: VideoState?, modifier: Modifier = Modifier)
     }
 }
 
+/** The headline for this event, or null when there is nothing true to say ([OsdEvent.Status] without a video). */
 @Composable
-private fun OsdEvent.label(): String = when (this) {
+private fun OsdEvent.label(playing: Boolean?): String? = when (this) {
+    OsdEvent.Status -> when (playing) {
+        true -> stringResource(R.string.osd_playing)
+        false -> stringResource(R.string.osd_paused)
+        null -> null
+    }
     OsdEvent.Playing -> stringResource(R.string.osd_playing)
     OsdEvent.Paused -> stringResource(R.string.osd_paused)
     OsdEvent.PlayPause -> stringResource(R.string.osd_play_pause)
