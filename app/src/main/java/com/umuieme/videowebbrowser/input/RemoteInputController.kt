@@ -14,12 +14,30 @@ enum class InputMode {
      */
     Scroll,
 
-    /** A video is full screen: OK = play/pause, Left/Right = seek, Up/Down = [FullscreenPointer]. */
+    /**
+     * The remote controls a video: OK = play/pause, Left/Right = seek. Entered when a video goes
+     * full screen, and in D-pad mode also when a player fills the page without real full screen
+     * ([RemoteInputController.enterPagePlayer]). Up/Down = [FullscreenPointer] in pointer base
+     * mode. In D-pad base mode the first Up/Down is [InputCommand.WakeControls]: the UI shows the
+     * player's controls and, if it finds their buttons, puts the ring on them ([PlayerRing]).
+     * If it doesn't (a player in a cross-origin iframe), a second Up/Down within
+     * [InputTuning.WAKE_POINTER_WINDOW_MS] shows [FullscreenPointer].
+     */
     FullscreenVideo,
 
     /**
+     * D-pad base mode, video control: the ring is on the player's own buttons (subtitles,
+     * quality, the progress bar…). Arrows move it ([InputCommand.SpatialMove]), a short OK presses
+     * the highlighted button on key UP ([InputCommand.SpatialActivate]). Back, or no key for
+     * [InputTuning.IDLE_HIDE_MS] ([RemoteInputController.playerRingIdle]), returns to
+     * [FullscreenVideo]. Entered by the UI with [RemoteInputController.enterPlayerRing].
+     */
+    PlayerRing,
+
+    /**
      * Pointer over the full-screen video (for subtitles, quality and other player buttons).
-     * Behaves like [Pointer]; Back returns to [FullscreenVideo].
+     * Behaves like [Pointer]; Back, or the pointer fading out
+     * ([RemoteInputController.fullscreenPointerFaded]), returns to [FullscreenVideo].
      */
     FullscreenPointer,
 
@@ -27,10 +45,10 @@ enum class InputMode {
      * Spatial navigation: the arrows jump a highlight ring between the page's links and buttons
      * ([InputCommand.SpatialMove]), OK taps the highlighted item ([InputCommand.SpatialActivate]),
      * and a long OK press switches to [Pointer] ([InputCommand.PointerModeChosen]). There is no
-     * pointer here. Media keys are handled like in [Pointer]. A full-screen
-     * video still switches to [FullscreenVideo] and returns here. While the ring is on a large
-     * player, the UI turns SpatialActivate and Left/Right SpatialMoves into play/pause and seeks
-     * (the controller doesn't know what the ring is on).
+     * pointer here. Media keys are handled like in [Pointer]. A full-screen video, or a player
+     * filling the page, still switches to [FullscreenVideo] and returns here. While the ring is on a large
+     * player, the UI turns SpatialActivate and Left/Right SpatialMoves into play/pause and seeks,
+     * and Up/Down also wake the player's controls (the controller doesn't know what the ring is on).
      */
     DPad,
 }
@@ -97,6 +115,12 @@ sealed interface InputCommand {
 
     /** Show or hide the pointer overlay (switching between full-screen video and pointer). */
     data class PointerVisibility(val visible: Boolean) : InputCommand
+
+    /**
+     * Video control with D-pad as the base mode: the first Up/Down shows the player's controls
+     * and the OSD; the mode doesn't change.
+     */
+    data object WakeControls : InputCommand
 }
 
 /** Whether the key event was consumed (so it must not reach the WebView) plus resulting commands. */
@@ -134,6 +158,19 @@ class RemoteInputController(
     private var okDownAtMs: Long? = null
     private var longPressFired = false
 
+    /**
+     * True while [InputMode.FullscreenVideo] / [InputMode.FullscreenPointer] stand for a player
+     * that fills the page (D-pad mode) rather than real full screen. See [enterPagePlayer].
+     */
+    var isPagePlayer = false
+        private set
+
+    /**
+     * When Up/Down last woke the player's controls in D-pad video control, or null. A second
+     * Up/Down within [InputTuning.WAKE_POINTER_WINDOW_MS] shows the pointer instead.
+     */
+    private var lastWakeAtMs: Long? = null
+
     /** Held seek in full-screen video: -1 = Left, +1 = Right, 0 = none. */
     private var seekSign = 0
     private var seekDownAtMs = 0L
@@ -164,7 +201,7 @@ class RemoteInputController(
             InputMode.Pointer, InputMode.FullscreenPointer -> pointerKeyDown(key, timeMs, isRepeat)
             InputMode.FullscreenVideo -> videoKeyDown(key, timeMs, isRepeat)
             InputMode.Scroll -> scrollKeyDown(key, timeMs, isRepeat)
-            InputMode.DPad -> dpadKeyDown(key, timeMs, isRepeat)
+            InputMode.DPad, InputMode.PlayerRing -> dpadKeyDown(key, timeMs, isRepeat)
         }
     }
 
@@ -174,7 +211,7 @@ class RemoteInputController(
             InputMode.Pointer, InputMode.FullscreenPointer -> pointerKeyUp(key, timeMs)
             InputMode.FullscreenVideo -> videoKeyUp(key)
             InputMode.Scroll -> scrollKeyUp(key, timeMs)
-            InputMode.DPad -> dpadKeyUp(key, timeMs)
+            InputMode.DPad, InputMode.PlayerRing -> dpadKeyUp(key, timeMs)
         }
     }
 
@@ -226,16 +263,45 @@ class RemoteInputController(
     fun switchMode(newMode: InputMode): List<InputCommand> {
         val commands = reset()
         mode = newMode
+        lastWakeAtMs = null
         return commands
     }
 
-    /** A video went full screen: keys now control it and the pointer hides. */
-    fun enterFullscreen(): List<InputCommand> =
-        switchMode(InputMode.FullscreenVideo) + InputCommand.PointerVisibility(false)
+    /**
+     * A video went full screen: keys now control it and the pointer hides. Takes over from a
+     * page-filling player ([isPagePlayer] ends; leaving full screen returns to the base mode).
+     */
+    fun enterFullscreen(): List<InputCommand> {
+        isPagePlayer = false
+        return switchMode(InputMode.FullscreenVideo) + InputCommand.PointerVisibility(false)
+    }
 
-    /** Full screen ended (either way): back to the base mode (pointer or D-pad). No-op if not in full screen. */
+    /**
+     * Full screen ended (either way): back to the base mode (pointer or D-pad). No-op if not in
+     * full screen, or while the video modes stand for a page-filling player ([exitPagePlayer]).
+     */
     fun exitFullscreen(): List<InputCommand> =
-        if (mode.isFullscreen) switchMode(baseMode) else emptyList()
+        if (mode.isFullscreen && !isPagePlayer) switchMode(baseMode) else emptyList()
+
+    /**
+     * D-pad mode, and a video player fills the page without real full screen (the site stretched
+     * it): the remote controls the video exactly like in full screen. No-op in any other mode.
+     */
+    fun enterPagePlayer(): List<InputCommand> {
+        if (mode != InputMode.DPad) return emptyList()
+        isPagePlayer = true
+        return switchMode(InputMode.FullscreenVideo) + InputCommand.PointerVisibility(false)
+    }
+
+    /**
+     * The page-filling player is gone (shrunk, closed, video gone, new page): back to the base
+     * mode. No-op unless [isPagePlayer].
+     */
+    fun exitPagePlayer(): List<InputCommand> {
+        if (!isPagePlayer) return emptyList()
+        isPagePlayer = false
+        return switchMode(baseMode)
+    }
 
     /**
      * Turns D-pad mode on or off. Outside full screen the controller switches right away
@@ -246,17 +312,53 @@ class RemoteInputController(
         val newBase = if (enabled) InputMode.DPad else InputMode.Pointer
         if (newBase == baseMode) return emptyList()
         baseMode = newBase
-        if (mode.isFullscreen) return emptyList()
+        if (mode.isFullscreen && !isPagePlayer) return emptyList()
+        // A page-filling player is D-pad-only video control: leaving D-pad mode ends it.
+        isPagePlayer = false
         return switchMode(newBase) + InputCommand.ModeChanged(newBase)
     }
 
     /**
-     * Back while the pointer is over a full-screen video: hide it and return to video control.
+     * Back while the pointer or the ring is over a video: hide it and return to video control.
      * No-op in any other mode (exiting full screen itself is the caller's job).
      */
-    fun fullscreenPointerBack(): List<InputCommand> =
-        if (mode == InputMode.FullscreenPointer) {
-            switchMode(InputMode.FullscreenVideo) + InputCommand.PointerVisibility(false)
+    fun fullscreenPointerBack(): List<InputCommand> = when (mode) {
+        InputMode.FullscreenPointer -> switchMode(InputMode.FullscreenVideo) + InputCommand.PointerVisibility(false)
+        InputMode.PlayerRing -> switchMode(InputMode.FullscreenVideo)
+        else -> emptyList()
+    }
+
+    /**
+     * D-pad base mode, video control: the UI found the player's buttons and put the ring on one.
+     * No-op unless in [InputMode.FullscreenVideo] (the user may have moved on meanwhile).
+     */
+    fun enterPlayerRing(): List<InputCommand> =
+        if (mode == InputMode.FullscreenVideo && baseMode == InputMode.DPad) {
+            switchMode(InputMode.PlayerRing)
+        } else {
+            emptyList()
+        }
+
+    /**
+     * No key for a while on the player's buttons: the ring goes and the arrows control the video
+     * again. No-op in any other mode, or while an arrow or OK is held.
+     */
+    fun playerRingIdle(): List<InputCommand> =
+        if (mode == InputMode.PlayerRing && dpadHeld.isEmpty() && okDownAtMs == null) {
+            switchMode(InputMode.FullscreenVideo)
+        } else {
+            emptyList()
+        }
+
+    /**
+     * The pointer over a full-screen video faded out: give the arrows back to the video. The rule
+     * is "visible pointer = arrows move it; no pointer = arrows control the video". No
+     * [InputCommand.PointerVisibility] is needed, the pointer is already hidden. No-op in any other
+     * mode, or while an arrow or OK is held.
+     */
+    fun fullscreenPointerFaded(): List<InputCommand> =
+        if (mode == InputMode.FullscreenPointer && held.isEmpty() && okDownAtMs == null) {
+            switchMode(InputMode.FullscreenVideo)
         } else {
             emptyList()
         }
@@ -312,10 +414,11 @@ class RemoteInputController(
                 okDownAtMs = null
                 longPressFired = false
                 // The tick may run late; the UP's timestamp decides, so results are deterministic.
-                val commands = if (timeMs - downAt >= longPressMs) {
-                    switchToPointerByHold()
-                } else {
-                    listOf(InputCommand.SpatialActivate)
+                val commands = when {
+                    // Over a video the hold-OK mode cycle doesn't apply: a long press still presses.
+                    mode == InputMode.PlayerRing -> listOf(InputCommand.SpatialActivate)
+                    timeMs - downAt >= longPressMs -> switchToPointerByHold()
+                    else -> listOf(InputCommand.SpatialActivate)
                 }
                 KeyResult(consumed = true, commands = commands)
             }
@@ -436,6 +539,16 @@ class RemoteInputController(
                 media(MediaAction.SeekBy(sign * InputTuning.SEEK_STEP_SEC))
             }
             RemoteKey.Up, RemoteKey.Down -> {
+                // D-pad base: the first press only wakes the player's controls, the arrows keep
+                // controlling the video. A second press while they show brings the pointer, to
+                // reach the player's buttons (most players live in iframes the ring can't enter).
+                val lastWake = lastWakeAtMs
+                if (baseMode == InputMode.DPad &&
+                    (lastWake == null || timeMs - lastWake > InputTuning.WAKE_POINTER_WINDOW_MS)
+                ) {
+                    lastWakeAtMs = timeMs
+                    return KeyResult(true, listOf(InputCommand.WakeControls))
+                }
                 // Show the pointer at its last position. This press only switches modes; the
                 // matching UP arrives in FullscreenPointer as an UP-without-DOWN and is ignored.
                 val commands = switchMode(InputMode.FullscreenPointer) + InputCommand.PointerVisibility(true)
@@ -486,6 +599,6 @@ class RemoteInputController(
     }
 }
 
-/** True for both full-screen modes (video control and pointer over the video). */
+/** True for the video-control modes: the video itself, and the pointer or ring over it. */
 val InputMode.isFullscreen: Boolean
-    get() = this == InputMode.FullscreenVideo || this == InputMode.FullscreenPointer
+    get() = this == InputMode.FullscreenVideo || this == InputMode.FullscreenPointer || this == InputMode.PlayerRing

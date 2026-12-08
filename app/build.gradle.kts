@@ -112,6 +112,32 @@ android {
     }
 }
 
+// Dev sites: the untracked dev-sites.txt at the repo root (see dev-sites.example.txt) becomes
+// BuildConfig.DEV_SITES in debug builds, and the app adds those sites at start. Release builds
+// always get "", so personal URLs never ship. Read lazily through a Provider, so editing the
+// file re-runs only BuildConfig generation (and works with the configuration cache).
+val devSitesText = providers.fileContents(rootProject.layout.projectDirectory.file("dev-sites.txt"))
+    .asText
+    .orElse("")
+
+androidComponents {
+    onVariants { variant ->
+        // The text as a Java string literal. Inline, not a script function: a lambda that calls
+        // one captures the build script, which the configuration cache can't store.
+        val value = if (variant.buildType == "debug") {
+            devSitesText.map { text ->
+                "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\r", "").replace("\n", "\\n") + "\""
+            }
+        } else {
+            provider { "\"\"" }
+        }
+        variant.buildConfigFields?.put(
+            "DEV_SITES",
+            value.map { com.android.build.api.variant.BuildConfigField("String", it, "Sites from dev-sites.txt (debug only)") },
+        )
+    }
+}
+
 // Room writes the database schema to schemas/<version>.json on every build. The files are
 // committed, so a later schema change can be checked against them with a migration.
 room3 {

@@ -18,6 +18,7 @@ import com.umuieme.videowebbrowser.data.history.HistoryDao
 import com.umuieme.videowebbrowser.data.history.HistoryRepository
 import com.umuieme.videowebbrowser.data.settingsDataStore
 import com.umuieme.videowebbrowser.data.sites.AppDatabase
+import com.umuieme.videowebbrowser.data.sites.DevSitesSeeder
 import com.umuieme.videowebbrowser.data.sites.FaviconStore
 import com.umuieme.videowebbrowser.data.sites.FileFaviconStore
 import com.umuieme.videowebbrowser.data.sites.LegacyHomeUrlMigration
@@ -72,6 +73,20 @@ class AppContainer(private val context: Context) {
     val legacyHomeUrlMigration: LegacyHomeUrlMigration by lazy {
         LegacyHomeUrlMigration(settingsRepository, sitesRepository)
     }
+
+    /**
+     * False turns dev sites off. The UI tests set it before launching: they run the debug build,
+     * and each test needs exactly the sites (or onboarding) it set up itself.
+     */
+    var devSitesEnabled = true
+
+    /** Debug builds with a dev-sites.txt: adds those sites at start. Null otherwise. */
+    val devSitesSeeder: DevSitesSeeder?
+        get() = if (devSitesEnabled && BuildConfig.DEBUG && BuildConfig.DEV_SITES.isNotBlank()) {
+            DevSitesSeeder(BuildConfig.DEV_SITES, settingsRepository, sitesRepository)
+        } else {
+            null
+        }
 
     /** On-demand page scripts (scroll locator, close popup), shared by Back handling and scroll mode. */
     val pageScripts: PageScripts by lazy { PageScripts(context.assets) }

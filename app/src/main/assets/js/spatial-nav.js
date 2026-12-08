@@ -1,13 +1,16 @@
 // D-pad mode: the page-side half of spatial navigation. Run on demand with evaluateJavascript
 // (main frame only), together with modals.js, one entry function per call:
 //
-//   vwbSpatialQuery({ dir })
+//   vwbSpatialQuery({ dir, skipPlayers })
 //     -> { vw, vh, scope: "page"|"modal", current: rect|null, candidates: [rect...],
 //          scroll: { fx, fy }|null }
 //        Everything clickable that is at least partly on screen (inside the open popup, if
 //        there is one). A candidate's index in the list is its id for vwbSpatialFocus. `current`
 //        is the highlighted element (it may be off-screen) and is not repeated in the list.
 //        `scroll` is where native wheel events should go to scroll further in `dir`, or null.
+//        With `skipPlayers`, large video/iframe players are left out (the ring is on a
+//        player's own buttons). In real full screen the full-screen element is the scope,
+//        like an open popup, and the ring is drawn inside it.
 //   vwbSpatialFocus({ i, reveal, marginFraction })
 //     -> { l, t, r, b, vw, vh, player } of candidate `i` of the last query, or null if it is
 //        gone. Moves the ring to it, focuses it, and optionally scrolls it into view. `player`
@@ -17,6 +20,10 @@
 //        hidden, covered or off-screen. With `flash` the ring pulses (the OK feedback).
 //   vwbSpatialClear()
 //     -> true. Removes the ring and forgets the highlighted element.
+//   vwbPagePlayer()
+//     -> true when a video or iframe player fills most of the viewport (see vwbIsPagePlayer):
+//        a player the site stretched over the page without real full screen. The app then
+//        gives the remote to the video, like in full screen.
 //
 // Rects are viewport-relative CSS px: the page's own measurements. The scroll point is a
 // fraction of the viewport, like scroll-locator.js: CSS px, device px and the WebView's view px
@@ -176,7 +183,11 @@ var VWB_TRAP_MIN_VIEWPORT_SHARE = 0.3;
 
 // The popup the ring is confined to, or null for the whole page.
 function vwbFocusTrapScope() {
+  // Real full screen: only the full-screen element is visible (it sits in the top layer), so
+  // the ring stays inside it, unless a popup opened inside it traps the ring further.
+  var fullscreen = vwbFullscreenScope();
   var modal = vwbTopModal();
+  if (fullscreen && !(modal && fullscreen.contains(modal))) return fullscreen;
   if (!modal) return null;
   var isModalDialog = false;
   try { isModalDialog = modal.matches(':modal'); } catch (e) { /* :modal needs a newer WebView */ }
@@ -184,6 +195,12 @@ function vwbFocusTrapScope() {
   var v = vwbVisibleRect(modal);
   var area = v ? (v.right - v.left) * (v.bottom - v.top) : 0;
   return area >= VWB_TRAP_MIN_VIEWPORT_SHARE * window.innerWidth * window.innerHeight ? modal : null;
+}
+
+// The element in real full screen, if it can hold buttons (a bare <video> can't).
+function vwbFullscreenScope() {
+  var el = document.fullscreenElement || document.webkitFullscreenElement || null;
+  return el && el.tagName !== 'VIDEO' ? el : null;
 }
 
 // All items on screen within `modal` (or the whole page when null), in document order.
@@ -274,8 +291,8 @@ function vwbEnsureRing(state, parent) {
 }
 
 function vwbRingParent(modal) {
-  var topLayer = false;
-  try { topLayer = !!modal && modal.tagName === 'DIALOG' && modal.matches(':modal'); } catch (e) { /* old engine */ }
+  var topLayer = !!modal && modal === vwbFullscreenScope();
+  try { topLayer = topLayer || (!!modal && modal.tagName === 'DIALOG' && modal.matches(':modal')); } catch (e) { /* old engine */ }
   return topLayer ? modal : document.documentElement;
 }
 
@@ -372,6 +389,20 @@ function vwbIsPlayer(el) {
   return vwbRectArea(v) >= VWB_PLAYER_MIN_VIEWPORT_SHARE * window.innerWidth * window.innerHeight;
 }
 
+// A player covering at least this share of the viewport fills the page: the site's own
+// "full screen" without the Fullscreen API. Higher than VWB_PLAYER_MIN_VIEWPORT_SHARE, so a big
+// inline player with the page around it keeps normal D-pad navigation.
+var VWB_PAGE_PLAYER_MIN_VIEWPORT_SHARE = 0.75;
+
+// A muted, looping video is a page background (a hero banner), not something to watch.
+function vwbIsPagePlayer(el) {
+  if (el.tagName === 'VIDEO' && el.muted && el.loop) return false;
+  if (!vwbIsVisible(el)) return false;
+  var v = vwbVisibleRect(el);
+  if (!v) return false;
+  return vwbRectArea(v) >= VWB_PAGE_PLAYER_MIN_VIEWPORT_SHARE * window.innerWidth * window.innerHeight;
+}
+
 // Text fields are highlighted but never focus()ed: on some WebView versions focusing one from
 // script opens the keyboard. OK taps them natively, which focuses them and opens it on purpose.
 function vwbIsTextField(el) {
@@ -401,6 +432,8 @@ function vwbSpatialQuery(args) {
   if (current) vwbPlaceRing(state, false); // Catches layout changes that fired no scroll event.
 
   var list = vwbCollectCandidates(modal, state.host);
+  // On a player's controls: the video (or player iframe) itself is no stop, the buttons are.
+  if (args.skipPlayers) list = list.filter(function (el) { return !vwbIsPlayer(el); });
   var at = list.indexOf(current);
   if (at >= 0) list.splice(at, 1);
   state.candidates = list;
@@ -474,4 +507,12 @@ function vwbSpatialClear() {
   state.placedKey = '';
   if (state.host && state.host.parentNode) state.host.parentNode.removeChild(state.host);
   return true;
+}
+
+function vwbPagePlayer() {
+  var list = document.querySelectorAll('video, iframe');
+  for (var i = 0; i < list.length; i++) {
+    if (vwbIsPagePlayer(list[i])) return true;
+  }
+  return false;
 }

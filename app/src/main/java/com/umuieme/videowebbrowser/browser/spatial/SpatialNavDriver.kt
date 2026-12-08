@@ -55,6 +55,21 @@ class SpatialNavDriver(
     var onPlayer = false
         private set
 
+    /**
+     * True while the ring moves over a video player's own buttons (the input layer's player
+     * ring). Large players are then no stops of their own, and an arrow with nothing in its
+     * direction stays put instead of scrolling: a wheel event over a player may change the volume
+     * or seek. Moving the ring never scrolls the page either.
+     */
+    var playerControls = false
+
+    /**
+     * Centre of the ring as a fraction of the viewport while it is on a player ([onPlayer]),
+     * else null. Where to hover to wake the player's controls.
+     */
+    val playerCentre: ViewportPoint?
+        get() = if (onPlayer) anchor else null
+
     /** An arrow press: highlight the next item in [direction], or scroll if there is none. */
     fun move(direction: Direction, isRepeat: Boolean) {
         if (released) return
@@ -93,6 +108,16 @@ class SpatialNavDriver(
         anchor = ViewportPoint(fx.coerceIn(0f, 1f), fy.coerceIn(0f, 1f))
     }
 
+    /**
+     * Asks the page whether a player fills most of it (see spatial-nav.js vwbPagePlayer) and
+     * calls [callback] with the answer on the main thread. Independent of the ring. No answer
+     * after [release].
+     */
+    fun probePagePlayer(callback: (Boolean) -> Unit) {
+        if (released) return
+        webView.evaluateJavascript(scripts.pagePlayer()) { json -> if (!released) callback(json == "true") }
+    }
+
     /** Removes the ring and forgets pending steps (switching to the pointer, D-pad turned off). */
     fun clear() {
         queue.clear()
@@ -116,7 +141,9 @@ class SpatialNavDriver(
     }
 
     private fun run(step: SpatialStep) {
-        webView.evaluateJavascript(scripts.spatialQuery(step.direction)) { json -> onQuery(step, json) }
+        webView.evaluateJavascript(scripts.spatialQuery(step.direction, skipPlayers = playerControls)) { json ->
+            onQuery(step, json)
+        }
         scope.launch {
             delay(InputTuning.SPATIAL_SCRIPT_TIMEOUT_MS.milliseconds)
             queue.onTimeout(step.id, clock())?.let(::run)
@@ -136,21 +163,39 @@ class SpatialNavDriver(
         if (BuildConfig.DEBUG) Log.d(TAG, "$decision (${snapshot.candidates.size} candidates, ${snapshot.scope})")
         when (decision) {
             is SpatialDecision.Show -> focus(decision.index, reveal = false, then = { finish(step) })
-            is SpatialDecision.Move -> focus(decision.index, decision.reveal, then = { finish(step) })
+            // On a player's controls nothing scrolls: the player fills the screen, and scrolling it
+            // into view would only shift it.
+            is SpatialDecision.Move -> focus(decision.index, decision.reveal && !playerControls, then = { finish(step) })
             is SpatialDecision.Scroll -> {
-                scroll(decision.point, step.direction)
+                if (!playerControls) scroll(decision.point, step.direction)
                 finish(step)
             }
             SpatialDecision.Stay -> finish(step)
         }
     }
 
+    /**
+     * Highlights the item nearest ([fx], [fy]) (fractions of the viewport), ignoring any
+     * highlighted one, and calls [callback] with whether there was one. Used to put the ring on a
+     * player's buttons, starting at the corner where the play button usually sits.
+     */
+    fun showRingAt(fx: Float, fy: Float, callback: (Boolean) -> Unit) {
+        if (released) return
+        setAnchor(fx, fy)
+        showRing(callback)
+    }
+
     /** Highlights the item nearest the anchor, ignoring any highlighted one (OK with nothing to tap). */
-    private fun showRing() {
-        webView.evaluateJavascript(scripts.spatialQuery(Direction.Down)) { json ->
+    private fun showRing(callback: (Boolean) -> Unit = {}) {
+        webView.evaluateJavascript(scripts.spatialQuery(Direction.Down, skipPlayers = playerControls)) { json ->
             val snapshot = SpatialSnapshot.parse(json)?.copy(current = null)
             val decision = snapshot?.let { SpatialNavigator.decide(it, Direction.Down, anchor) }
-            if (!released && decision is SpatialDecision.Show) focus(decision.index, reveal = false, then = {})
+            if (released) return@evaluateJavascript
+            if (decision is SpatialDecision.Show) {
+                focus(decision.index, reveal = false, then = { callback(true) })
+            } else {
+                callback(false)
+            }
         }
     }
 
