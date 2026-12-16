@@ -66,8 +66,9 @@ class MainActivity : ComponentActivity() {
      *   otherwise navigate back on its own and skip our chain). A short press goes to
      *   OnBackPressedDispatcher, which runs the Back chain (it lives in the browser route and the
      *   other screens, see BackStepCallback); a hold opens the menu, or Settings on Home. This relies on
-     *   targetSdk 35: from 36, predictive back delivers Back outside dispatchKeyEvent (see
-     *   CLAUDE.md). The on-screen keyboard still closes on Back: Android offers the key to the
+     *   the manifest opting out of predictive back (enableOnBackInvokedCallback="false"): with it on,
+     *   targetSdk 36+ delivers Back outside dispatchKeyEvent (see CLAUDE.md). The on-screen
+     *   keyboard still closes on Back: Android offers the key to the
      *   IME before the Activity sees it.
      * - Other keys go to the registered screen handler (pointer/scroll mode) first; anything it
      *   doesn't consume continues to the focused view.

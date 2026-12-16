@@ -11,11 +11,17 @@
         android:name="android.hardware.touchscreen"
         android:required="false" />
 
+    <!-- enableOnBackInvokedCallback="false": opts out of predictive back. With targetSdk 36+ on
+         Android 16+ devices, Back would otherwise bypass dispatchKeyEvent, which breaks
+         hold-Back = menu (see MainActivity.dispatchKeyEvent and CLAUDE.md > Decisions).
+         Google calls this opt-out temporary; a future targetSdk may ignore it. -->
     <application
         android:name=".VideoWebBrowserApp"
         android:allowBackup="true"
         android:banner="@drawable/tv_banner"
         android:dataExtractionRules="@xml/data_extraction_rules"
+        android:enableOnBackInvokedCallback="false"
+        tools:targetApi="33"
         android:fullBackupContent="@xml/backup_rules"
         android:hardwareAccelerated="true"
         android:icon="@mipmap/ic_launcher"
