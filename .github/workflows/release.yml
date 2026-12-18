@@ -1,4 +1,4 @@
-  # Builds a signed, R8-optimized release APK (for sideloading) and App Bundle (.aab, for Google
+# Builds a signed, R8-optimized release APK (for sideloading) and App Bundle (.aab, for Google
 # Play) and publishes both on GitHub Releases.
 #
 # Triggers:
