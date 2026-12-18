@@ -108,8 +108,9 @@ class AppContainer(private val context: Context) {
         appScope.launch(Dispatchers.IO) {
             val start = SystemClock.elapsedRealtime()
             try {
+                val neverBlock = loadNeverBlock()
                 val blocker = context.assets.open(BLOCKLIST_ASSET).bufferedReader().use { reader ->
-                    AdBlocker.parse(reader, expectedSize = EXPECTED_DOMAINS)
+                    AdBlocker.parse(reader, expectedSize = EXPECTED_DOMAINS, neverBlock = neverBlock)
                 }
                 adBlockerHolder.adBlocker = blocker
                 if (BuildConfig.DEBUG) {
@@ -122,8 +123,17 @@ class AppContainer(private val context: Context) {
         }
     }
 
+    /** The never-block list; a missing file only means nothing is exempted. */
+    private fun loadNeverBlock(): Set<String> = try {
+        context.assets.open(NEVER_BLOCK_ASSET).bufferedReader().use(AdBlocker::parseList)
+    } catch (e: IOException) {
+        Log.e(TAG, "Never-block list unavailable", e)
+        emptySet()
+    }
+
     private companion object {
         const val TAG = "VWB-AdBlock"
+        const val NEVER_BLOCK_ASSET = "blocklist/never-block.txt"
         const val BLOCKLIST_ASSET = "blocklist/ad-domains.txt"
         const val EXPECTED_DOMAINS = 80_000
     }

@@ -9,6 +9,10 @@ object UiTags {
     /** The pointer overlay; its semantics carry a PointerReading. */
     const val POINTER = "pointer"
 
+    /** The "wants to open" dialog and the brief "Blocked: x" hint of the navigation policy. */
+    const val LEAVE_SITE_DIALOG = "leave_site_dialog"
+    const val POLICY_HINT = "policy_hint"
+
     const val MENU = "menu"
     const val MENU_BACK = "menu_back"
     const val MENU_FORWARD = "menu_forward"

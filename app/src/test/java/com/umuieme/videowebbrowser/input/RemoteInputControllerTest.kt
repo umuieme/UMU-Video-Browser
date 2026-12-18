@@ -783,6 +783,34 @@ class RemoteInputControllerTest {
     }
 
     @Test
+    fun `page player - back dismisses it and it stays dismissed until allowed again`() {
+        val dpad = dpadController()
+        dpad.enterPagePlayer()
+        assertEquals(emptyList<InputCommand>(), dpad.dismissPagePlayer())
+        assertEquals(InputMode.DPad, dpad.mode)
+        assertFalse(dpad.isPagePlayer)
+        assertTrue(dpad.pagePlayerDismissed)
+        // The next video report must not put the user back into video control.
+        assertTrue(dpad.enterPagePlayer().isEmpty())
+        assertEquals(InputMode.DPad, dpad.mode)
+
+        dpad.allowPagePlayer()
+        assertFalse(dpad.pagePlayerDismissed)
+        assertEquals(listOf(PointerVisibility(false)), dpad.enterPagePlayer())
+        assertTrue(dpad.isPagePlayer)
+    }
+
+    @Test
+    fun `page player - dismiss is a no-op outside it`() {
+        val dpad = dpadController()
+        assertTrue(dpad.dismissPagePlayer().isEmpty())
+        assertFalse(dpad.pagePlayerDismissed)
+        val fullscreen = dpadFullscreenController()
+        assertTrue(fullscreen.dismissPagePlayer().isEmpty())
+        assertEquals(InputMode.FullscreenVideo, fullscreen.mode)
+    }
+
+    @Test
     fun `page player - real full screen ending does not end it, and real full screen takes over`() {
         val dpad = dpadController()
         dpad.enterPagePlayer()

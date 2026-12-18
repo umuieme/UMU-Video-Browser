@@ -10,6 +10,10 @@ package com.umuieme.videowebbrowser.browser.policy
  * @param fromNewWindow true when the page asked for a new window (window.open, target=_blank).
  * @param trustedRedirect true while a load the *app* started (home page, Retry, an approved
  *   "Allow once") is still redirecting. Only server redirects benefit from it; see [NavigationPolicy].
+ * @param adHost true when the target host is on the ad list (computed by the guard; always false
+ *   while "Block ads" is off).
+ * @param homeLoad true while a load of the user's own site (not an approved Ask target) is redirecting.
+ * @param fromLinkClick true when a new window is the link the user clicked, not a script's window.open.
  */
 data class NavigationRequest(
     val url: String,
@@ -18,6 +22,9 @@ data class NavigationRequest(
     val isRedirect: Boolean,
     val fromNewWindow: Boolean = false,
     val trustedRedirect: Boolean = false,
+    val adHost: Boolean = false,
+    val homeLoad: Boolean = false,
+    val fromLinkClick: Boolean = false,
 )
 
 /**
@@ -44,6 +51,15 @@ enum class BlockReason {
     /** A new window to another site. Pop-ups are never worth a question. */
     PopUp,
 
+    /**
+     * A target on the ad list. No question, and no hint, except when a load the user approved
+     * (Allow once, a same-site pop-up) redirected there: then the guard shows the "Blocked" hint.
+     */
+    AdDomain,
+
+    /** A same-site window a script opened (window.open), not a link the user clicked. Silent. */
+    ScriptPopUp,
+
     /** A navigation to another site that no user action caused (script timer, ad script). */
     NoGesture,
 
@@ -67,14 +83,20 @@ sealed interface NavigationDecision {
  *
  * 1. Not http(s) → Block. A WebView can't show intent:/market: anyway; it would only display an
  *    error page, or an ad would try to launch the Play Store.
- * 2. Iframe (not main frame, not a new window) → Allow. Embedded players are cross-origin
- *    iframes; they are governed by ad-domain request blocking only.
- * 3. Same site as home, allowlisted, or allowed once → Allow.
- * 4. New window to another site → Block (no question for pop-ups).
- * 5. Server redirect of a load the app started → Allow (e.g. start URL `site.com` → `site.tv`,
+ * 2. Listed ad host → Block, in any frame and in new windows. Exceptions: a server
+ *    redirect of the user's own site load (the start URL may redirect to a listed CDN), and an
+ *    iframe server redirect (the hop may be the player's own CDN; only script navigations of an
+ *    iframe are judged). In practice WebView rarely calls shouldOverrideUrlLoading for iframe
+ *    navigations, so the iframe part is a safety net; the request filter stops listed hosts there.
+ * 3. Iframe (not main frame, not a new window) → Allow. Embedded players are cross-origin
+ *    iframes; their requests are governed by ad-domain request blocking.
+ * 4. Same site as home, allowlisted, or allowed once → Allow. A new window to such a site only
+ *    when the user clicked its link; a script's window.open is blocked silently.
+ * 5. New window to another site → Block (no question for pop-ups).
+ * 6. Server redirect of a load the app started → Allow (e.g. start URL `site.com` → `site.tv`,
  *    or an approved short link redirecting to its target).
- * 6. Another site, user gesture, not a redirect → Ask.
- * 7. Anything else (no gesture, or a redirect chain) → Block.
+ * 7. Another site, user gesture, not a redirect → Ask.
+ * 8. Anything else (no gesture, or a redirect chain) → Block.
  */
 object NavigationPolicy {
 
@@ -83,12 +105,20 @@ object NavigationPolicy {
         if (parts?.scheme != "http" && parts?.scheme != "https") {
             return NavigationDecision.Block(BlockReason.UnsupportedScheme, domain = null)
         }
-        if (!request.isMainFrame && !request.fromNewWindow) return NavigationDecision.Allow
+        val isIframe = !request.isMainFrame && !request.fromNewWindow
+        if (request.adHost && !(request.isRedirect && (request.homeLoad || isIframe))) {
+            return NavigationDecision.Block(BlockReason.AdDomain, DomainUtils.registrableDomain(parts.host))
+        }
+        if (isIframe) return NavigationDecision.Allow
 
         val domain = DomainUtils.registrableDomain(parts.host)
             ?: return NavigationDecision.Block(BlockReason.InvalidUrl, domain = null)
         if (domain in context.homeDomains || domain in context.allowlist || domain in context.allowedOnce) {
-            return NavigationDecision.Allow
+            return if (request.fromNewWindow && !request.fromLinkClick) {
+                NavigationDecision.Block(BlockReason.ScriptPopUp, domain)
+            } else {
+                NavigationDecision.Allow
+            }
         }
         return when {
             request.fromNewWindow -> NavigationDecision.Block(BlockReason.PopUp, domain)
