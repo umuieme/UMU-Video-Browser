@@ -15,15 +15,21 @@
  *   - it covers at least 50% of the viewport, or at least 80% of a visible <video>/<iframe> of the
  *     same document;
  *   - it is visually empty: opacity <= 0.1 or, for an <a>, a transparent background with no
- *     background image, no text and no sized img/video/canvas/svg inside (an <iframe>'s content
- *     can't be inspected, so for it only opacity counts);
+ *     background image, no text, no sized img/video/canvas/svg inside, no element inside with a
+ *     background, and no ::before/::after with one (an <iframe>'s content can't be inspected, so
+ *     for it only opacity counts);
  *   - it doesn't contain a <video>.
  *
  * Player control layers are <div>s and visible banners have content, so neither is touched.
  *
- * It scans on DOMContentLoaded and after DOM mutations (debounced). A capture-phase click listener
- * covers a catcher that appeared since the last scan: that one click opens nothing, and the next
- * one reaches the player.
+ * It scans on DOMContentLoaded and after DOM mutations that add elements (debounced; right away
+ * when an <iframe> is added). A capture-phase click listener covers an <a> catcher that appeared
+ * since the last scan: that one click opens nothing, and the next one reaches the player. It can't
+ * cover an <iframe>: a click on one is dispatched in the iframe's own document, which is why added
+ * iframes are scanned without the delay.
+ *
+ * A shielded <iframe> is watched for as long as it is on the page: every 0.5 s during its release
+ * window, then every 2 s, so a player that fades in late still gets its clicks back.
  */
 (function () {
   'use strict';
@@ -36,8 +42,11 @@
   var MAX_OPACITY = 0.1;
   var RECHECK_DELAY_MS = 500;
   var RELEASE_WINDOW_MS = 20000;
+  var SLOW_RECHECK_DELAY_MS = 2000;
+  var MAX_CONTENT_SCAN = 50;
   var getStyle = window.getComputedStyle.bind(window);
   var setTimer = window.setTimeout.bind(window);
+  var clearTimer = window.clearTimeout.bind(window);
   var elementProto = Element.prototype;
   var queryAll = Document.prototype.querySelectorAll;
   var rectOf = elementProto.getBoundingClientRect;
@@ -89,15 +98,38 @@
     return color === 'transparent' || /^rgba\(\s*\d+,\s*\d+,\s*\d+,\s*0\s*\)$/.test(color);
   }
 
+  function paintsBackground(style) {
+    return !isTransparentColor(style.backgroundColor) || style.backgroundImage !== 'none';
+  }
+
+  // A ::before/::after that draws something (a poster as its background, say).
+  function hasPaintedPseudo(a) {
+    var sides = ['::before', '::after'];
+    for (var i = 0; i < sides.length; i++) {
+      var pseudo = getStyle(a, sides[i]);
+      if (pseudo.content && pseudo.content !== 'none' && pseudo.content !== 'normal' && paintsBackground(pseudo)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   function hasVisibleContent(a, style) {
-    if (!isTransparentColor(style.backgroundColor) || style.backgroundImage !== 'none') return true;
+    if (paintsBackground(style)) return true;
     if ((a.textContent || '').replace(/\s+/g, '') !== '') return true;
     var inner = queryIn.call(a, 'img, video, canvas, svg');
     for (var i = 0; i < inner.length; i++) {
       var box = rect(inner[i]);
       if (box.width > 1 && box.height > 1) return true;
     }
-    return false;
+    // A child that paints a background, e.g. <div style="background-image: url(poster.jpg)">.
+    var all = queryIn.call(a, '*');
+    for (var j = 0; j < all.length && j < MAX_CONTENT_SCAN; j++) {
+      if (!paintsBackground(getStyle(all[j]))) continue;
+      var childBox = rect(all[j]);
+      if (childBox.width > 1 && childBox.height > 1) return true;
+    }
+    return hasPaintedPseudo(a);
   }
 
   function isCatcher(el) {
@@ -105,21 +137,24 @@
     var tag = el.tagName;
     var isLink = tag === 'A' && el.hasAttribute('href') && isHttpOtherOrigin(el);
     if (!isLink && tag !== 'IFRAME') return false;
-    var box = rect(el);
-    if (!coversEnough(el, box)) return false;
+    // Cheap checks first: most links on a page are in the flow, and measuring each one would
+    // force layout on every scan.
     var style = getStyle(el);
     if (style.display === 'none') return false;
     if (style.position !== 'fixed' && style.position !== 'absolute') return false;
+    var box = rect(el);
+    if (!coversEnough(el, box)) return false;
     if (queryIn.call(el, 'video').length > 0) return false;
     if (parseFloat(style.opacity) <= MAX_OPACITY) return true;
     return isLink && !hasVisibleContent(el, style);
   }
 
   // An iframe may be a real player that fades in (opacity 0 -> 1), so it is only made click-through
-  // and let go again once it is visible, within its own time window; links are hidden for good.
-  // An iframe that is still transparent when its window ends stays click-through.
+  // and let go again once it is visible; links are hidden for good. During its release window it is
+  // checked often, then less often, for as long as it is on the page.
   var shieldedFrames = []; // {frame, until}
   var recheckTimer = 0;
+  var recheckAt = 0;
 
   // The window can be shortened with data-vwb-shield-window-ms on <html> (used by the UI tests).
   function releaseWindowMs() {
@@ -133,30 +168,42 @@
     setAttr.call(el, MARKER, '1');
     if (el.tagName === 'IFRAME') {
       shieldedFrames.push({ frame: el, until: now() + releaseWindowMs() });
-      scheduleRecheck();
+      scheduleRecheck(RECHECK_DELAY_MS);
     } else {
       setProp.call(el.style, 'display', 'none', 'important');
     }
   }
 
-  function recheck() {
-    recheckTimer = 0;
-    try {
-      var t = now();
-      shieldedFrames = shieldedFrames.filter(function (entry) {
-        if (parseFloat(getStyle(entry.frame).opacity) > MAX_OPACITY) {
-          removeProp.call(entry.frame.style, 'pointer-events');
-          removeAttr.call(entry.frame, MARKER);
-          return false;
-        }
-        return entry.until > t;
-      });
-    } catch (e) { /* never break the page */ }
-    if (shieldedFrames.length > 0) scheduleRecheck();
+  function release(frame) {
+    removeProp.call(frame.style, 'pointer-events');
+    removeAttr.call(frame, MARKER);
   }
 
-  function scheduleRecheck() {
-    if (!recheckTimer) recheckTimer = setTimer(recheck, RECHECK_DELAY_MS);
+  function recheck() {
+    recheckTimer = 0;
+    var t = now();
+    var inWindow = false;
+    try {
+      shieldedFrames = shieldedFrames.filter(function (entry) {
+        // Removed from the page: unmark it, so a scan judges it afresh if it is put back.
+        if (!entry.frame.isConnected || parseFloat(getStyle(entry.frame).opacity) > MAX_OPACITY) {
+          release(entry.frame);
+          return false;
+        }
+        if (entry.until > t) inWindow = true;
+        return true;
+      });
+    } catch (e) { /* never break the page */ }
+    if (shieldedFrames.length > 0) scheduleRecheck(inWindow ? RECHECK_DELAY_MS : SLOW_RECHECK_DELAY_MS);
+  }
+
+  // Runs recheck after `delay`, or sooner if one is already due earlier.
+  function scheduleRecheck(delay) {
+    var at = now() + delay;
+    if (recheckTimer && recheckAt <= at) return;
+    if (recheckTimer) clearTimer(recheckTimer);
+    recheckAt = at;
+    recheckTimer = setTimer(recheck, delay);
   }
 
   function scan() {
@@ -173,6 +220,31 @@
     if (!scanTimer) scanTimer = setTimer(scan, SCAN_DELAY_MS);
   }
 
+  function isOrHasIframe(node) {
+    return node.tagName === 'IFRAME' || queryIn.call(node, 'iframe').length > 0;
+  }
+
+  // Only added elements can be new catchers: text changes (a player's clock ticking) and removals
+  // are ignored. An added iframe is scanned right away, since the click listener can't catch it.
+  function onMutations(records) {
+    var added = false;
+    try {
+      for (var i = 0; i < records.length; i++) {
+        var nodes = records[i].addedNodes;
+        for (var j = 0; j < nodes.length; j++) {
+          if (nodes[j].nodeType !== 1) continue;
+          if (isOrHasIframe(nodes[j])) {
+            if (scanTimer) clearTimer(scanTimer);
+            scan();
+            return;
+          }
+          added = true;
+        }
+      }
+    } catch (e) { /* never break the page */ }
+    if (added) scheduleScan();
+  }
+
   document.addEventListener('click', function (event) {
     try {
       var el = event.target && event.target.nodeType === 1 ? closest.call(event.target, 'a[href], iframe') : null;
@@ -186,6 +258,6 @@
 
   document.addEventListener('DOMContentLoaded', scan);
   if (typeof MutationObserver === 'function') {
-    new MutationObserver(scheduleScan).observe(document, { childList: true, subtree: true });
+    new MutationObserver(onMutations).observe(document, { childList: true, subtree: true });
   }
 })();

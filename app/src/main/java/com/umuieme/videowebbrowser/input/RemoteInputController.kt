@@ -166,6 +166,14 @@ class RemoteInputController(
         private set
 
     /**
+     * True after Back left a page-filling player: [enterPagePlayer] is refused until
+     * [allowPagePlayer] (new page, video gone, or the player no longer fills the page). Without
+     * it the next video report would put the user straight back into video control.
+     */
+    var pagePlayerDismissed = false
+        private set
+
+    /**
      * When Up/Down last woke the player's controls in D-pad video control, or null. A second
      * Up/Down within [InputTuning.WAKE_POINTER_WINDOW_MS] shows the pointer instead.
      */
@@ -288,7 +296,7 @@ class RemoteInputController(
      * it): the remote controls the video exactly like in full screen. No-op in any other mode.
      */
     fun enterPagePlayer(): List<InputCommand> {
-        if (mode != InputMode.DPad) return emptyList()
+        if (mode != InputMode.DPad || pagePlayerDismissed) return emptyList()
         isPagePlayer = true
         return switchMode(InputMode.FullscreenVideo) + InputCommand.PointerVisibility(false)
     }
@@ -301,6 +309,21 @@ class RemoteInputController(
         if (!isPagePlayer) return emptyList()
         isPagePlayer = false
         return switchMode(baseMode)
+    }
+
+    /**
+     * Back in a page-filling player: back to D-pad navigation on the page, and stay there while
+     * this player keeps filling it (see [pagePlayerDismissed]). No-op unless [isPagePlayer].
+     */
+    fun dismissPagePlayer(): List<InputCommand> {
+        if (!isPagePlayer) return emptyList()
+        pagePlayerDismissed = true
+        return exitPagePlayer()
+    }
+
+    /** The player or page changed: a page-filling player may take the remote again. */
+    fun allowPagePlayer() {
+        pagePlayerDismissed = false
     }
 
     /**

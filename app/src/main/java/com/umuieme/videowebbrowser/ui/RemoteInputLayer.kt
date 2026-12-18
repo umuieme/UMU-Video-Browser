@@ -175,7 +175,8 @@ fun RemoteInputLayer(
     SideEffect {
         exitScrollBack.isEnabled = mode == InputMode.Scroll
         fullscreenPointerBack.isEnabled = mode == InputMode.FullscreenPointer || mode == InputMode.PlayerRing
-        exitFullscreenBack.isEnabled = isFullscreen
+        // Also leaves a page-filling player (D-pad mode), which has no real full screen to exit.
+        exitFullscreenBack.isEnabled = isFullscreen || session.pagePlayer
     }
 
     // A key held while the app goes to the background never sends its UP to us.
@@ -280,6 +281,10 @@ private class InputSession(
     var mode by mutableStateOf(controller.mode)
         private set
 
+    /** Mirrors controller.isPagePlayer as Compose state; enables Back step 3 for it. */
+    var pagePlayer by mutableStateOf(false)
+        private set
+
     // --- Scroll gesture state (scroll mode) ---
 
     /** Bumped per gesture; a locator answer for an older gesture is ignored. */
@@ -352,6 +357,7 @@ private class InputSession(
     fun onNewDocument() {
         spatial.onNewDocument()
         videoPlayedHere = false
+        controller.allowPagePlayer()
         apply(controller.exitPagePlayer())
     }
 
@@ -361,6 +367,7 @@ private class InputSession(
      */
     fun onActiveVideo(video: VideoState?) {
         if (video == null) {
+            controller.allowPagePlayer()
             apply(controller.exitPagePlayer())
             return
         }
@@ -373,11 +380,15 @@ private class InputSession(
     private fun checkPagePlayer() {
         spatial.probePagePlayer { filling ->
             if (!filling) {
+                // Shrunk or gone: Back's "leave the player" no longer applies to it.
+                controller.allowPagePlayer()
                 apply(controller.exitPagePlayer())
                 return@probePagePlayer
             }
             // Re-checked after the answer: the mode may have changed while the page answered.
-            if (controller.isPagePlayer || controller.mode != InputMode.DPad) return@probePagePlayer
+            if (controller.isPagePlayer || controller.pagePlayerDismissed || controller.mode != InputMode.DPad) {
+                return@probePagePlayer
+            }
             apply(controller.enterPagePlayer())
             // The ring sat on the play button or a control that has since faded; it means nothing now.
             spatial.clear()
@@ -426,9 +437,17 @@ private class InputSession(
         apply(controller.fullscreenPointerBack())
     }
 
-    /** Exiting triggers onFullscreenChanged(false) on the next composition: back to the base mode (pointer or D-pad). */
+    /**
+     * Real full screen: exiting triggers onFullscreenChanged(false) on the next composition, back
+     * to the base mode (pointer or D-pad). A page-filling player: back to D-pad navigation on the
+     * page, and the player doesn't take the remote again until the page or player changes.
+     */
     fun onExitFullscreenBack() {
-        fullscreen.exitByUser()
+        if (controller.isPagePlayer) {
+            apply(controller.dismissPagePlayer())
+        } else {
+            fullscreen.exitByUser()
+        }
     }
 
     // --- Frames ---
@@ -507,6 +526,7 @@ private class InputSession(
         val previousMode = mode
         deadline = controller.nextDeadlineMs
         mode = controller.mode
+        pagePlayer = controller.isPagePlayer
         updatePagePlayerChecks()
         if (previousMode == InputMode.PlayerRing && mode != InputMode.PlayerRing) leavePlayerRing()
         // Kept in sync on every path (also when full screen starts while scrolling).

@@ -51,7 +51,10 @@ enum class BlockReason {
     /** A new window to another site. Pop-ups are never worth a question. */
     PopUp,
 
-    /** A target on the ad list. Blocked silently: no hint, no question. */
+    /**
+     * A target on the ad list. No question, and no hint, except when a load the user approved
+     * (Allow once, a same-site pop-up) redirected there: then the guard shows the "Blocked" hint.
+     */
     AdDomain,
 
     /** A same-site window a script opened (window.open), not a link the user clicked. Silent. */
@@ -80,7 +83,7 @@ sealed interface NavigationDecision {
  *
  * 1. Not http(s) → Block. A WebView can't show intent:/market: anyway; it would only display an
  *    error page, or an ad would try to launch the Play Store.
- * 2. Listed ad host → Block silently, in any frame and in new windows. Exceptions: a server
+ * 2. Listed ad host → Block, in any frame and in new windows. Exceptions: a server
  *    redirect of the user's own site load (the start URL may redirect to a listed CDN), and an
  *    iframe server redirect (the hop may be the player's own CDN; only script navigations of an
  *    iframe are judged). In practice WebView rarely calls shouldOverrideUrlLoading for iframe

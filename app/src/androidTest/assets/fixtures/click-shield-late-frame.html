@@ -6,7 +6,8 @@
 <body>
 <iframe id="stuck" srcdoc="<body>ad</body>"></iframe>
 <script>
-  // The test calls these: first insertLate() after #stuck used up its own window, then fadeLate().
+  // The tests call these: insertLate() after #stuck used up its own window, then fadeLate();
+  // fadeStuck() to fade #stuck in after its window.
   function insertLate() {
     var f = document.createElement('iframe');
     f.id = 'late';
@@ -14,5 +15,6 @@
     document.body.appendChild(f);
   }
   function fadeLate() { document.getElementById('late').style.opacity = '1'; }
+  function fadeStuck() { document.getElementById('stuck').style.opacity = '1'; }
 </script>
 </body></html>

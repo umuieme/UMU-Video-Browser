@@ -1,5 +1,7 @@
 package com.umuieme.videowebbrowser.browser.policy
 
+import android.os.Handler
+import android.os.Looper
 import android.os.Message
 import android.util.Log
 import android.webkit.WebResourceRequest
@@ -74,9 +76,20 @@ class NavigationGuard(
     /** Debug only: ad hosts already logged on this page, so each shows once. Written from request threads. */
     private val blockedHostsOnPage = ConcurrentHashMap.newKeySet<String>()
 
-    /** The link the user touched last, read when a pop-up opens; see [onCreateWindow]. */
+    /**
+     * The href of the link the user touched, read when a pop-up opens after a gesture; see
+     * [onCreateWindow]. Null when the pop-up didn't follow a gesture or no link was touched.
+     */
     private var pendingAnchorHref: String? = null
-    private var pendingImageLink = false
+
+    /** Bumped per pop-up, so an image link's href (answered by message) only counts for its own. */
+    private var popupId = 0
+
+    /** Receives requestFocusNodeHref's answer: the href of a touched image link. */
+    private val imageLinkHrefs = Handler(Looper.getMainLooper()) { message ->
+        if (message.what == popupId) pendingAnchorHref = message.data.getString("url")
+        true
+    }
 
     private val popupCatcher = PopupCatcher(::onNewWindowUrl)
 
@@ -171,7 +184,11 @@ class NavigationGuard(
                 false
             }
             is NavigationDecision.Block -> {
-                onBlockedDecision(decision, url, frame)
+                // A load the user approved (Allow once, a same-site pop-up) redirected to an ad
+                // host: they are waiting for that page, so an ad-list block gets the hint too,
+                // instead of looking like nothing happened. A click on an ad link stays silent.
+                val approvedRedirect = request.isForMainFrame && request.isRedirect && trustedLoad != null
+                onBlockedDecision(decision, url, frame, approvedRedirect)
                 true
             }
             is NavigationDecision.Ask -> {
@@ -183,22 +200,35 @@ class NavigationGuard(
     }
 
     /**
-     * WebChromeClient.onCreateWindow: catch the pop-up's URL with a throwaway WebView. First reads
-     * what the user touched last (the WebView's hit test, set by the real touch our pointer and
-     * D-pad OK inject), so [onNewWindowUrl] can tell a clicked link from a script's window.open.
+     * WebChromeClient.onCreateWindow: catch the pop-up's URL with a throwaway WebView. If the
+     * pop-up follows a user gesture ([isUserGesture]), first reads the link the user touched (the
+     * WebView's hit test, set by the real touch our pointer and D-pad OK inject), so
+     * [onNewWindowUrl] can tell a clicked link from a script's window.open. The hit test describes
+     * the *last* touch, not this pop-up, so it only counts when its href is the pop-up's URL; a
+     * pop-up without a gesture (a script timer) is never a link click.
      */
-    fun onCreateWindow(opener: WebView, resultMsg: Message): Boolean {
+    fun onCreateWindow(opener: WebView, isUserGesture: Boolean, resultMsg: Message): Boolean {
         webView = opener
-        val hit = opener.hitTestResult
-        pendingAnchorHref = hit.extra.takeIf { hit.type == WebView.HitTestResult.SRC_ANCHOR_TYPE }
-        pendingImageLink = hit.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE
+        popupId++
+        pendingAnchorHref = null
+        if (isUserGesture) {
+            val hit = opener.hitTestResult
+            when (hit.type) {
+                WebView.HitTestResult.SRC_ANCHOR_TYPE -> pendingAnchorHref = hit.extra
+                // For an image link the hit test holds the image's src; the link's href comes
+                // from requestFocusNodeHref, as a message (posted right away, so it is handled
+                // before the throwaway WebView reports the pop-up's URL).
+                WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE ->
+                    opener.requestFocusNodeHref(imageLinkHrefs.obtainMessage(popupId))
+            }
+        }
         return popupCatcher.catchWindow(opener, resultMsg)
     }
 
     private fun onNewWindowUrl(url: String) {
-        val fromLinkClick = pendingImageLink || PopupLinkMatch.isLinkClick(url, pendingAnchorHref)
+        val fromLinkClick = PopupLinkMatch.isLinkClick(url, pendingAnchorHref)
         pendingAnchorHref = null
-        pendingImageLink = false
+        popupId++ // A late href answer must not count for the next pop-up.
         val request = NavigationRequest(
             url = url,
             isMainFrame = true,
@@ -280,6 +310,7 @@ class NavigationGuard(
 
     /** Call when the WebView is destroyed. */
     fun release() {
+        imageLinkHrefs.removeCallbacksAndMessages(null)
         popupCatcher.release()
         webView = null
     }
@@ -290,11 +321,22 @@ class NavigationGuard(
         exemptDomains = homeDomains + permissions.allowlist + permissions.allowedOnce
     }
 
-    private fun onBlockedDecision(decision: NavigationDecision.Block, url: String, frame: String?) {
+    /**
+     * @param approvedRedirect a main-frame server redirect of a load the user approved (see
+     *   [shouldOverride]): an ad-list block then shows the hint too.
+     */
+    private fun onBlockedDecision(
+        decision: NavigationDecision.Block,
+        url: String,
+        frame: String?,
+        approvedRedirect: Boolean = false,
+    ) {
         if (frame != null) debugLog { "blocked ${decision.reason} ($frame) $url" }
-        // Ad-list hits and script pop-ups are silent, and so are intent:, market: and other
-        // schemes, which have no domain to show.
-        if (decision.reason == BlockReason.AdDomain || decision.reason == BlockReason.ScriptPopUp) return
+        // Script pop-ups are silent, and so are ad-list hits (ad links, scripts, iframes, pop-ups)
+        // other than an approved load's redirect, and intent:, market: and other schemes, which
+        // have no domain to show.
+        if (decision.reason == BlockReason.ScriptPopUp) return
+        if (decision.reason == BlockReason.AdDomain && !approvedRedirect) return
         decision.domain?.let(listener::onBlocked)
     }
 

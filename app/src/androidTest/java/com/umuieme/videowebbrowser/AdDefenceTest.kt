@@ -153,6 +153,18 @@ class AdDefenceTest : BrowserTestHarness() {
         assertEquals(true, shielded("stuck"))
     }
 
+    // 8d
+    @Test
+    fun anIframeThatFadesInAfterItsWindowIsStillReleased() {
+        launch("click-shield-late-frame")
+        waitUntil("the iframe is click-through") { shielded("stuck") }
+        awaitMainLooper(5_000) // Longer than the page's shortened release window (4 s).
+        assertEquals(true, shielded("stuck"))
+        evalJs("fadeStuck()")
+        waitUntil("the iframe is released once visible, after its window") { !shielded("stuck") }
+        assertEquals("\"auto\"", evalJs("getComputedStyle(document.getElementById('stuck')).pointerEvents"))
+    }
+
     // 9
     @Test
     fun clickShieldOffWhenAdsAllowed() {

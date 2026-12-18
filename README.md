@@ -94,7 +94,7 @@ flowchart LR
 - **Navigation rules and ad-domain blocking.** A small, unit-tested
   [NavigationPolicy](app/src/main/java/com/umuieme/videowebbrowser/browser/policy/NavigationPolicy.kt)
   decides every navigation: non-http(s) schemes like `intent:` are blocked, iframes are allowed,
-  listed ad hosts are blocked silently, the current site and the allowlist are trusted, pop-ups to
+  listed ad hosts are blocked silently (with a hint only when a page you approved redirects to one), the current site and the allowlist are trusted, pop-ups to
   other sites are blocked, redirects of
   loads the app started are allowed, and a click to another site asks first. Everything else is
   blocked, with a short "Blocked: …" hint. Requests to known ad domains are dropped in
