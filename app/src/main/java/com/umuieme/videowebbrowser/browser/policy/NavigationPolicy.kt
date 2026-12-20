@@ -52,12 +52,16 @@ enum class BlockReason {
     PopUp,
 
     /**
-     * A target on the ad list. No question, and no hint, except when a load the user approved
-     * (Allow once, a same-site pop-up) redirected there: then the guard shows the "Blocked" hint.
+     * A target on the ad list. No question, and no hint, except when the user is waiting for the
+     * page: a load they approved (Allow once, a same-site pop-up) redirected there, or they pressed
+     * OK on a link to it. Then the guard shows the "Blocked" hint.
      */
     AdDomain,
 
-    /** A same-site window a script opened (window.open), not a link the user clicked. Silent. */
+    /**
+     * A same-site window a script opened (window.open), not a link the user clicked. Silent; the
+     * guard opens it when another click opens the same URL again soon after ([RepeatedPopup]).
+     */
     ScriptPopUp,
 
     /** A navigation to another site that no user action caused (script timer, ad script). */

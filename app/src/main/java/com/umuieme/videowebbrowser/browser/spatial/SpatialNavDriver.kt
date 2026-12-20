@@ -60,8 +60,25 @@ class SpatialNavDriver(
      * ring). Large players are then no stops of their own, and an arrow with nothing in its
      * direction stays put instead of scrolling: a wheel event over a player may change the volume
      * or seek. Moving the ring never scrolls the page either.
+     *
+     * The page's anchor is kept aside meanwhile: the ring on the player's buttons moves the
+     * anchor, and once it leaves them the next press on the page starts from where the ring was
+     * on the page, not from the player's controls.
      */
     var playerControls = false
+        set(value) {
+            if (value == field) return
+            field = value
+            if (value) {
+                pageAnchor = anchor
+            } else {
+                pageAnchor?.let { anchor = it }
+                pageAnchor = null
+            }
+        }
+
+    /** The page's anchor while [playerControls] is on; see there. */
+    private var pageAnchor: ViewportPoint? = null
 
     /**
      * Centre of the ring as a fraction of the viewport while it is on a player ([onPlayer]),

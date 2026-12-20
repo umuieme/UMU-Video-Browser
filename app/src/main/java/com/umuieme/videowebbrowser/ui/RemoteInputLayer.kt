@@ -76,6 +76,18 @@ private const val PLAYER_RING_ATTEMPTS = 2
 private const val PLAYER_RING_KEEP_AWAKE_MS = 1_000L
 
 /**
+ * Input facts that must outlive [RemoteInputLayer], which leaves composition while the menu, the
+ * ask dialog or the error panel shows. Remember one per WebView.
+ */
+class RemoteInputMemory {
+    /**
+     * The document (MediaController.documents) in which Back left a page-filling player, or
+     * null. A rebuilt layer starts with the player dismissed only on that same document.
+     */
+    var pagePlayerDismissedIn: Int? = null
+}
+
+/**
  * Remote control for the browser screen while the page is shown: takes keys from [keyRouter],
  * runs the input state machine, moves and draws the pointer (Pointer mode) or drives the
  * highlight ring (D-pad mode, see [SpatialNavDriver]), injects clicks/hover/scrolling, sends
@@ -98,6 +110,7 @@ fun RemoteInputLayer(
     state: PointerState,
     keyRouter: KeyRouter,
     pageScripts: PageScripts,
+    memory: RemoteInputMemory,
     dpadMode: Boolean,
     onNavigationModeChange: (NavigationMode) -> Unit,
     modifier: Modifier = Modifier,
@@ -106,9 +119,10 @@ fun RemoteInputLayer(
     // Read through the State, so the long-lived session always calls the latest callback.
     val currentOnNavigationModeChange by rememberUpdatedState(onNavigationModeChange)
     val session = remember(state, mediaController) {
+        val dismissed = memory.pagePlayerDismissedIn == mediaController.documents.value
         InputSession(
-            state, RemoteInputController(), InputInjector(), mediaController, osd, fullscreen, scope, webView,
-            pageScripts, onNavigationModeChange = { currentOnNavigationModeChange(it) },
+            state, RemoteInputController(pagePlayerDismissed = dismissed), InputInjector(), mediaController, osd,
+            fullscreen, scope, webView, pageScripts, memory, onNavigationModeChange = { currentOnNavigationModeChange(it) },
         )
     }
     val fullscreenView = fullscreen.current?.view
@@ -249,6 +263,7 @@ private class InputSession(
     private val scope: CoroutineScope,
     private val webView: WebView,
     private val scripts: PageScripts,
+    private val memory: RemoteInputMemory,
     private val onNavigationModeChange: (NavigationMode) -> Unit,
 ) : KeyHandler {
 
@@ -354,11 +369,23 @@ private class InputSession(
      */
     private var videoPlayedHere = false
 
+    /**
+     * Since when a dismissed page player has been answering "not filling", or null. Once that
+     * lasts [InputTuning.PAGE_PLAYER_SHRUNK_MS], it may take the remote again.
+     */
+    private var notFillingSinceMs: Long? = null
+
     fun onNewDocument() {
         spatial.onNewDocument()
         videoPlayedHere = false
-        controller.allowPagePlayer()
+        allowPagePlayer()
         apply(controller.exitPagePlayer())
+    }
+
+    /** The page or player changed: the user's Back on the old player no longer applies. */
+    private fun allowPagePlayer() {
+        controller.allowPagePlayer()
+        notFillingSinceMs = null
     }
 
     /**
@@ -367,7 +394,7 @@ private class InputSession(
      */
     fun onActiveVideo(video: VideoState?) {
         if (video == null) {
-            controller.allowPagePlayer()
+            allowPagePlayer()
             apply(controller.exitPagePlayer())
             return
         }
@@ -380,11 +407,17 @@ private class InputSession(
     private fun checkPagePlayer() {
         spatial.probePagePlayer { filling ->
             if (!filling) {
-                // Shrunk or gone: Back's "leave the player" no longer applies to it.
-                controller.allowPagePlayer()
+                // Shrunk or gone for a while (not just a layout blip): Back's "leave the player"
+                // no longer applies to it.
+                if (controller.pagePlayerDismissed) {
+                    val now = SystemClock.uptimeMillis()
+                    val since = notFillingSinceMs ?: now.also { notFillingSinceMs = it }
+                    if (now - since >= InputTuning.PAGE_PLAYER_SHRUNK_MS) allowPagePlayer()
+                }
                 apply(controller.exitPagePlayer())
                 return@probePagePlayer
             }
+            notFillingSinceMs = null
             // Re-checked after the answer: the mode may have changed while the page answered.
             if (controller.isPagePlayer || controller.pagePlayerDismissed || controller.mode != InputMode.DPad) {
                 return@probePagePlayer
@@ -527,6 +560,7 @@ private class InputSession(
         deadline = controller.nextDeadlineMs
         mode = controller.mode
         pagePlayer = controller.isPagePlayer
+        memory.pagePlayerDismissedIn = if (controller.pagePlayerDismissed) media.documents.value else null
         updatePagePlayerChecks()
         if (previousMode == InputMode.PlayerRing && mode != InputMode.PlayerRing) leavePlayerRing()
         // Kept in sync on every path (also when full screen starts while scrolling).

@@ -389,10 +389,23 @@ function vwbIsPlayer(el) {
   return vwbRectArea(v) >= VWB_PLAYER_MIN_VIEWPORT_SHARE * window.innerWidth * window.innerHeight;
 }
 
-// A player covering at least this share of the viewport fills the page: the site's own
-// "full screen" without the Fullscreen API. Higher than VWB_PLAYER_MIN_VIEWPORT_SHARE, so a big
-// inline player with the page around it keeps normal D-pad navigation.
+// A player fills the page (the site's own "full screen" without the Fullscreen API) when it is
+// laid over the page (position: fixed, itself or an ancestor) and covers at least this share of
+// the viewport. Higher than VWB_PLAYER_MIN_VIEWPORT_SHARE.
 var VWB_PAGE_PLAYER_MIN_VIEWPORT_SHARE = 0.75;
+
+// A player in the page's flow must cover nearly all of the viewport: a full-width 16:9 player under
+// a header covers about 80-94% of a 16:9 screen, and with the episode list below it, it should keep
+// normal D-pad navigation.
+var VWB_PAGE_PLAYER_FLOW_VIEWPORT_SHARE = 0.95;
+
+// True when el or an ancestor is position: fixed: laid over the page, not part of its flow.
+function vwbIsFixed(el) {
+  for (var e = el; e && e.nodeType === 1; e = e.parentElement) {
+    if (getComputedStyle(e).position === 'fixed') return true;
+  }
+  return false;
+}
 
 // At or below this opacity (its own times its ancestors') an element is see-through: an ad's
 // click catcher laid over the page, not a player. Same threshold as click-shield.js.
@@ -409,16 +422,19 @@ function vwbEffectiveOpacity(el) {
 }
 
 // A muted, looping video is a page background (a hero banner), not something to watch. A
-// see-through iframe, or one click-shield.js made click-through, is an ad's click catcher.
+// see-through or click-through iframe (click-shield.js marks the ones it made click-through) is an
+// ad's click catcher. A <video> with pointer-events: none is still a player: many custom players
+// set it so clicks reach their control overlay.
 function vwbIsPagePlayer(el) {
   if (el.tagName === 'VIDEO' && el.muted && el.loop) return false;
   if (el.hasAttribute('data-vwb-shielded')) return false;
   if (!vwbIsVisible(el)) return false;
-  if (getComputedStyle(el).pointerEvents === 'none') return false;
+  if (el.tagName === 'IFRAME' && getComputedStyle(el).pointerEvents === 'none') return false;
   if (vwbEffectiveOpacity(el) <= VWB_PAGE_PLAYER_MIN_OPACITY) return false;
   var v = vwbVisibleRect(el);
   if (!v) return false;
-  return vwbRectArea(v) >= VWB_PAGE_PLAYER_MIN_VIEWPORT_SHARE * window.innerWidth * window.innerHeight;
+  var share = vwbIsFixed(el) ? VWB_PAGE_PLAYER_MIN_VIEWPORT_SHARE : VWB_PAGE_PLAYER_FLOW_VIEWPORT_SHARE;
+  return vwbRectArea(v) >= share * window.innerWidth * window.innerHeight;
 }
 
 // The largest page-filling player (see vwbIsPagePlayer), or null.

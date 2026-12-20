@@ -749,8 +749,9 @@ class RemoteInputControllerTest {
         assertEquals(listOf(PointerVisibility(false)), dpad.enterPagePlayer())
         assertTrue(dpad.isPagePlayer)
         assertEquals(InputMode.FullscreenVideo, dpad.mode)
-        assertEquals(listOf(Media(MediaAction.TogglePlay)), dpad.onKeyDown(RemoteKey.Ok, 0).commands)
-        dpad.onKeyUp(RemoteKey.Ok, 50)
+        // OK plays/pauses on UP here: holding it must be able to switch to the pointer.
+        assertEquals(KeyResult.ConsumedNoOp, dpad.onKeyDown(RemoteKey.Ok, 0))
+        assertEquals(listOf(Media(MediaAction.TogglePlay)), dpad.onKeyUp(RemoteKey.Ok, 50).commands)
         assertEquals(listOf(Media(MediaAction.SeekBy(10))), dpad.onKeyDown(RemoteKey.Right, 100).commands)
         dpad.onKeyUp(RemoteKey.Right, 150)
         assertEquals(listOf(WakeControls), dpad.onKeyDown(RemoteKey.Up, 200).commands)
@@ -830,6 +831,61 @@ class RemoteInputControllerTest {
         assertEquals(listOf(ModeChanged(InputMode.Pointer)), dpad.setDPadMode(false))
         assertEquals(InputMode.Pointer, dpad.mode)
         assertFalse(dpad.isPagePlayer)
+    }
+
+    @Test
+    fun `page player - hold OK switches to the pointer like in dpad mode`() {
+        val dpad = dpadController()
+        dpad.enterPagePlayer()
+        dpad.onKeyDown(RemoteKey.Ok, 0)
+        assertEquals(listOf(PointerModeChosen, ModeChanged(InputMode.Pointer)), dpad.onTick(500))
+        assertEquals(InputMode.Pointer, dpad.mode)
+        assertFalse(dpad.isPagePlayer)
+        // The UP of the same press arrives in pointer mode and does nothing.
+        assertTrue(dpad.onKeyUp(RemoteKey.Ok, 700).commands.isEmpty())
+        // The pointer is now the base mode: full screen returns to it.
+        dpad.enterFullscreen()
+        dpad.exitFullscreen()
+        assertEquals(InputMode.Pointer, dpad.mode)
+    }
+
+    @Test
+    fun `page player - a late OK up with a long timestamp switches to the pointer`() {
+        val dpad = dpadController()
+        dpad.enterPagePlayer()
+        dpad.onKeyDown(RemoteKey.Ok, 0)
+        assertEquals(listOf(PointerModeChosen, ModeChanged(InputMode.Pointer)), dpad.onKeyUp(RemoteKey.Ok, 600).commands)
+        assertFalse(dpad.isPagePlayer)
+    }
+
+    @Test
+    fun `page player - hold OK on the player's buttons switches to the pointer`() {
+        val dpad = dpadController()
+        dpad.enterPagePlayer()
+        dpad.onKeyDown(RemoteKey.Up, 0)
+        dpad.onKeyUp(RemoteKey.Up, 50)
+        dpad.enterPlayerRing()
+        assertEquals(InputMode.PlayerRing, dpad.mode)
+        dpad.onKeyDown(RemoteKey.Ok, 100)
+        assertEquals(listOf(PointerModeChosen, ModeChanged(InputMode.Pointer)), dpad.onTick(600))
+        assertEquals(InputMode.Pointer, dpad.mode)
+        assertFalse(dpad.isPagePlayer)
+    }
+
+    @Test
+    fun `real full screen - OK still plays and pauses on key down`() {
+        val dpad = dpadFullscreenController()
+        assertEquals(listOf(Media(MediaAction.TogglePlay)), dpad.onKeyDown(RemoteKey.Ok, 0).commands)
+        assertNull(dpad.nextDeadlineMs)
+        assertEquals(KeyResult.ConsumedNoOp, dpad.onKeyUp(RemoteKey.Ok, 900))
+    }
+
+    @Test
+    fun `page player - a dismissal given at creation is kept`() {
+        val dpad = RemoteInputController(InputMode.DPad, longPressMs = 500, pagePlayerDismissed = true)
+        assertTrue(dpad.enterPagePlayer().isEmpty())
+        dpad.allowPagePlayer()
+        assertEquals(listOf(PointerVisibility(false)), dpad.enterPagePlayer())
     }
 
     // --- The ring on the player's buttons (D-pad base, video control) ---

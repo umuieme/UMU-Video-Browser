@@ -417,6 +417,7 @@ private fun BoxScope.WebViewHost(
     // Remembered here (per WebView), not inside RemoteInputLayer: the pointer keeps its position
     // across page loads and across an error panel coming and going.
     val pointerState = remember(webView) { PointerState() }
+    val remoteInputMemory = remember(webView) { RemoteInputMemory() }
     val error = pageState.mainFrameError
     val askOpen = policyUi.pendingAsk != null
     // The ask dialog and the menu/Settings each take D-pad focus; while either is up the page
@@ -571,6 +572,7 @@ private fun BoxScope.WebViewHost(
             state = pointerState,
             keyRouter = keyRouter,
             pageScripts = pageScripts,
+            memory = remoteInputMemory,
             dpadMode = navigationMode == NavigationMode.DPad,
             onNavigationModeChange = onNavigationModeChange,
             modifier = Modifier.fillMaxSize(),

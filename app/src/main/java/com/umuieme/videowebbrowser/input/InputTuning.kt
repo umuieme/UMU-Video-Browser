@@ -117,6 +117,13 @@ object InputTuning {
      */
     const val PAGE_PLAYER_RECHECK_MS = 1_000L
 
+    /**
+     * After Back left a page-filling player: how long the player must stop filling the page
+     * before it may take the remote again. One "not filling" answer isn't enough: a brief layout
+     * change or a small scroll would otherwise undo the user's Back.
+     */
+    const val PAGE_PLAYER_SHRUNK_MS = 3_000L
+
     // --- Injection (InputInjector) ---
 
     /** Time between the synthetic touch DOWN and UP of a click. */

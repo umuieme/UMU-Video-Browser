@@ -23,7 +23,9 @@
  * Player control layers are <div>s and visible banners have content, so neither is touched.
  *
  * It scans on DOMContentLoaded and after DOM mutations that add elements (debounced; right away
- * when an <iframe> is added). A capture-phase click listener covers an <a> catcher that appeared
+ * when an <iframe> is added), or that change the style or class of an <iframe>, a link or an
+ * element holding an <iframe> (debounced): an ad iframe inserted small can be stretched over the
+ * page later. A capture-phase click listener covers an <a> catcher that appeared
  * since the last scan: that one click opens nothing, and the next one reaches the player. It can't
  * cover an <iframe>: a click on one is dispatched in the iframe's own document, which is why added
  * iframes are scanned without the delay.
@@ -56,6 +58,8 @@
   var removeAttr = elementProto.removeAttribute;
   var setProp = CSSStyleDeclaration.prototype.setProperty;
   var removeProp = CSSStyleDeclaration.prototype.removeProperty;
+  var getProp = CSSStyleDeclaration.prototype.getPropertyValue;
+  var getPriority = CSSStyleDeclaration.prototype.getPropertyPriority;
   var now = Date.now.bind(Date);
   var hasAttr = elementProto.hasAttribute;
   var queryIn = elementProto.querySelectorAll;
@@ -152,7 +156,7 @@
   // An iframe may be a real player that fades in (opacity 0 -> 1), so it is only made click-through
   // and let go again once it is visible; links are hidden for good. During its release window it is
   // checked often, then less often, for as long as it is on the page.
-  var shieldedFrames = []; // {frame, until}
+  var shieldedFrames = []; // {frame, until, value, priority}: value/priority = its own inline pointer-events
   var recheckTimer = 0;
   var recheckAt = 0;
 
@@ -164,18 +168,23 @@
   }
 
   function hide(el) {
+    // The page's own inline pointer-events, put back on release.
+    var value = getProp.call(el.style, 'pointer-events');
+    var priority = getPriority.call(el.style, 'pointer-events');
     setProp.call(el.style, 'pointer-events', 'none', 'important');
     setAttr.call(el, MARKER, '1');
     if (el.tagName === 'IFRAME') {
-      shieldedFrames.push({ frame: el, until: now() + releaseWindowMs() });
+      shieldedFrames.push({ frame: el, until: now() + releaseWindowMs(), value: value, priority: priority });
       scheduleRecheck(RECHECK_DELAY_MS);
     } else {
       setProp.call(el.style, 'display', 'none', 'important');
     }
   }
 
-  function release(frame) {
-    removeProp.call(frame.style, 'pointer-events');
+  function release(entry) {
+    var frame = entry.frame;
+    if (entry.value) setProp.call(frame.style, 'pointer-events', entry.value, entry.priority);
+    else removeProp.call(frame.style, 'pointer-events');
     removeAttr.call(frame, MARKER);
   }
 
@@ -187,7 +196,7 @@
       shieldedFrames = shieldedFrames.filter(function (entry) {
         // Removed from the page: unmark it, so a scan judges it afresh if it is put back.
         if (!entry.frame.isConnected || parseFloat(getStyle(entry.frame).opacity) > MAX_OPACITY) {
-          release(entry.frame);
+          release(entry);
           return false;
         }
         if (entry.until > t) inWindow = true;
@@ -224,12 +233,26 @@
     return node.tagName === 'IFRAME' || queryIn.call(node, 'iframe').length > 0;
   }
 
-  // Only added elements can be new catchers: text changes (a player's clock ticking) and removals
-  // are ignored. An added iframe is scanned right away, since the click listener can't catch it.
+  // A style or class change that can turn something into a catcher: on an iframe or a link, or on
+  // an element holding an iframe (its wrapper stretched over the page). Our own changes (marked
+  // elements) are skipped, so hiding one doesn't trigger another scan.
+  function mayBecomeCatcher(el) {
+    if (el.nodeType !== 1 || hasAttr.call(el, MARKER)) return false;
+    return el.tagName === 'A' || isOrHasIframe(el);
+  }
+
+  // Only added elements, and style or class changes that mayBecomeCatcher, can make new catchers:
+  // text changes (a player's clock ticking) and removals are ignored. An added iframe is scanned
+  // right away, since the click listener can't catch it; style changes are debounced, since
+  // players restyle their controls many times a second.
   function onMutations(records) {
     var added = false;
     try {
       for (var i = 0; i < records.length; i++) {
+        if (records[i].type === 'attributes') {
+          if (!added && mayBecomeCatcher(records[i].target)) added = true;
+          continue;
+        }
         var nodes = records[i].addedNodes;
         for (var j = 0; j < nodes.length; j++) {
           if (nodes[j].nodeType !== 1) continue;
@@ -258,6 +281,11 @@
 
   document.addEventListener('DOMContentLoaded', scan);
   if (typeof MutationObserver === 'function') {
-    new MutationObserver(onMutations).observe(document, { childList: true, subtree: true });
+    new MutationObserver(onMutations).observe(document, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['style', 'class']
+    });
   }
 })();

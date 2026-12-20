@@ -50,6 +50,18 @@ class AdDefenceTest : BrowserTestHarness() {
         assertEquals("ad-nav", title())
     }
 
+    // 1b: a link the user pressed OK on, to a listed host (a false positive of the list): no
+    // question, but the hint says why nothing happened.
+    @Test
+    fun clickedLinkToAnAdHostShowsTheHint() {
+        launch("ad-nav")
+        okOn("adLink")
+        awaitNode(UiTags.POLICY_HINT)
+        compose.onNodeWithTag(UiTags.POLICY_HINT).assertTextContains("ads.test", substring = true)
+        assertFalse(nodeExists(UiTags.LEAVE_SITE_DIALOG))
+        assertEquals("ad-nav", title())
+    }
+
     // 2
     @Test
     fun crossSiteLinkStillAsks() {
