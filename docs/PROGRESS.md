@@ -43,3 +43,17 @@ The `/milestone` orchestrator reads and ticks these lines.
 - [x] Ad pop-ups and inline video playback on embed-player sites (bug report: desicinemas.pk): ad-list-aware navigation policy (silent, iframes included), script pop-ups swallowed with the window kept "open" instead of replacing the page, never-block list for player infrastructure, click shield for invisible overlays, debug block logs. Plan: [plans/fix-ad-popups-video-playback.md](plans/fix-ad-popups-video-playback.md)
 - [x] D-pad keys in full-screen video: Up/Down wake the player's controls and keep video control, and the pointer fading out hands the arrows back to the video (OK, Left/Right and Play/Pause no longer go dead).
 - [ ] D-pad mode on page-filling players and the player's buttons: a playing video whose player fills the page (the site's own "full screen") gets OK, Left/Right and Up/Down like real full screen; Up/Down put the D-pad highlight on the player's own buttons (subtitles, quality, server, settings), with the pointer as the fallback for players the highlight can't reach. Also: dev-sites.txt for debug builds, page inspection in debug builds.
+
+## Open follow-ups
+
+- [ ] Find an alternative to hold Back = menu in case long-pressing Back stops working. With
+  targetSdk 36+ on Android 16+ devices, the app keeps Back in `dispatchKeyEvent` only through the
+  predictive-back opt-out (`android:enableOnBackInvokedCallback="false"` in the manifest), and
+  Google calls that opt-out temporary. When a future Android or targetSdk ignores it, Back goes to
+  `OnBackInvokedCallback` without key DOWN/UP timing, so a long press can no longer be told apart
+  from a short one and the menu becomes unreachable. Before that happens: pick another way to open
+  the menu that only needs keys every remote has (for example a menu entry reached with a short
+  Back on the home screen, or a hold-OK step), and check Back on an Android 16/17 TV emulator
+  after every targetSdk raise. Android TV OS 12 devices like the TCL 55QM5K are not affected.
+  Checked 2026-12-20 on an API 36 TV emulator: short Back and hold Back = menu both work with the
+  opt-out. Not yet checked on an API 37 device.

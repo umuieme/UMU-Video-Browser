@@ -194,7 +194,11 @@ function vwbFocusTrapScope() {
   if (isModalDialog || modal.getAttribute('aria-modal') === 'true') return modal;
   var v = vwbVisibleRect(modal);
   var area = v ? (v.right - v.left) * (v.bottom - v.top) : 0;
-  return area >= VWB_TRAP_MIN_VIEWPORT_SHARE * window.innerWidth * window.innerHeight ? modal : null;
+  if (area >= VWB_TRAP_MIN_VIEWPORT_SHARE * window.innerWidth * window.innerHeight) return modal;
+  // A small popup inside the full-screen element (a player's quality menu) doesn't trap the ring,
+  // but the ring must stay in the full-screen element: anything outside it is drawn underneath the
+  // top layer, so a ring on <html> would be invisible.
+  return fullscreen;
 }
 
 // The element in real full screen, if it can hold buttons (a bare <video> can't).
@@ -396,8 +400,20 @@ var VWB_PAGE_PLAYER_MIN_VIEWPORT_SHARE = 0.75;
 
 // A player in the page's flow must cover nearly all of the viewport: a full-width 16:9 player under
 // a header covers about 80-94% of a 16:9 screen, and with the episode list below it, it should keep
-// normal D-pad navigation.
+// normal D-pad navigation. It must do so both now and with the page scrolled to the top (see
+// vwbUnscrolledVisibleArea): scrolled so its header is gone, that same player fills a 16:9 screen.
 var VWB_PAGE_PLAYER_FLOW_VIEWPORT_SHARE = 0.95;
+
+// The area of the element inside the viewport if the page were scrolled to the top. Revealing the
+// ring scrolls a player into view, so the current position says nothing about whether the site laid
+// the player out to fill the page. Scrolling inside an inner container is not undone.
+function vwbUnscrolledVisibleArea(el) {
+  var r = el.getBoundingClientRect();
+  var top = Math.max(r.top + window.scrollY, 0);
+  var bottom = Math.min(r.bottom + window.scrollY, window.innerHeight);
+  var left = Math.max(r.left, 0), right = Math.min(r.right, window.innerWidth);
+  return right > left && bottom > top ? (right - left) * (bottom - top) : 0;
+}
 
 // True when el or an ancestor is position: fixed: laid over the page, not part of its flow.
 function vwbIsFixed(el) {
@@ -433,8 +449,10 @@ function vwbIsPagePlayer(el) {
   if (vwbEffectiveOpacity(el) <= VWB_PAGE_PLAYER_MIN_OPACITY) return false;
   var v = vwbVisibleRect(el);
   if (!v) return false;
-  var share = vwbIsFixed(el) ? VWB_PAGE_PLAYER_MIN_VIEWPORT_SHARE : VWB_PAGE_PLAYER_FLOW_VIEWPORT_SHARE;
-  return vwbRectArea(v) >= share * window.innerWidth * window.innerHeight;
+  var viewport = window.innerWidth * window.innerHeight;
+  if (vwbIsFixed(el)) return vwbRectArea(v) >= VWB_PAGE_PLAYER_MIN_VIEWPORT_SHARE * viewport;
+  var min = VWB_PAGE_PLAYER_FLOW_VIEWPORT_SHARE * viewport;
+  return vwbRectArea(v) >= min && vwbUnscrolledVisibleArea(el) >= min;
 }
 
 // The largest page-filling player (see vwbIsPagePlayer), or null.

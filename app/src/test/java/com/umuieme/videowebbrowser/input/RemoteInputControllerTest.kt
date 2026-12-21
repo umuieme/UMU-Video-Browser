@@ -762,6 +762,29 @@ class RemoteInputControllerTest {
     }
 
     @Test
+    fun `isKeyHeld - true while OK or an arrow is down, in every mode`() {
+        val dpad = dpadController()
+        assertFalse(dpad.isKeyHeld)
+        dpad.onKeyDown(RemoteKey.Ok, 0)
+        assertTrue(dpad.isKeyHeld)
+        dpad.onKeyUp(RemoteKey.Ok, 50)
+        assertFalse(dpad.isKeyHeld)
+        dpad.onKeyDown(RemoteKey.Down, 100)
+        assertTrue(dpad.isKeyHeld)
+        dpad.onKeyUp(RemoteKey.Down, 150)
+        assertFalse(dpad.isKeyHeld)
+        dpad.enterPagePlayer()
+        dpad.onKeyDown(RemoteKey.Ok, 200)
+        assertTrue(dpad.isKeyHeld)
+        dpad.onKeyUp(RemoteKey.Ok, 250)
+        assertFalse(dpad.isKeyHeld)
+        controller.onKeyDown(RemoteKey.Left, 300) // Pointer mode
+        assertTrue(controller.isKeyHeld)
+        controller.onKeyUp(RemoteKey.Left, 350)
+        assertFalse(controller.isKeyHeld)
+    }
+
+    @Test
     fun `page player - only entered from dpad mode`() {
         assertTrue(controller.enterPagePlayer().isEmpty()) // Pointer mode
         assertEquals(InputMode.Pointer, controller.mode)

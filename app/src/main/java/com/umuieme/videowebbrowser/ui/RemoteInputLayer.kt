@@ -406,6 +406,9 @@ private class InputSession(
 
     private fun checkPagePlayer() {
         spatial.probePagePlayer { filling ->
+            // Switching modes mid-press would lose the press (an OK meant to pause, a hold OK). The
+            // recheck, or the next video report, tries again.
+            if (controller.isKeyHeld) return@probePagePlayer
             if (!filling) {
                 // Shrunk or gone for a while (not just a layout blip): Back's "leave the player"
                 // no longer applies to it.
