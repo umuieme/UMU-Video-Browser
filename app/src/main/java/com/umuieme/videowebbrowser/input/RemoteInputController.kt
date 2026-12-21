@@ -162,11 +162,12 @@ class RemoteInputController(
     private var longPressFired = false
 
     /**
-     * True while OK or an arrow is held. A mode switch now would forget the press (see [reset]), so
-     * its UP would do nothing: automatic switches (a page-filling player found or gone) wait.
+     * True while OK or an arrow is held, including Left/Right seeking a full-screen video. A mode
+     * switch now would forget the press (see [reset]), so its UP would do nothing: automatic
+     * switches (a page-filling player found or gone) wait.
      */
     val isKeyHeld: Boolean
-        get() = okDownAtMs != null || held.isNotEmpty() || dpadHeld.isNotEmpty()
+        get() = okDownAtMs != null || held.isNotEmpty() || dpadHeld.isNotEmpty() || seekSign != 0
 
     /**
      * True while [InputMode.FullscreenVideo] / [InputMode.FullscreenPointer] stand for a player

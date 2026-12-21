@@ -333,6 +333,7 @@ private class InputSession(
             else -> return false
         }
         val passThrough = apply(result.commands)
+        if (event.action == KeyEvent.ACTION_UP) retryDeferredPagePlayerCheck()
         if (passThrough) {
             passedThrough += event.keyCode
             return false
@@ -375,7 +376,20 @@ private class InputSession(
      */
     private var notFillingSinceMs: Long? = null
 
+    /**
+     * A page-player answer came while a key was held and was dropped (see [checkPagePlayer]). It is
+     * asked again once every key is up: a paused video sends no reports, so nothing else might.
+     */
+    private var pagePlayerCheckDeferred = false
+
+    private fun retryDeferredPagePlayerCheck() {
+        if (!pagePlayerCheckDeferred || controller.isKeyHeld) return
+        pagePlayerCheckDeferred = false
+        checkPagePlayer()
+    }
+
     fun onNewDocument() {
+        pagePlayerCheckDeferred = false
         spatial.onNewDocument()
         videoPlayedHere = false
         allowPagePlayer()
@@ -406,9 +420,12 @@ private class InputSession(
 
     private fun checkPagePlayer() {
         spatial.probePagePlayer { filling ->
-            // Switching modes mid-press would lose the press (an OK meant to pause, a hold OK). The
-            // recheck, or the next video report, tries again.
-            if (controller.isKeyHeld) return@probePagePlayer
+            // Switching modes mid-press would lose the press (an OK meant to pause, a hold OK, a
+            // held seek). Asked again when the keys are up (retryDeferredPagePlayerCheck).
+            if (controller.isKeyHeld) {
+                pagePlayerCheckDeferred = true
+                return@probePagePlayer
+            }
             if (!filling) {
                 // Shrunk or gone for a while (not just a layout blip): Back's "leave the player"
                 // no longer applies to it.

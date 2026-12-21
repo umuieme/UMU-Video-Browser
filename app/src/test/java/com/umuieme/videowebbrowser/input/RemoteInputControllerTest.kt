@@ -778,6 +778,10 @@ class RemoteInputControllerTest {
         assertTrue(dpad.isKeyHeld)
         dpad.onKeyUp(RemoteKey.Ok, 250)
         assertFalse(dpad.isKeyHeld)
+        dpad.onKeyDown(RemoteKey.Right, 260) // a held seek
+        assertTrue(dpad.isKeyHeld)
+        dpad.onKeyUp(RemoteKey.Right, 270)
+        assertFalse(dpad.isKeyHeld)
         controller.onKeyDown(RemoteKey.Left, 300) // Pointer mode
         assertTrue(controller.isKeyHeld)
         controller.onKeyUp(RemoteKey.Left, 350)

@@ -404,15 +404,26 @@ var VWB_PAGE_PLAYER_MIN_VIEWPORT_SHARE = 0.75;
 // vwbUnscrolledVisibleArea): scrolled so its header is gone, that same player fills a 16:9 screen.
 var VWB_PAGE_PLAYER_FLOW_VIEWPORT_SHARE = 0.95;
 
-// The area of the element inside the viewport if the page were scrolled to the top. Revealing the
-// ring scrolls a player into view, so the current position says nothing about whether the site laid
-// the player out to fill the page. Scrolling inside an inner container is not undone.
+// The area of the element inside the viewport if the page were scrolled to its top-left corner.
+// Revealing the ring scrolls a player into view, so the current position says nothing about whether
+// the site laid the player out to fill the page. Only the page's own scroll is undone, not scrolling
+// inside an inner container.
 function vwbUnscrolledVisibleArea(el) {
   var r = el.getBoundingClientRect();
   var top = Math.max(r.top + window.scrollY, 0);
   var bottom = Math.min(r.bottom + window.scrollY, window.innerHeight);
-  var left = Math.max(r.left, 0), right = Math.min(r.right, window.innerWidth);
+  var left = Math.max(r.left + window.scrollX, 0);
+  var right = Math.min(r.right + window.scrollX, window.innerWidth);
   return right > left && bottom > top ? (right - left) * (bottom - top) : 0;
+}
+
+// True if the element or an ancestor is position: sticky. A stuck element's rect doesn't move with
+// the scroll, so vwbUnscrolledVisibleArea can't tell where it would be at the top.
+function vwbIsSticky(el) {
+  for (var e = el; e && e.nodeType === 1; e = e.parentElement) {
+    if (getComputedStyle(e).position === 'sticky') return true;
+  }
+  return false;
 }
 
 // True when el or an ancestor is position: fixed: laid over the page, not part of its flow.
@@ -452,7 +463,7 @@ function vwbIsPagePlayer(el) {
   var viewport = window.innerWidth * window.innerHeight;
   if (vwbIsFixed(el)) return vwbRectArea(v) >= VWB_PAGE_PLAYER_MIN_VIEWPORT_SHARE * viewport;
   var min = VWB_PAGE_PLAYER_FLOW_VIEWPORT_SHARE * viewport;
-  return vwbRectArea(v) >= min && vwbUnscrolledVisibleArea(el) >= min;
+  return vwbRectArea(v) >= min && (vwbIsSticky(el) || vwbUnscrolledVisibleArea(el) >= min);
 }
 
 // The largest page-filling player (see vwbIsPagePlayer), or null.

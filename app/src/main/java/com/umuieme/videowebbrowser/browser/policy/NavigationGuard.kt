@@ -290,8 +290,10 @@ class NavigationGuard(
             }
             is NavigationDecision.Block -> {
                 debugLog { "popup $url link=$fromLinkClick -> ${decision.outcome()}" }
-                // A target=_blank link the user clicked to an ad-list host gets the hint, like the same link in this tab.
-                onBlockedDecision(decision, url, frame = null, showAdHint = fromLinkClick)
+                // Ad-list hosts stay silent here, even for a link click: a link click on an ad page is
+                // most often an invisible full-page target=_blank ad link over the player, and a
+                // hint on every OK would be noise.
+                onBlockedDecision(decision, url, frame = null)
             }
             // The policy never asks for new windows; treat it as blocked if that ever changes.
             is NavigationDecision.Ask -> listener.onBlocked(decision.domain)
