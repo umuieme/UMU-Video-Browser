@@ -860,6 +860,10 @@ private class InputSession(
             spatial.playerControls = true
             spatial.showRingAt(0f, 1f) { found ->
                 when {
+                    // A key held now (a seek, an OK not yet released): switching to the ring would
+                    // forget that press (see RemoteInputController.isKeyHeld), so the user's press
+                    // wins and the ring is dropped. Up/Down again tries once more.
+                    found && controller.isKeyHeld -> leavePlayerRing()
                     found && controller.mode == InputMode.FullscreenVideo -> {
                         lastPlayerRingKeyMs = SystemClock.uptimeMillis()
                         apply(controller.enterPlayerRing())
