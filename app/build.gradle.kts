@@ -16,6 +16,13 @@ val vwbVersionCode: Int = providers.gradleProperty("vwb.versionCode").map { raw 
         ?: throw GradleException("vwb.versionCode must be a positive integer, was '$raw'")
 }.getOrElse(1)
 
+// The GitHub repository (owner/name) the app updates itself from; empty means no updater at all.
+// Unset, release builds use this project's repository and debug builds none, because their app id
+// ends in .debug and a release APK can't replace them. release.yml passes it empty for the App
+// Bundle: Google Play doesn't allow apps that update themselves.
+val vwbUpdateRepo: String? = providers.gradleProperty("vwb.updateRepo").orNull
+val defaultUpdateRepo = "umuieme/UMU-Video-Browser"
+
 // Release signing values as [storeFile, storePassword, keyAlias, keyPassword], or null if a source
 // is missing any of them. All reads go through `providers` so the configuration cache tracks them.
 fun signingFromEnvironment(): List<String>? {
@@ -129,6 +136,17 @@ androidComponents {
             "DEV_SITES",
             value.map { com.android.build.api.variant.BuildConfigField("String", it, "Sites from dev-sites.txt (debug only)") },
         )
+
+        val updateRepo = vwbUpdateRepo ?: if (variant.buildType == "release") defaultUpdateRepo else ""
+        variant.buildConfigFields?.put(
+            "UPDATE_REPO",
+            com.android.build.api.variant.BuildConfigField("String", "\"$updateRepo\"", "GitHub repo for in-app updates, empty = off"),
+        )
+        // The install permission and the FileProvider exist only in builds that can update themselves.
+        if (updateRepo.isNotEmpty()) {
+            variant.sources.manifests.addStaticManifestFile("src/selfUpdate/AndroidManifest.xml")
+            variant.sources.res?.addStaticSourceDirectory("src/selfUpdate/res")
+        }
     }
 }
 

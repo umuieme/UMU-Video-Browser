@@ -27,6 +27,7 @@
 - **Pop-up and redirect blocking:** pop-ups, `intent:` links, redirect chains and ad domains are stopped.
 - **Scroll mode for dialogs:** scroll whatever is under the pointer: dialogs, lists, rows or the page.
 - **Address bar, history and bookmarks**, with search suggestions as you type.
+- **Updates itself from GitHub Releases:** asks when a new version is out, then downloads and verifies it.
 - **Works with any site you add:** nothing is hardcoded, and it only needs the keys every remote has.
 
 Built with Kotlin and Jetpack Compose for TV, with the site rendered in a full-screen WebView.
@@ -212,6 +213,11 @@ for Google Play) and publishes both on the Releases page; see [docs/RELEASING.md
 
 The release build has the id `com.umuieme.videowebbrowser`. If an older debug build with that id
 is installed, uninstall it first: it was signed with a different key, so Android won't update it.
+
+**Later versions** install from the app: it looks for a new GitHub release at start (at most once a
+day, can be turned off) or with **Settings → About → Check for updates**. The first time, Android
+asks you to allow the app to install apps. Versions up to 1.1.0 don't have this yet, so install the
+next one by hand once. Design: [docs/prd/in-app-updates.md](docs/prd/in-app-updates.md).
 
 ## Install on a TV with adb
 

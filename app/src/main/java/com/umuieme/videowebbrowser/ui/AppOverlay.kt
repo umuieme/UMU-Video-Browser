@@ -2,10 +2,10 @@ package com.umuieme.videowebbrowser.ui
 
 /**
  * Which layer is drawn over the browser: nothing, the quick menu, or one of the screens the menu
- * opens (Settings, the address bar, Bookmarks, History). They are overlays, not routes, so the
+ * opens (Settings, the address bar, Bookmarks, History), or the Update screen opened from Settings. They are overlays, not routes, so the
  * page behind them stays alive.
  */
-enum class AppOverlay { None, Menu, Settings, AddressBar, Bookmarks, History }
+enum class AppOverlay { None, Menu, Settings, AddressBar, Bookmarks, History, Update }
 
 /**
  * Overlay transitions as pure functions, so the rules are unit-tested without Android.
@@ -17,12 +17,13 @@ object OverlayNavigator {
     fun onHoldBack(current: AppOverlay): AppOverlay = when (current) {
         AppOverlay.None -> AppOverlay.Menu
         AppOverlay.Menu -> AppOverlay.None
-        AppOverlay.Settings, AppOverlay.AddressBar, AppOverlay.Bookmarks, AppOverlay.History -> AppOverlay.Menu
+        AppOverlay.Settings, AppOverlay.AddressBar, AppOverlay.Bookmarks, AppOverlay.History, AppOverlay.Update -> AppOverlay.Menu
     }
 
     /** Short Back while an overlay is open. With none open, Back isn't ours and nothing changes. */
     fun onBack(current: AppOverlay): AppOverlay = when (current) {
         AppOverlay.Settings, AppOverlay.AddressBar, AppOverlay.Bookmarks, AppOverlay.History -> AppOverlay.Menu
+        AppOverlay.Update -> AppOverlay.Settings
         AppOverlay.Menu, AppOverlay.None -> AppOverlay.None
     }
 

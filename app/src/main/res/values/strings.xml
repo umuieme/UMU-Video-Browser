@@ -177,6 +177,24 @@
     <string name="settings_section_about">About</string>
     <string name="settings_replay_onboarding">Run setup again</string>
     <string name="settings_replay_onboarding_summary">Choose the remote mode and theme again, or add a site. Your sites are kept</string>
+    <string name="settings_check_updates">Check for updates</string>
+    <string name="settings_check_updates_summary">Looks for a new version on GitHub</string>
+    <string name="settings_update_checking">Checking…</string>
+    <string name="settings_update_latest">You have the latest version</string>
+    <string name="settings_update_check_failed">Couldn\'t check. Is the TV online? Press OK to try again</string>
+    <string name="settings_update_found">Version %1$s is available. Press OK to see it</string>
+    <string name="settings_auto_update">Check automatically</string>
+    <string name="settings_auto_update_summary">Looks for a new version when the app starts, at most once a day</string>
     <string name="settings_version">Version %1$s</string>
+    <string name="update_title">Version %1$s is available</string>
+    <string name="update_installed">Installed: %1$s</string>
+    <string name="update_whats_new">What\'s new</string>
+    <string name="update_explanation">Android asks you to confirm the update. Your sites and settings are kept.</string>
+    <string name="update_downloading">Downloading… %1$d%%</string>
+    <string name="update_failed">The update couldn\'t be downloaded or installed.</string>
+    <string name="update_now">Update now</string>
+    <string name="update_later">Later</string>
+    <string name="update_retry">Try again</string>
+    <string name="update_cancel">Cancel</string>
     <string name="settings_about_controls">Hold OK to switch: D-pad → pointer → scroll mode → D-pad. Hold Back for the menu.</string>
 </resources>
