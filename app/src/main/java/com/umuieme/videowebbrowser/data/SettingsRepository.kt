@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -74,8 +75,14 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 searchEngine = SearchEngine.fromStored(prefs[Keys.SEARCH_ENGINE]),
                 forceDark = prefs[Keys.FORCE_DARK] ?: false,
                 adBlocking = prefs[Keys.AD_BLOCKING] ?: true,
+                autoUpdateCheck = prefs[Keys.AUTO_UPDATE_CHECK] ?: true,
             )
         }
+        .distinctUntilChanged()
+
+    /** When the last successful update check ran (epoch milliseconds), 0 if never. */
+    val lastUpdateCheck: Flow<Long> = prefs
+        .map { prefs -> prefs[Keys.LAST_UPDATE_CHECK] ?: 0L }
         .distinctUntilChanged()
 
     /**
@@ -132,6 +139,14 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { prefs -> prefs[Keys.AD_BLOCKING] = enabled }
     }
 
+    suspend fun setAutoUpdateCheck(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[Keys.AUTO_UPDATE_CHECK] = enabled }
+    }
+
+    suspend fun setLastUpdateCheck(timeMs: Long) {
+        dataStore.edit { prefs -> prefs[Keys.LAST_UPDATE_CHECK] = timeMs }
+    }
+
     /**
      * Replaces the stored zoom with [step] of it, read and written in one DataStore edit, so two
      * quick presses each move a step (reading the UI state could see the old value twice).
@@ -159,5 +174,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val SEARCH_ENGINE = stringPreferencesKey("search_engine")
         val FORCE_DARK = booleanPreferencesKey("force_dark")
         val AD_BLOCKING = booleanPreferencesKey("ad_blocking")
+        val AUTO_UPDATE_CHECK = booleanPreferencesKey("auto_update_check")
+        val LAST_UPDATE_CHECK = longPreferencesKey("last_update_check")
     }
 }

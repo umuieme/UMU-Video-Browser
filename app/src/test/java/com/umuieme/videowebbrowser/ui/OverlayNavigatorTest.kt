@@ -49,4 +49,10 @@ class OverlayNavigatorTest {
     fun `the menu opens every screen`() {
         screens.forEach { assertEquals(it, OverlayNavigator.open(it)) }
     }
+
+    @Test
+    fun `the update screen closes to Settings, or to the menu on hold Back`() {
+        assertEquals(AppOverlay.Settings, OverlayNavigator.onBack(AppOverlay.Update))
+        assertEquals(AppOverlay.Menu, OverlayNavigator.onHoldBack(AppOverlay.Update))
+    }
 }

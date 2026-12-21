@@ -18,7 +18,13 @@ import com.umuieme.videowebbrowser.data.sites.LegacyHomeUrlMigration
 import com.umuieme.videowebbrowser.data.sites.SiteInputError
 import com.umuieme.videowebbrowser.data.sites.SitesRepository
 import com.umuieme.videowebbrowser.ui.nav.AppRoute
+import com.umuieme.videowebbrowser.update.AppUpdater
+import com.umuieme.videowebbrowser.update.AppVersion
+import com.umuieme.videowebbrowser.update.FakeUpdateInstaller
+import com.umuieme.videowebbrowser.update.FakeUpdateSource
+import com.umuieme.videowebbrowser.update.UpdateStatus
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -82,8 +88,14 @@ class BrowserViewModelTest {
         Dispatchers.resetMain()
     }
 
+    private val updateSource = FakeUpdateSource()
+    private val updateInstaller = FakeUpdateInstaller()
+    private var updater: AppUpdater? = null
+
     private fun createViewModel(): BrowserViewModel {
-        val vm = BrowserViewModel(settings, sites, LegacyHomeUrlMigration(settings, sites), history, bookmarks, cleaner)
+        val vm = BrowserViewModel(
+            settings, sites, LegacyHomeUrlMigration(settings, sites), history, bookmarks, cleaner, updater = updater,
+        )
         // WhileSubscribed: keep one collector alive so state keeps updating.
         collectorScope.launch { vm.uiState.collect {} }
         return vm
@@ -920,5 +932,86 @@ class BrowserViewModelTest {
         eventually("browser on top") { vm.stack().last() is AppRoute.Browser }
         assertEquals(1, dao.rows.size)
         assertEquals(2, vm.stack().size)
+    }
+
+    // ---- App updates -----------------------------------------------------------------------
+
+    private fun withUpdater() {
+        updater = AppUpdater(updateSource, updateInstaller, settings, AppVersion(1, 1, 0))
+    }
+
+    private fun BrowserViewModel.overlay() = (uiState.value as AppUiState.Ready).overlay
+
+    @Test
+    fun `a new version opens the update screen on Home, once`() {
+        withUpdater()
+        runBlocking { settings.setOnboardingDone(true) }
+        val vm = createViewModel()
+        vm.awaitStack(listOf(AppRoute.Home, AppRoute.Update))
+        vm.navigateBack()
+        vm.awaitStack(listOf(AppRoute.Home))
+        vm.openAddSite()
+        vm.navigateBack()
+        vm.awaitStack(listOf(AppRoute.Home))
+    }
+
+    @Test
+    fun `without a new version Home stays`() {
+        withUpdater()
+        updateSource.release = null
+        val (vm, _) = startOnHome()
+        eventually("checked") { vm.ready().updateStatus == UpdateStatus.UpToDate }
+        assertEquals(listOf(AppRoute.Home), vm.stack())
+    }
+
+    @Test
+    fun `the update screen waits until onboarding is over`() {
+        withUpdater()
+        val vm = createViewModel()
+        eventually("found") { vm.ready().updateStatus is UpdateStatus.Available }
+        assertEquals(listOf(AppRoute.Onboarding), vm.stack())
+        vm.finishOnboarding("", "https://example.com")
+        eventually("browser on top") { vm.stack().last() is AppRoute.Browser }
+        assertEquals(AppOverlay.None, vm.overlay())
+        vm.showHome()
+        vm.awaitStack(listOf(AppRoute.Home, AppRoute.Update))
+    }
+
+    @Test
+    fun `over a page the update screen is an overlay and Back returns to Settings`() {
+        withUpdater()
+        runBlocking { settings.setAutoUpdateCheck(false) }
+        val (vm, ids) = startOnHome("https://example.com")
+        vm.openSiteAndWait(ids[0])
+        val stack = vm.stack()
+        vm.checkForUpdates()
+        eventually("found") { vm.ready().updateStatus is UpdateStatus.Available }
+        vm.openUpdate()
+        eventually("overlay") { vm.overlay() == AppOverlay.Update }
+        assertEquals("the page stays", stack, vm.stack())
+        vm.onOverlayBack()
+        eventually("back in Settings") { vm.overlay() == AppOverlay.Settings }
+    }
+
+    @Test
+    fun `leaving the update screen stops the download`() {
+        withUpdater()
+        updateSource.downloadGate = CompletableDeferred()
+        runBlocking { settings.setOnboardingDone(true) }
+        val vm = createViewModel()
+        vm.awaitStack(listOf(AppRoute.Home, AppRoute.Update))
+        vm.installUpdate()
+        eventually("downloading") { vm.ready().updateStatus is UpdateStatus.Downloading }
+        vm.navigateBack()
+        eventually("stopped") { vm.ready().updateStatus is UpdateStatus.Available }
+        updateSource.downloadGate?.complete(Unit)
+        assertEquals(0, updateInstaller.installs)
+    }
+
+    @Test
+    fun `builds without an updater have no update status`() {
+        val (vm, _) = startOnHome()
+        vm.checkForUpdates()
+        assertNull(vm.ready().updateStatus)
     }
 }

@@ -10,6 +10,7 @@ import com.umuieme.videowebbrowser.data.history.HistoryEntry
 import com.umuieme.videowebbrowser.data.sites.Site
 import com.umuieme.videowebbrowser.data.sites.SiteInputError
 import com.umuieme.videowebbrowser.ui.nav.AppRoute
+import com.umuieme.videowebbrowser.update.UpdateStatus
 
 /** Why the address bar refused its text. */
 enum class AddressError { UNSUPPORTED_SCHEME }
@@ -49,6 +50,8 @@ sealed interface AppUiState {
      *   default. Forgotten when the visit ends.
      * @param clearedData the kinds of data cleared since Settings was opened; the rows show "Cleared"
      *   for them. Forgotten when Settings closes.
+     * @param updateStatus what is known about a newer version of the app, or null if this build
+     *   can't update itself (Settings then hides the update rows).
      */
     data class Ready(
         val backStack: List<AppRoute>,
@@ -67,5 +70,6 @@ sealed interface AppUiState {
         val pendingLoad: PendingLoad? = null,
         val visitNavigationMode: NavigationMode? = null,
         val clearedData: Set<ClearDataKind> = emptySet(),
+        val updateStatus: UpdateStatus? = null,
     ) : AppUiState
 }

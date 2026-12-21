@@ -44,6 +44,8 @@ object UiTags {
     const val SETTINGS_CLEAR_CONFIRM = "settings_clear_confirm"
     const val SETTINGS_CLEAR_KEEP = "settings_clear_keep"
     const val SETTINGS_REPLAY_ONBOARDING = "settings_replay_onboarding"
+    const val SETTINGS_CHECK_UPDATES = "settings_check_updates"
+    const val SETTINGS_AUTO_UPDATE = "settings_auto_update"
     const val SETTINGS_ZOOM_OUT = "settings_zoom_out"
     const val SETTINGS_ZOOM_VALUE = "settings_zoom_value"
     const val SETTINGS_ZOOM_IN = "settings_zoom_in"
@@ -62,6 +64,11 @@ object UiTags {
 
     /** Row of an always-allowed domain. */
     fun settingsDomain(domain: String) = "settings_domain_$domain"
+
+    const val UPDATE = "update"
+    const val UPDATE_MESSAGE = "update_message"
+    const val UPDATE_INSTALL = "update_install"
+    const val UPDATE_CLOSE = "update_close"
 
     const val ONBOARDING = "onboarding"
     const val ONBOARDING_STEP = "onboarding_step"

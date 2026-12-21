@@ -38,4 +38,7 @@ sealed interface AppRoute {
 
     /** History opened from Home. Over a page, it is an overlay instead. */
     data object History : AppRoute
+
+    /** The Update screen, opened by itself on Home or from Settings. Over a page, it is an overlay instead. */
+    data object Update : AppRoute
 }

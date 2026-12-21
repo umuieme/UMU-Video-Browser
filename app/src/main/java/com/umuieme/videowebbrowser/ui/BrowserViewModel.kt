@@ -40,9 +40,11 @@ import com.umuieme.videowebbrowser.data.sites.SiteInputValidator
 import com.umuieme.videowebbrowser.data.sites.SitesRepository
 import com.umuieme.videowebbrowser.ui.nav.AppNavigator
 import com.umuieme.videowebbrowser.ui.nav.AppRoute
+import com.umuieme.videowebbrowser.update.AppUpdater
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -75,6 +77,8 @@ class BrowserViewModel(
     private val dataCleaner: BrowsingDataCleaner,
     /** Debug builds only (see [DevSitesSeeder]); null in release builds and tests. */
     private val devSites: DevSitesSeeder? = null,
+    /** Null in builds that can't update themselves (debug, Google Play). */
+    private val updater: AppUpdater? = null,
 ) : ViewModel() {
 
     /** The part of the UI state that lives only here (not in a database). Null stack = still starting. */
@@ -138,7 +142,9 @@ class BrowserViewModel(
             .flatMapLatest { showing -> if (showing) history.recent else flowOf(null) }
 
     val uiState: StateFlow<AppUiState> =
-        combine(local, stored, addressSuggestions, historyList) { state, data, suggestions, historyEntries ->
+        combine(
+            local, stored, addressSuggestions, historyList, updater?.status ?: flowOf(null),
+        ) { state, data, suggestions, historyEntries, updateStatus ->
             val stack = state.backStack
             if (stack == null) {
                 AppUiState.Loading
@@ -160,6 +166,7 @@ class BrowserViewModel(
                     pendingLoad = state.pendingLoad,
                     visitNavigationMode = state.visitNavigationMode,
                     clearedData = state.clearedData,
+                    updateStatus = updateStatus,
                 )
             }
         }.stateIn(
@@ -189,6 +196,12 @@ class BrowserViewModel(
     // Whether an icon was already written during this visit, so the same icon isn't rewritten on every page.
     private var faviconSavedThisVisit = false
 
+    // The running update download, so leaving the Update screen can stop it.
+    private var installJob: Job? = null
+
+    // Whether the Update screen was already shown, so it doesn't open by itself after that.
+    private var updateShown = false
+
     // Icon writes run one after another, so the flag above is read after the previous write finished.
     private val faviconWrites = Mutex()
 
@@ -202,6 +215,22 @@ class BrowserViewModel(
             devSites?.run()
             val done = settings.onboardingDone.first()
             local.update { it.copy(backStack = AppNavigator.startStack(done)) }
+        }
+        updater?.let(::startUpdateHandling)
+    }
+
+    private fun startUpdateHandling(updater: AppUpdater) {
+        viewModelScope.launch {
+            if (!updater.checkAutomatically()) return@launch
+            // Never over setup or a page: wait until Home is on top, now or later.
+            local.first { it.backStack?.last() == AppRoute.Home }
+            if (!updateShown) openUpdate()
+        }
+        viewModelScope.launch {
+            // However the Update screen was left, a download must not open the installer afterwards.
+            local.map { it.shows(AppOverlay.Update, AppRoute.Update) }
+                .distinctUntilChanged()
+                .collect { showing -> if (!showing) installJob?.cancel() }
         }
     }
 
@@ -329,8 +358,8 @@ class BrowserViewModel(
 
     /**
      * Settings, the address bar, Bookmarks or History: an overlay over a page (menu row), or the
-     * matching route from Home. Anything else is ignored, and so is [AppOverlay.None] and
-     * [AppOverlay.Menu].
+     * matching route from Home. Anything else is ignored, and so are [AppOverlay.None],
+     * [AppOverlay.Menu] and [AppOverlay.Update].
      */
     fun openOverlayOrRoute(kind: AppOverlay) {
         val route = when (kind) {
@@ -338,7 +367,8 @@ class BrowserViewModel(
             AppOverlay.AddressBar -> AppRoute.AddressBar
             AppOverlay.Bookmarks -> AppRoute.Bookmarks
             AppOverlay.History -> AppRoute.History
-            AppOverlay.None, AppOverlay.Menu -> return
+            // Update opens from Settings as well, see openUpdate.
+            AppOverlay.None, AppOverlay.Menu, AppOverlay.Update -> return
         }
         when (topRoute) {
             is AppRoute.Browser -> local.update { it.withOverlay(OverlayNavigator.open(kind)).copy(addressError = null) }
@@ -605,6 +635,10 @@ class BrowserViewModel(
         viewModelScope.launch { settings.setAdBlocking(enabled) }
     }
 
+    fun setAutoUpdateCheck(enabled: Boolean) {
+        viewModelScope.launch { settings.setAutoUpdateCheck(enabled) }
+    }
+
     /**
      * Clears one kind of data after the user confirmed it, then marks it cleared for the Settings
      * row. If the WebView provider is missing the call throws; nothing is marked and nothing crashes.
@@ -658,6 +692,29 @@ class BrowserViewModel(
         viewModelScope.launch { settings.updateZoomPercent(step) }
     }
 
+    // ---- App updates -----------------------------------------------------------------------
+
+    /** The "Check for updates" row; the answer shows on the row. */
+    fun checkForUpdates() {
+        viewModelScope.launch { updater?.check() }
+    }
+
+    /** The Update screen: an overlay over a page (so the page stays alive), a route from Home and its Settings. */
+    fun openUpdate() {
+        when (topRoute) {
+            is AppRoute.Browser -> local.update { it.withOverlay(OverlayNavigator.open(AppOverlay.Update)) }
+            AppRoute.Home, AppRoute.Settings -> push(AppRoute.Update)
+            else -> return
+        }
+        updateShown = true
+    }
+
+    /** "Update now": download, then Android's installer. Stops when the Update screen is left. */
+    fun installUpdate() {
+        if (installJob?.isActive == true) return
+        installJob = viewModelScope.launch { updater?.downloadAndInstall() }
+    }
+
     companion object {
         /** Wait for a pause in typing before querying the databases for suggestions. */
         private const val SUGGESTION_DEBOUNCE_MS = 150L
@@ -681,6 +738,7 @@ class BrowserViewModel(
                     container.bookmarksRepository,
                     container.browsingDataCleaner,
                     container.devSitesSeeder,
+                    container.appUpdater,
                 )
             }
         }

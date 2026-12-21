@@ -20,9 +20,12 @@ class SettingsActions(
     val onAdBlocking: (Boolean) -> Unit,
     val onClearData: (ClearDataKind) -> Unit,
     val onReplayOnboarding: () -> Unit,
+    val onCheckForUpdates: () -> Unit,
+    val onOpenUpdate: () -> Unit,
+    val onAutoUpdateCheck: (Boolean) -> Unit,
 ) {
     companion object {
         /** Actions that do nothing, for previews. */
-        val None = SettingsActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+        val None = SettingsActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
     }
 }
