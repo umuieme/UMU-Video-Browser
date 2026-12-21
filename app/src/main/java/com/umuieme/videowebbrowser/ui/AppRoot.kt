@@ -33,6 +33,7 @@ import com.umuieme.videowebbrowser.ui.settings.SettingsActions
 import com.umuieme.videowebbrowser.ui.settings.SettingsScreen
 import com.umuieme.videowebbrowser.ui.sites.SiteEditorScreen
 import com.umuieme.videowebbrowser.ui.theme.VideoWebBrowserTheme
+import com.umuieme.videowebbrowser.ui.update.UpdateScreen
 import java.io.File
 
 private const val TRANSITION_MS = 150
@@ -74,6 +75,9 @@ fun AppRoot(
             onAdBlocking = viewModel::setAdBlocking,
             onClearData = viewModel::clearData,
             onReplayOnboarding = viewModel::replayOnboarding,
+            onCheckForUpdates = viewModel::checkForUpdates,
+            onOpenUpdate = viewModel::openUpdate,
+            onAutoUpdateCheck = viewModel::setAutoUpdateCheck,
         )
     }
 
@@ -166,6 +170,7 @@ fun AppRoot(
                                         themeMode = state.themeMode,
                                         forceDarkSupported = forceDarkSupported,
                                         clearedData = state.clearedData,
+                                        updateStatus = state.updateStatus,
                                         allowedDomains = sitePermissions.allowlist,
                                         actions = settingsActions,
                                         onRemoveDomain = viewModel::removeAllowedDomain,
@@ -195,6 +200,11 @@ fun AppRoot(
                                         onRemove = viewModel::removeHistoryEntry,
                                         onClear = viewModel::clearHistory,
                                         onBack = viewModel::onOverlayBack,
+                                    )
+                                    AppOverlay.Update -> UpdateScreen(
+                                        status = state.updateStatus,
+                                        onInstall = viewModel::installUpdate,
+                                        onClose = viewModel::onOverlayBack,
                                     )
                                     AppOverlay.None, AppOverlay.Menu -> Unit
                                 }
@@ -245,10 +255,18 @@ fun AppRoot(
                                     themeMode = state.themeMode,
                                     forceDarkSupported = forceDarkSupported,
                                     clearedData = state.clearedData,
+                                    updateStatus = state.updateStatus,
                                     allowedDomains = sitePermissions.allowlist,
                                     actions = settingsActions,
                                     onRemoveDomain = viewModel::removeAllowedDomain,
                                     onBack = viewModel::navigateBack,
+                                )
+                            }
+                            entry<AppRoute.Update> {
+                                UpdateScreen(
+                                    status = state.updateStatus,
+                                    onInstall = viewModel::installUpdate,
+                                    onClose = viewModel::navigateBack,
                                 )
                             }
                         },

@@ -14,10 +14,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Devices
@@ -35,7 +37,9 @@ import com.umuieme.videowebbrowser.data.NavigationMode
 import com.umuieme.videowebbrowser.data.SearchEngine
 import com.umuieme.videowebbrowser.data.ThemeMode
 import com.umuieme.videowebbrowser.ui.UiTags
+import com.umuieme.videowebbrowser.ui.components.requestFocusWhenReady
 import com.umuieme.videowebbrowser.ui.theme.VideoWebBrowserTheme
+import com.umuieme.videowebbrowser.update.UpdateStatus
 
 private val SETTINGS_ZOOM_TAGS =
     ZoomTags(UiTags.SETTINGS_ZOOM_OUT, UiTags.SETTINGS_ZOOM_VALUE, UiTags.SETTINGS_ZOOM_IN)
@@ -57,6 +61,7 @@ private enum class ChoiceRowId { Theme, DefaultMode, SearchEngine }
  * @param themeMode the saved theme, shown on the Theme row.
  * @param forceDarkSupported false when the installed WebView can't darken pages; the row is then disabled.
  * @param clearedData the kinds cleared since this screen opened; their rows say "Cleared".
+ * @param updateStatus what is known about a newer version; null hides the update rows.
  * @param allowedDomains domains with "Always allow", shown sorted.
  * @param onRemoveDomain removes a domain from the allowlist (asked to confirm first).
  */
@@ -66,6 +71,7 @@ fun SettingsScreen(
     themeMode: ThemeMode,
     forceDarkSupported: Boolean,
     clearedData: Set<ClearDataKind>,
+    updateStatus: UpdateStatus?,
     allowedDomains: Set<String>,
     actions: SettingsActions,
     onRemoveDomain: (String) -> Unit,
@@ -74,7 +80,18 @@ fun SettingsScreen(
 ) {
     val firstFocus = remember { FocusRequester() }
     var expandedRow by remember { mutableStateOf<ChoiceRowId?>(null) }
-    LaunchedEffect(Unit) { firstFocus.requestFocus() }
+    // Back from the Update screen returns to the row that opened it. The list keeps its scroll
+    // position as a route, so the first row may not even be composed then.
+    val updateFocus = remember { FocusRequester() }
+    var returnToUpdate by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (returnToUpdate) {
+            returnToUpdate = false
+            updateFocus.requestFocusWhenReady()
+        } else {
+            firstFocus.requestFocus()
+        }
+    }
 
     // Declared before the rows' own handlers (an open choice, a pending confirm), so those win
     // and Back closes the innermost thing first.
@@ -251,6 +268,32 @@ fun SettingsScreen(
             }
 
             item { SectionHeader(R.string.settings_section_about) }
+            if (updateStatus != null) {
+                item {
+                    ActionRow(
+                        title = stringResource(R.string.settings_check_updates),
+                        subtitle = updateSummary(updateStatus),
+                        onClick = {
+                            if (updateStatus is UpdateStatus.Found) {
+                                returnToUpdate = true
+                                actions.onOpenUpdate()
+                            } else {
+                                actions.onCheckForUpdates()
+                            }
+                        },
+                        modifier = Modifier.focusRequester(updateFocus).testTag(UiTags.SETTINGS_CHECK_UPDATES),
+                    )
+                }
+                item {
+                    ToggleRow(
+                        title = stringResource(R.string.settings_auto_update),
+                        subtitle = stringResource(R.string.settings_auto_update_summary),
+                        checked = settings.autoUpdateCheck,
+                        onToggle = actions.onAutoUpdateCheck,
+                        modifier = Modifier.testTag(UiTags.SETTINGS_AUTO_UPDATE),
+                    )
+                }
+            }
             item {
                 ActionRow(
                     title = stringResource(R.string.settings_replay_onboarding),
@@ -304,6 +347,16 @@ private fun ClearRow(
     )
 }
 
+/** The second line of the "Check for updates" row. */
+@Composable
+private fun updateSummary(status: UpdateStatus): String = when (status) {
+    UpdateStatus.Unknown -> stringResource(R.string.settings_check_updates_summary)
+    UpdateStatus.Checking -> stringResource(R.string.settings_update_checking)
+    UpdateStatus.UpToDate -> stringResource(R.string.settings_update_latest)
+    UpdateStatus.CheckFailed -> stringResource(R.string.settings_update_check_failed)
+    is UpdateStatus.Found -> stringResource(R.string.settings_update_found, status.update.version.toString())
+}
+
 private fun themeLabel(mode: ThemeMode): Int = when (mode) {
     ThemeMode.Dark -> R.string.settings_theme_dark
     ThemeMode.Light -> R.string.settings_theme_light
@@ -323,6 +376,7 @@ private fun SettingsPreview(theme: ThemeMode) {
             themeMode = theme,
             forceDarkSupported = true,
             clearedData = setOf(ClearDataKind.History),
+            updateStatus = UpdateStatus.UpToDate,
             allowedDomains = setOf("example.org"),
             actions = SettingsActions.None,
             onRemoveDomain = {},

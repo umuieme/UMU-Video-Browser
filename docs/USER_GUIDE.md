@@ -56,8 +56,14 @@ the screens above (**Address bar**, **Bookmark page**, **Bookmarks**, **History*
 - **Always-allowed sites**, with confirmed removal.
 - **Clear browsing data**: history, cookies and site data, and the cache, each with a confirmation.
   Bookmarks, sites, settings and the allowlist are never touched.
-- **About**: **Run setup again** (the first-run steps over your existing sites, with the last step
+- **About**: **Check for updates** and **Check automatically** (see below), **Run setup again** (the first-run steps over your existing sites, with the last step
   optional) and the version.
+
+**Updates.** When the app starts it looks for a new version on GitHub, at most once a day. If there
+is one, a screen on the home grid shows what's new with **Update now** and **Later**; Later asks
+again another day. Update now downloads it and opens Android's installer, where you confirm. The
+first time, Android asks you to allow Umu Video Browser to install apps. Your sites and settings are
+kept. Versions installed from Google Play are updated by Google Play and don't have these rows.
 
 Everything is stored on the device. Android's backup keeps the sites, history, bookmarks, icons and
 settings, and leaves out WebView data such as logins.

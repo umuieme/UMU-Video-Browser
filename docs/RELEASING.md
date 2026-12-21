@@ -53,6 +53,23 @@ must be higher than the last or Android refuses the update.
 If the run fails because secrets are missing, add them and use **Re-run all jobs** on that run;
 no new tag is needed.
 
+## In-app updates
+
+Installed release APKs find a new version through GitHub's `releases/latest` (design:
+[prd/in-app-updates.md](prd/in-app-updates.md)). For a release to be offered:
+
+- it is published, and not a draft or pre-release;
+- its tag is a higher `vMAJOR.MINOR.PATCH` than the installed version;
+- it has the `.apk` attached, signed with the same key as before.
+
+So a published release reaches users within a day. To pull a bad one, mark it as a pre-release or
+delete it; TVs that already updated need a new, higher version. The release notes are shown on the
+TV, so PR titles are worth writing for users.
+
+The Gradle property `vwb.updateRepo` sets the repository (a fork should change the default in
+`app/build.gradle.kts`). The workflow builds the App Bundle with it empty, because Google Play
+doesn't allow apps that update themselves, and fails if the bundle still has the install permission.
+
 ## Google Play
 
 The `UmuVideoBrowser-x.y.z.aab` on the Releases page is what you upload in Play Console (Test and

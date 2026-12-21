@@ -809,6 +809,32 @@ Notes: needs the four GitHub secrets from [docs/RELEASING.md](RELEASING.md).
 | 12.10 | `adb install -r` the older `v0.2.0` APK over `v0.2.1`. | Refused as a downgrade (`INSTALL_FAILED_VERSION_DOWNGRADE`). |
 | 12.11 | `keytool -printcert -jarfile UmuVideoBrowser-0.2.0.aab`, then upload the AAB to an internal testing track in Play Console and install from Play on the TV (optional, needs a Play developer account). | Same certificate as the APK (12.3); Play accepts the bundle; the app installs, shows the banner and plays a video like 12.6. |
 
+## In-app updates
+
+Notes: needs a **release** build older than the latest GitHub release, signed with the release key.
+With `keystore.properties` in place:
+`./gradlew assembleRelease -Pvwb.versionName=1.0.1 -Pvwb.versionCode=10001`, then `adb install -r`
+it over a version not newer than that. To repeat the automatic check within a day, use the Settings row.
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| U.1 | Start the old build with at least one site. | On the grid, "Version x is available" opens with the notes and both versions; **Later** is focused. |
+| U.2 | Press OK (Later). Close the app and start it again. | Back on the grid with the tile focused. No second prompt on the same day. |
+| U.3 | Settings > About > Check for updates, OK. | The row says the version is available; OK opens the Update screen. Back returns to that row. |
+| U.4 | Update now, first time. | Progress in percent, then Android says the app may not install unknown apps yet. Settings > allow the app: Android asks "Do you want to update this app?". |
+| U.5 | Cancel in Android's dialog, then Update now again. | Back on the Update screen; the second time the dialog comes without a new download. |
+| U.6 | Confirm the update, then Open. | "App installed"; the app shows the new version in Settings > About. Sites, history, bookmarks and logins are kept. |
+| U.7 | Check for updates on the newest version. | "You have the latest version". |
+| U.8 | Turn Wi-Fi off, Check for updates. Then start the app with Wi-Fi off. | The row says it couldn't check. At start nothing is shown. |
+| U.9 | Update now, and turn Wi-Fi off during the download. Turn it on, Try again. | "Couldn't be downloaded or installed" with Try again focused; the second try works. |
+| U.10 | Play a video on a page, hold Back > Settings > Check for updates > open the Update screen, press Back until the page shows. | The page and the video position are kept. |
+| U.11 | Update now, press Back during the download, open a site and wait. | The download stops; Android's installer never appears over the page. |
+| U.12 | Turn Check automatically off, and start the app the next day. | No prompt. |
+| U.13 | Debug build: Settings > About. | No update rows. |
+
+Checked on the emulator (API 36) 2026-12-21: U.1, U.3 to U.6, from a local 1.0.1 to the published 1.1.0.
+U.10 and U.11 are covered by `AppUpdateTest` with a fake download.
+
 ## Review fixes before the first release
 
 | # | Steps | Expected result |

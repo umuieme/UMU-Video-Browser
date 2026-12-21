@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Merged into the app's manifest only when the build can update itself (vwb.updateRepo is set,
+    see app/build.gradle.kts). Kept out of the main manifest because Google Play doesn't allow
+    self-updating apps, and the permission alone would flag the App Bundle.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Lets the app open Android's installer. The user still allows the app once in the TV's
+         settings and confirms every install. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <application>
+        <!-- Lets the installer read the downloaded APK from the app's private cache. Not exported:
+             only a uri the app grants explicitly can be opened. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
+    </application>
+
+</manifest>

@@ -81,11 +81,16 @@ jobs:
           VWB_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           VWB_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           VWB_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: >
-          ./gradlew lint test assembleRelease bundleRelease
-          -Pvwb.versionName=${{ steps.version.outputs.name }}
-          -Pvwb.versionCode=${{ steps.version.outputs.code }}
-          -Pvwb.requireReleaseSigning=true
+        # Two builds: Google Play doesn't allow apps that update themselves, so the App Bundle is
+        # built with an empty vwb.updateRepo, which leaves out the updater and its permission.
+        run: |
+          args=(
+            -Pvwb.versionName=${{ steps.version.outputs.name }}
+            -Pvwb.versionCode=${{ steps.version.outputs.code }}
+            -Pvwb.requireReleaseSigning=true
+          )
+          ./gradlew lint test assembleRelease "${args[@]}"
+          ./gradlew bundleRelease "${args[@]}" -Pvwb.updateRepo=
 
       # Naming the signed file means an unsigned build (app-release-unsigned.apk) fails here.
       - name: Verify signature and R8 output
@@ -95,11 +100,19 @@ jobs:
           "$apksigner" verify --print-certs "$apk"
           bash scripts/check-release-apk.sh "$apk"
 
-      # An App Bundle is signed like a JAR (Play re-signs the APKs it serves). The bundle comes from
-      # the same R8 output as the APK checked above, so only its signature needs checking here.
-      - name: Verify App Bundle signature
+      # An App Bundle is signed like a JAR (Play re-signs the APKs it serves). The bundle has
+      # the same code as the APK checked above (only the updater is off), so only its signature
+      # needs checking here.
+      - name: Verify App Bundle signature and permissions
         run: |
           aab=app/build/outputs/bundle/release/app-release.aab
+          # The manifest inside a bundle is a protobuf, where names are stored as plain text.
+          unzip -p "$aab" base/manifest/AndroidManifest.xml > "$RUNNER_TEMP/bundle-manifest.pb"
+          grep -aq com.umuieme.videowebbrowser "$RUNNER_TEMP/bundle-manifest.pb"
+          if grep -aq REQUEST_INSTALL_PACKAGES "$RUNNER_TEMP/bundle-manifest.pb"; then
+            echo "::error::The App Bundle can update itself, which Google Play doesn't allow"
+            exit 1
+          fi
           # No -strict: it fails on any self-signed certificate, which every Android key is.
           # "jar verified." means every entry is signed and intact; an unsigned bundle prints
           # "jar is unsigned." instead and fails the grep.

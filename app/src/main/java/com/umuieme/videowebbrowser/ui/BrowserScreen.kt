@@ -243,7 +243,8 @@ fun BrowserScreen(
         when (overlay) {
             AppOverlay.Settings, AppOverlay.AddressBar, AppOverlay.Bookmarks, AppOverlay.History -> returnFocus = overlay
             AppOverlay.None -> returnFocus = null
-            AppOverlay.Menu -> Unit
+            // Update is reached through Settings, so the menu still returns to the Settings row.
+            AppOverlay.Menu, AppOverlay.Update -> Unit
         }
     }
     // A pending "wants to open" dialog must be answered first; two focus traps would fight.

@@ -24,6 +24,11 @@ import com.umuieme.videowebbrowser.data.sites.FileFaviconStore
 import com.umuieme.videowebbrowser.data.sites.LegacyHomeUrlMigration
 import com.umuieme.videowebbrowser.data.sites.SitesRepository
 import com.umuieme.videowebbrowser.data.sites.SiteDao
+import com.umuieme.videowebbrowser.update.AppUpdater
+import com.umuieme.videowebbrowser.update.AppVersion
+import com.umuieme.videowebbrowser.update.GitHubUpdateSource
+import com.umuieme.videowebbrowser.update.SystemUpdateInstaller
+import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -87,6 +92,24 @@ class AppContainer(private val context: Context) {
         } else {
             null
         }
+
+    /**
+     * Finds and installs new versions from GitHub Releases. Null in builds that can't update
+     * themselves (debug, and the App Bundle for Google Play; see vwb.updateRepo in build.gradle.kts).
+     * The UI tests replace it before launching.
+     */
+    var appUpdater: AppUpdater? = createAppUpdater()
+
+    private fun createAppUpdater(): AppUpdater? {
+        if (BuildConfig.UPDATE_REPO.isEmpty()) return null
+        val version = AppVersion.parse(BuildConfig.VERSION_NAME) ?: return null
+        return AppUpdater(
+            source = GitHubUpdateSource(BuildConfig.UPDATE_REPO, File(context.cacheDir, "updates")),
+            installer = SystemUpdateInstaller(context),
+            settings = settingsRepository,
+            currentVersion = version,
+        )
+    }
 
     /** On-demand page scripts (scroll locator, close popup), shared by Back handling and scroll mode. */
     val pageScripts: PageScripts by lazy { PageScripts(context.assets) }
