@@ -57,3 +57,20 @@ The `/milestone` orchestrator reads and ticks these lines.
   after every targetSdk raise. Android TV OS 12 devices like the TCL 55QM5K are not affected.
   Checked 2026-12-20 on an API 36 TV emulator: short Back and hold Back = menu both work with the
   opt-out. Not yet checked on an API 37 device.
+
+### Known issues from the develop → main review (2026-12-21)
+
+Not fixed yet; low impact or edge cases, kept here so they aren't lost.
+
+- [ ] `NavigationGuard`: `homeLoad` stays true until `onPageFinished`, so a user-started redirect
+  on a slow home page can pass the ad-host block and make that ad host a home domain for the visit.
+  Clear `trustedLoad` at the first non-redirect navigation. (Older than this branch.)
+- [ ] `NavigationPolicy`: same-site new windows not opened by a link (form `target=_blank`,
+  `window.open` buttons) are swallowed on the first OK, with no hint; a second OK opens them.
+- [ ] `click-shield.js`: `isCatcher` reads position and opacity only on the element, so an ad
+  iframe made invisible or fixed through its wrapper is not shielded.
+- [ ] `RemoteInputLayer`: a pass-through on a key UP (page-player OK when the native fallback has
+  no target) leaves the key in `passedThrough`, so the next OK goes raw to the WebView.
+- [ ] `spatial-nav.js`: `vwbIsPagePlayer` doesn't check reachability, so a site dialog over a
+  page-filling player can't be reached with the ring until Back.
+- [ ] `DevSites` (debug only): onboarding is marked done even if no dev site was saved.

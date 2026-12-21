@@ -123,6 +123,9 @@
     if ((a.textContent || '').replace(/\s+/g, '') !== '') return true;
     var inner = queryIn.call(a, 'img, video, canvas, svg');
     for (var i = 0; i < inner.length; i++) {
+      // An image still loading has no size yet but will show (a poster link scanned at
+      // DOMContentLoaded). Links are hidden for good, so when unsure, leave it alone.
+      if (inner[i].tagName === 'IMG' && !inner[i].complete) return true;
       var box = rect(inner[i]);
       if (box.width > 1 && box.height > 1) return true;
     }
