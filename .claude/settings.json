@@ -49,7 +49,32 @@
       "Bash(adb uninstall *)",
       "Read(./**/*.jks)",
       "Read(./**/*.keystore)",
-      "Read(./keystore.properties)"
+      "Read(./keystore.properties)",
+      "Bash(git remote add *)",
+      "Bash(git remote set-url *)",
+      "Bash(git remote rename *)",
+      "Bash(git remote remove *)",
+      "Bash(git remote rm *)",
+      "Bash(git config remote.*)",
+      "Bash(git config url.*)",
+      "Bash(gh api user/repos *)",
+      "Bash(gh api /user/repos *)",
+      "Bash(gh api orgs/*)",
+      "Bash(gh api /orgs/*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard-remote.sh",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   }
 }
