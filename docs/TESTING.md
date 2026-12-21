@@ -180,9 +180,9 @@ Notes:
 
 | # | Steps | Expected result |
 |---|-------|-----------------|
-| 4.11 | In full screen, press Up (or Down). | The pointer appears where it was; the player shows its controls. |
-| 4.12 | Move the pointer to the player's settings/CC button and click; change subtitles or quality. | The menus open and the change applies. Arrows move the pointer (they do not seek) while it is shown. |
-| 4.13 | Press Back once. | The pointer hides; you're back in video control (OK = play/pause, Left/Right = seek). Full screen stays. |
+| 4.11 | In full screen, press Up (or Down). | The pointer appears where it was; the player shows its controls. *The pointer also returns to video control by itself when it fades, see F.5.* |
+| 4.12 | Move the pointer to the player's settings/CC button and click; change subtitles or quality. | The menus open and the change applies. Arrows move the pointer (they do not seek) while it is shown. *The pointer also returns to video control by itself when it fades, see F.5.* |
+| 4.13 | Press Back once. | The pointer hides; you're back in video control (OK = play/pause, Left/Right = seek). Full screen stays. *The pointer also returns to video control by itself when it fades, see F.5.* |
 | 4.14 | Press Back again. | Full screen closes. |
 
 ### Media keys
@@ -250,8 +250,8 @@ Notes:
 
 | # | Steps | Expected result |
 |---|-------|-----------------|
-| 5.1 | On a video page of the home site whose first click opens an ad pop-up, click the play button. | No new page appears; the video page stays. Hint at the top: "Blocked: <ad domain>" for about 2.5 s. Logcat: `blocked PopUp`. A second click plays the video. |
-| 5.2 | Click a link on the home site that opens in a new tab (target=_blank) to another page **of the same site**. | The page opens in place of the current one (no hint). Back returns to the previous page. |
+| 5.1 | On a video page of the home site whose first click opens an ad pop-up, click the play button. | No new page appears; the video page stays. Hint at the top: "Blocked: <ad domain>" for about 2.5 s. Logcat: `blocked PopUp`. A second click plays the video. The click shield and the parked pop-up may make the first click play. |
+| 5.2 | Click a link on the home site that opens in a new tab (target=_blank) to another page **of the same site**. | The page opens in place of the current one (no hint). Back returns to the previous page. A same-site pop-up opens in place only from a clicked link; script pop-ups are swallowed (F.47-F.48). |
 | 5.3 | On the w3schools window.open demo, click "Try it" (it opens a cross-site page). | Nothing opens; hint "Blocked: w3schools.com" (or the target's domain). No question is asked for pop-ups. |
 | 5.4 | Leave a page open that tries to open pop-ups on a timer (many ad-heavy sites do). | Nothing ever opens and no hint appears (WebView drops script-only pop-ups before the app sees them). |
 
@@ -429,7 +429,7 @@ it loads, or any site with keyboard-navigable tiles).
 | 7.24 | *Superseded by 9.1–9.3: D-pad mode no longer passes keys to the site.* Menu → D-pad mode on, close the menu. (UI) | The pointer disappears. Arrows move the site's own highlight (or scroll the page if the site has none); OK activates the highlighted item. |
 | 7.25 | *Superseded by 9.1–9.3.* In D-pad mode, hold OK. | No scroll mode; the site gets the OK key. |
 | 7.26 | In D-pad mode, press Play/Pause on a page with a video. | The video pauses/resumes with the on-screen display, as in pointer mode. On a page with no video the key goes to the page. |
-| 7.27 | In D-pad mode, start a video full screen. | OK = play/pause, Left/Right = seek, Up = pointer over the video, as in 4.6–4.14. Back leaves full screen and you are back in D-pad mode (no pointer). |
+| 7.27 | In D-pad mode, start a video full screen. | OK = play/pause, Left/Right = seek, Up = pointer over the video, as in 4.6–4.14. Back leaves full screen and you are back in D-pad mode (no pointer). *Changed by F.3: in D-pad mode Up/Down show the controls; the pointer is used in Pointer mode.* |
 | 7.28 | In D-pad mode, press Back on a page. | Normal Back chain (site popup, history, exit toast). |
 | 7.29 | *Superseded by 9.5–9.7: the menu toggle is per site now.* Turn D-pad mode off from the menu. | The pointer reappears where it was and works. |
 | 7.30 | *Superseded by 9.5–9.7.* Turn D-pad mode on, force-stop and relaunch. | The app starts in D-pad mode. |
@@ -609,7 +609,7 @@ them once on the TV for feel.
 
 | # | Steps | Expected result |
 |---|-------|-----------------|
-| 9.27 | Start a video full screen from D-pad mode. | OK = play/pause, Left/Right = seek, Up = pointer over the video (4.6–4.14). Back leaves full screen, and you're in D-pad mode with the ring where it was. |
+| 9.27 | Start a video full screen from D-pad mode. | OK = play/pause, Left/Right = seek, Up = pointer over the video (4.6–4.14). Back leaves full screen, and you're in D-pad mode with the ring where it was. *Changed by F.3: in D-pad mode Up/Down show the controls; the pointer is used in Pointer mode.* |
 | 9.28 | Press Play/Pause in D-pad mode on a page with a video. | The video pauses and resumes with the on-screen display (as 7.26). |
 | 9.29 | Hold Back in D-pad mode. | The menu opens and the arrows move in the menu. Close it, and the ring is still there and moves again. *"Menu → D-pad mode on" is now "Menu → Switch to D-pad".* |
 | 9.30 | Zoom 150 % (menu), then navigate and press OK. | The ring lines up with the items, and OK opens the highlighted one. |
@@ -627,7 +627,7 @@ them once on the TV for feel.
 | 9.37 | In D-pad mode, open a movie and press Play so the player page fills the screen. Press an arrow. | The ring is on the player. |
 | 9.38 | With the ring on the player and the video not started yet, press OK. | The player gets a tap in its centre and the video starts (as 9.22). |
 | 9.39 | With the ring on the playing player: press OK, then OK again. Press Right and Left. Hold Right. | OK pauses and resumes, with the on-screen display. Right/Left seek 10 s forward/back. Holding seeks repeatedly at the full-screen pace. The ring stays on the player. |
-| 9.40 | With the ring on the player, press Up or Down. | The ring leaves the player to the page's other items (header, back link), if there are any. |
+| 9.40 | With the ring on the player, press Up or Down. | The ring leaves the player to the page's other items (header, back link), if there are any. *Now also shows the player's controls first, see F.7.* |
 | 9.41 | On a heavy page (many thumbnails), press arrows quickly a few times. | Every press moves the ring, even when the page is slow. Holding an arrow doesn't run on after you let go. |
 
 ### Hold OK cycles the three modes (replaces 9.4 and the "OK leaves scroll mode" parts of 6.x)
@@ -797,7 +797,7 @@ Notes: needs the four GitHub secrets from [docs/RELEASING.md](RELEASING.md).
 
 | # | Steps | Expected result |
 |---|-------|-----------------|
-| 12.1 | Add the four secrets, push tag `v0.2.0` (or the first real version). | The Release workflow passes; the Releases page has `v0.2.0` with generated notes, `UmuVideoBrowser-0.2.0.apk` and its `.sha256`. |
+| 12.1 | Add the four secrets, push tag `v0.2.0` (or the first real version). | The Release workflow passes; the Releases page has `v0.2.0` with generated notes, `UmuVideoBrowser-0.2.0.apk`, `UmuVideoBrowser-0.2.0.aab` and a `.sha256` for each. |
 | 12.2 | Delete one secret (or use a fork without them) and run the workflow from Actions. | The run fails at the secret check, naming the missing secret; nothing is published. Restore it and Re-run all jobs: passes. |
 | 12.3 | `shasum -a 256 -c` the downloaded `.sha256`; `apksigner verify --print-certs` the APK. | Checksum OK; the certificate is your release key, not "Android Debug". |
 | 12.4 | `adb install` the release APK on the TV. | Installs; the launcher shows the banner and "Umu Video Browser"; onboarding runs. |
@@ -807,6 +807,7 @@ Notes: needs the four GitHub secrets from [docs/RELEASING.md](RELEASING.md).
 | 12.8 | Install a debug build from Android Studio. | Appears next to the release as "Umu Video Browser Debug", with its own empty data; the release keeps its sites. |
 | 12.9 | Tag `v0.2.1`, install it with `adb install -r` over 12.4. | Upgrade succeeds; sites, history, bookmarks and settings are kept. |
 | 12.10 | `adb install -r` the older `v0.2.0` APK over `v0.2.1`. | Refused as a downgrade (`INSTALL_FAILED_VERSION_DOWNGRADE`). |
+| 12.11 | `keytool -printcert -jarfile UmuVideoBrowser-0.2.0.aab`, then upload the AAB to an internal testing track in Play Console and install from Play on the TV (optional, needs a Play developer account). | Same certificate as the APK (12.3); Play accepts the bundle; the app installs, shows the banner and plays a video like 12.6. |
 
 ## Review fixes before the first release
 
@@ -825,3 +826,89 @@ Notes: needs the four GitHub secrets from [docs/RELEASING.md](RELEASING.md).
 | R.11 | Address bar: type `cat videos` with the on-screen keyboard and press Go. | The keyboard has a space bar; a search for "cat videos" opens. Typing an address like `example.com` still opens it. |
 | R.12 | Open a page, menu > Settings > Clear history, close Settings and reload the page (menu > Refresh). Open History. | The page is listed again. |
 | R.13 | Site editor and onboarding: on a text field with the keyboard closed, press OK, then Down and Up; Left/Right while editing. | OK reopens the keyboard; Down/Up move to the next/previous row; Left/Right move the cursor. Same in the address bar. |
+
+## Bug fixes
+
+### D-pad keys in full-screen video
+
+Use a video site in **D-pad mode** (menu > Switch mode if needed), plus one site in Pointer mode
+for F.5. (UI) = also covered by FullscreenVideoKeysTest.
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| F.1 | D-pad mode: start a video and put it full screen (the player's full-screen button, or OK on a player that goes full screen itself). Don't touch the remote until the player's controls have hidden (about 5-10 s). Press OK. (UI) | The video pauses, with the "❚❚ Paused" OSD. OK again plays. |
+| F.2 | Same, controls hidden: press Right, then Left. Hold Right for 3 s. (UI) | Right/Left skip 10 s forward/back with the OSD; holding seeks repeatedly and speeds up, as in 4.7-4.9. |
+| F.3 | Same, controls hidden: press Up, then wait more than 3 s and press Down. (UI) | Each press brings back the player's controls (and the app's OSD with Playing/Paused and the time). No pointer appears. *A second Up/Down within 3 s shows the pointer, see F.14.* |
+| F.4 | Right after F.3, while the controls are still showing, press Right and OK. | Right still skips 10 s and OK still pauses: the arrows never move into the player's control bar. |
+| F.5 | Pointer mode: video full screen, press Up (pointer appears), then leave the remote alone until the pointer fades. Press Right, then OK. (UI) | Right seeks 10 s and OK pauses, without first showing the pointer. One Back leaves full screen. |
+| F.6 | D-pad mode, full screen: press Play/Pause on the remote with the controls hidden. | Toggles play/pause, as before. |
+| F.7 | D-pad mode on a player page that fills the screen without real full screen (ring on the player, video playing). Wait for the controls to hide, press Up. | The player shows its controls and the OSD appears. If the page has items above the player, the ring moves to them as before (9.40). *A player covering at least 75 % of the page now gets the remote like full screen, see F.11.* |
+| F.8 | D-pad mode, full screen: hold Back, menu > Switch mode (to Pointer), close the menu, press Up. | The pointer appears over the video (for subtitles/quality). Back hides it; Back again leaves full screen, back in Pointer mode. |
+| F.9 | With `adb logcat` running on a debug build, repeat F.1 on your own site. | The log shows `TogglePlay -> Agent (fullscreen=true)`. If it shows `NativeKeys` instead, note the site: the agent doesn't see its video (separate fix). |
+| F.10 | D-pad mode, full screen, controls hidden: press Back. | Full screen closes; you're back in D-pad mode with the ring, as in 9.27. |
+
+### Page-filling players and the player's buttons in D-pad mode
+
+Some sites stretch their player over the whole page as soon as a video starts, without real
+full screen (it looks full screen, but the page can't be scrolled). Use such a site in
+**D-pad mode** for F.11-F.13 and F.15-F.17, and any site with a full-screen button for F.14.
+(UI) = also covered by PagePlayerKeysTest or FullscreenVideoKeysTest. F.18-F.22: the highlight on the player's own buttons.
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| F.11 | D-pad mode: highlight the video's play button and press OK. The player fills the page. Wait until its controls hide. Press OK, then Right, then Left. (UI) | OK pauses/plays and Right/Left skip 10 s, with the OSD, exactly like in full screen (F.1, F.2). |
+| F.12 | Same page, controls hidden: press Up once. (UI) | The player shows its controls and the OSD. *The highlight now also goes on the player's buttons, see F.18.* |
+| F.13 | Same page: make the site shrink or close its player (its own close/minimise button via F.14's pointer, or Back if the site closes the player on Back). Wait 1-2 s, then press the arrows. (UI) | The ring is back and the arrows move it around the page; Right/Left no longer seek. |
+| F.14 | D-pad mode, real full screen or a page-filling player whose buttons the highlight can't reach (a player inside another site's iframe): press Up, then within 3 s press Up (or Down) again. Move the pointer to the subtitles/quality button or the progress bar and press OK. (UI) | The first press shows the controls, the second brings up the pointer over the video. OK clicks the button under the pointer (the menu opens / the video jumps). |
+| F.15 | Right after F.14, leave the remote alone until the pointer fades. Press Right, then OK. | Right seeks 10 s and OK pauses: the arrows control the video again. |
+| F.16 | F.14 again, then press Back while the pointer shows. | The pointer hides and the arrows control the video. In real full screen a second Back leaves full screen; on a page-filling player it hands the arrows back to the page (F.23). |
+| F.18 | D-pad mode, page-filling player with its own buttons (bingebang.sx and similar): controls hidden, press Up. (UI) | The controls appear and the white highlight is on the play/pause button (bottom-left). |
+| F.19 | Right after F.18: press Right a few times, then OK on Subtitles (or Quality, Server, Settings). (UI) | The highlight moves along the control bar without the page shifting; OK opens that menu. The arrows then move through the menu's items, and OK picks one. |
+| F.20 | With the highlight on the player's buttons, stop pressing keys for 5 s, then press Right and OK. | The highlight goes and the controls fade; Right seeks 10 s and OK pauses: video control again. While you keep pressing keys the controls stay visible. |
+| F.21 | F.18, then Back. (UI) | The highlight goes; Right seeks. A second Back hands the arrows back to the page (F.23), or leaves real full screen. |
+| F.22 | D-pad mode: press the player's full-screen button (real full screen), wait for the controls to hide, press Up, then Right and OK. | The highlight is on the player's buttons inside the full-screen view (it is visible, not hidden behind it) and OK presses them. |
+| F.23 | D-pad mode, a site whose player fills the page while it plays (laid over it, or covering nearly all of the screen): play the video, then press Back once (no pointer or highlight showing). Press Down a few times, wait 5 s, hold Back to open the menu and close it, press Back again. | The first Back keeps the page and the video: the ring is back and Down moves it (and scrolls) to the items below the player, e.g. the episode list. The player doesn't take the arrows again while it keeps filling the page, even after waiting, scrolling a little or opening the menu. The second Back is the page's normal Back. Reloading the page, playing another video, or the player shrinking for a few seconds lets it take the arrows again. |
+| F.24 | D-pad mode, a page-filling player inside another site's iframe, with site links in a strip around it: controls hidden, press Up. | The controls appear; the highlight never lands on a site link outside the player. A second Up brings up the pointer (F.14). |
+| F.25 | D-pad mode, a page with a small inline video and an invisible full-page ad frame over it (Block ads on): play the small video. | The arrows keep moving the ring on the page; Right/Left don't start seeking the small video. |
+| F.17 | D-pad mode on a page with a muted background video that fills the page (a landing page's hero banner), if you know one. | The ring moves over the page as usual: a muted, looping background video doesn't take the remote. |
+
+## Bug fixes
+
+### Ad pop-ups and video playback on embed-player sites (fix/ad-popups-video-playback)
+
+Debug build. Keep `adb logcat -s VWB-Policy VWB-Media VWB-Popup VWB-AdBlock` running. Use a movie page on desicinemas.pk
+(or any similar site with an embedded third-party player). Brave on the same page is the reference.
+
+| # | Steps | Expected result |
+|---|-------|-----------------|
+| F.40 | Open a movie page, pick a player option (e.g. "Option 01") and press WATCH ONLINE. | The player appears inline on the same page, like in Brave. The page is not replaced or reloaded and no "wants to open" dialog appears. |
+| F.41 | Click the player's play button (first click), then again if needed. | The video starts on the first or second click and keeps playing. The player area never turns into an ad page or a blank frame. Logcat shows any pop-up as `swallowed ScriptPopUp` or `blocked PopUp`/`AdDomain`. |
+| F.42 | With the video playing, go full screen; use OK/Play-Pause, Left/Right, Back. | Same as 4.6-4.14: plays full screen, the remote controls it, Back leaves full screen. |
+| F.43 | On the movie page, click several empty areas, the logo and the player border. | The page stays. No ad page and no "wants to open" dialog for ad domains. At most a "Blocked: <domain>" hint for unlisted cross-site pop-ups. An invisible full-page link or frame over the player is the click shield's job (F.53); it never hides anything you can see. |
+| F.44 | If a visible in-page ad box (banner, interstitial, "allow notifications") covers the page, press Back once. | Back closes it (M6 close-modal). If it doesn't, note what the box looks like; visible-ad hiding is a separate feature. |
+| F.45 | If F.41 failed: Settings > Block ads off, reload the movie page (menu > Refresh), try to play. Turn Block ads back on afterwards. | If the video plays with Block ads off, the ad list blocks something the player needs: copy the `ad-blocked <host>` lines from the failing run for never-block.txt. |
+| F.46 | If F.41 failed with Block ads off too: Settings > Desktop site on, reload, try to play. Turn it off afterwards. | If it plays now, the host refuses WebView's mobile user agent; report it (follow-up decision). |
+| F.47 | On your home site, click a same-site link that opens in a new tab (5.2). | It opens in place with no hint; Back returns. |
+| F.48 | On a page of your home site whose ads open a same-site page on click (or a site that "opens itself in a new tab"), click once. | The page stays; nothing reloads. Logcat: `swallowed ScriptPopUp` or `ignored same page`. |
+| F.49 | During F.40-F.43, read logcat. | `ad-blocked <host>` lists each blocked host once per page; `popup … ->` lines show what happened to each pop-up. Save the log if anything still fails. |
+| F.50 | On the w3schools `window.open` demo and `target=_blank` demo (M5 notes), click "Try it". | Both are blocked with the "Blocked: <domain>" hint; no dialog (5.3 unchanged). |
+| F.51 | Open the cross-origin iframe test page (4.18) and play its video. | It plays; nothing on the player is hidden. The shield leaves a visible or fading-in player frame clickable (F.53). |
+| F.52 | Browse a normal site for a few minutes with Block ads on (menus, search, a login). | Nothing that worked before is hidden or unclickable. Visible banners, menus and player controls stay clickable (the shield only hides invisible catchers). |
+| F.53 | Click shield. On the movie page, press OK on the empty page area and on the player area before pressing WATCH ONLINE, then press WATCH ONLINE and press OK on the player as soon as it appears (also while it is still fading in). | An invisible full-page link does nothing (no new page, no hint) and the next click reaches the page. A transparent frame laid over the page is click-through until it fades in; once the player is visible it is clickable and its play button works. |
+| F.54 | Parked pop-up. Click the player or the page so that an ad tries to open a pop-up (logcat `popup <url> link=false -> blocked PopUp` or `swallowed ScriptPopUp`, or `blocked AdDomain`). Click again several times. | Each pop-up is swallowed: the page stays, the player keeps working and the click is never answered with another ad page. A "Blocked: <domain>" hint shows only for unlisted cross-site pop-ups. The page sees its pop-up window as still open for a while; opening another page or waiting a minute frees it (no crash, no slowdown after many clicks). |
+| F.56 | A player frame that starts invisible and fades in only after more than 20 s (a long pre-roll, or a slow network): press OK on it once it shows. | It is clickable within about 2 s of becoming visible; its play button works. |
+| F.57 | A page with a full-size picture link (a carousel slide or poster) whose picture is a CSS background, e.g. a "featured" banner on a streaming site's home page. | The picture stays visible and clickable; the click shield doesn't hide it. |
+| F.58 | Allow once a link to another site whose server redirect goes through a listed ad/tracking host. Then press OK on a link that points straight at a listed host. | Allow once: the page stays and the "Blocked: <domain>" hint shows, naming the listed host. The direct link: the page stays and the "Blocked: <domain>" hint names the listed host; no question. A page that sends itself to a listed host when you click elsewhere stays silent. |
+| F.59 | After tapping a thumbnail (an image link) on the home site, wait on the page while its scripts run (a page that opens same-site windows from a timer, if you know one). | The page you are on is never replaced by a page you didn't click. Logcat: `swallowed ScriptPopUp`. Clicking an image link that opens in a new tab still opens it in place (F.47). |
+| F.55 | Never-block list. With Block ads on, load a page whose player uses JW Player (its licence check is `entitlements.jwplayer.com`). Read logcat. | `entitlements.jwplayer.com` never appears in an `ad-blocked <host>` line, even though the ad list contains it, and the player starts. With Block ads on, other listed hosts still show up in `ad-blocked` lines. |
+| F.60 | On your home site, press OK on a button (not a link) that opens a page of the same site in a new tab, if you know one. Press OK on it again within 10 s. | The first press does nothing (logcat `swallowed ScriptPopUp`). The second press opens the page in place (logcat `repeated after a click -> opening`); Back returns. |
+| F.61 | D-pad mode, a page with a large inline player under a header and an episode list below (not laid over the page): play the video, then press Down. | The ring moves to the items below the player; Right/Left with the ring off the player don't seek. The player doesn't take the arrows by itself. |
+| F.62 | D-pad mode, a site whose player fills the page with a custom player (not an iframe): play the video. | The arrows go to the video: Right seeks, OK pauses (F.23 first part). |
+| F.63 | D-pad mode, a player filling the page has the arrows (F.23): hold OK. Then, after Back, press Up to put the ring on the player's buttons (F.18) and hold OK there. | Holding OK switches to the pointer (like hold OK in D-pad mode), shown where it last was, and the site now opens in pointer mode. A short OK still plays/pauses, on release. In real full screen, OK still plays/pauses as soon as it is pressed. |
+| F.64 | D-pad mode: put the ring on an item in the middle of a page with a player, let the player take the arrows (F.23), press Up to reach its buttons, then Back twice. Press Down. | The ring starts again near the item it was on before, not at the player's bottom-left controls. |
+| F.65 | Block ads on, the movie page (F.40): press OK on the player area a few seconds after the page loads, and again after WATCH ONLINE. | No ad page opens, also when an ad frame stretches itself over the page after loading (logcat shows no `popup` line for it, and the player gets the click). |
+| F.66 | A player frame that the page itself keeps click-through until you close an overlay: close the overlay, then press OK on the player. | The player gets the click after the overlay is gone, and not before. |
+| F.67 | D-pad mode, real full screen of a player with its own buttons: open a small menu of the player (quality, subtitles), then move with the arrows. | The ring stays visible on the player's buttons and menu items, and OK presses what the ring is on. (Checked on the emulator 2026-12-21.) |
+| F.68 | D-pad mode, a page with a full-width 16:9 player under a header and an episode list below: play the video, move the ring onto the player so the page scrolls the header away, wait a few seconds, press Down. | The ring moves to the episode list; the player doesn't take the arrows. (Checked on the emulator 2026-12-21.) |
+| F.69 | A player filling the page has the arrows (F.23): press OK to pause, and hold Right to seek, while the site's controls appear or resize the player, several times. | Every OK press pauses or plays and a held seek keeps seeking; none is lost. Holding OK still switches to the pointer. |
+| F.70 | Block ads on, an ad page with an invisible full-page link over the player (F.40): press OK on the player several times. | No ad page opens and no "Blocked: <domain>" hint shows. |

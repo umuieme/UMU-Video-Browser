@@ -31,6 +31,7 @@ import com.umuieme.videowebbrowser.data.bookmarks.Bookmark
 import com.umuieme.videowebbrowser.data.bookmarks.BookmarksRepository
 import com.umuieme.videowebbrowser.data.history.HistoryEntry
 import com.umuieme.videowebbrowser.data.history.HistoryRepository
+import com.umuieme.videowebbrowser.data.sites.DevSitesSeeder
 import com.umuieme.videowebbrowser.data.sites.LegacyHomeUrlMigration
 import com.umuieme.videowebbrowser.data.sites.Site
 import com.umuieme.videowebbrowser.data.sites.SiteInputError
@@ -72,6 +73,8 @@ class BrowserViewModel(
     private val history: HistoryRepository,
     private val bookmarks: BookmarksRepository,
     private val dataCleaner: BrowsingDataCleaner,
+    /** Debug builds only (see [DevSitesSeeder]); null in release builds and tests. */
+    private val devSites: DevSitesSeeder? = null,
 ) : ViewModel() {
 
     /** The part of the UI state that lives only here (not in a database). Null stack = still starting. */
@@ -196,6 +199,7 @@ class BrowserViewModel(
         viewModelScope.launch {
             // The migration first: a user who still has the old single site must start on Home.
             legacyMigration.run()
+            devSites?.run()
             val done = settings.onboardingDone.first()
             local.update { it.copy(backStack = AppNavigator.startStack(done)) }
         }
@@ -676,6 +680,7 @@ class BrowserViewModel(
                     container.historyRepository,
                     container.bookmarksRepository,
                     container.browsingDataCleaner,
+                    container.devSitesSeeder,
                 )
             }
         }

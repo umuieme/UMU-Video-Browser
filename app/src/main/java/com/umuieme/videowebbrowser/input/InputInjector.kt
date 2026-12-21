@@ -87,6 +87,18 @@ class InputInjector(target: View? = null) {
     }
 
     /**
+     * Wakes a player's control bar: moves the mouse to ([x], [y] + a tiny jiggle) and back.
+     * Pages only see a `mousemove` when the position really changes, and a hover at the spot the
+     * mouse already rests on may produce none, so this moves [WAKE_JIGGLE_PX] sideways first.
+     * Callers pass a point that is never on the control bar (the video's centre), because a mouse
+     * resting on the bar keeps it visible on some players.
+     */
+    fun wakeHover(x: Float, y: Float) {
+        hover(x + WAKE_JIGGLE_PX, y, force = true)
+        hover(x, y, force = true)
+    }
+
+    /**
      * Mouse-wheel scroll at ([x], [y]) by [vertical] / [horizontal] px (positive = down / right,
      * like `scrollBy`).
      *
@@ -221,6 +233,9 @@ class InputInjector(target: View? = null) {
     }
 
     private companion object {
+        /** Sideways distance of the first move in [wakeHover]. */
+        const val WAKE_JIGGLE_PX = 2f
+
         /**
          * Multiplier for AXIS_HSCROLL. Android documents positive as "right"; if horizontal rows
          * scroll the wrong way on the TV, flip this to -1f.

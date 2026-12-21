@@ -39,7 +39,7 @@ class BrowserWebViewClient(
      * or for form POSTs. All decisions live in NavigationPolicy, via the guard.
      */
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-        guard.shouldOverride(request)
+        guard.shouldOverride(view, request)
 
     /**
      * Called for every resource request (scripts, images, XHR, iframes) on a WebView *background*

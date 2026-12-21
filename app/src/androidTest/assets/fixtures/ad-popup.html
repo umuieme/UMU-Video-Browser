@@ -1,0 +1,8 @@
+<!doctype html><html><head><meta charset="utf-8"><title>ad-popup</title>
+<style>body { margin: 0; padding: 20px; font: 16px sans-serif; } button, a { display: block; margin-bottom: 30px; height: 50px; }</style></head>
+<body>
+<a id="blankLink" target="_blank" href="https://other.test/watch">Other site in a new tab</a>
+<button id="openBtn" onclick="window.open('https://popup.test/ad')">Script pop-up</button>
+<a id="adBlank" target="_blank" href="https://ads.test/x">Ad in a new tab</a>
+<button id="keepBtn" onclick="var w = window.open('https://popup.test/keep'); setTimeout(function () { document.title = 'closed:' + (w === null ? 'null' : w.closed); }, 1500)">Keep pop-up</button>
+</body></html>

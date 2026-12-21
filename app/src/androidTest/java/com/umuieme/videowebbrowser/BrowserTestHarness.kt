@@ -22,6 +22,7 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.datastore.preferences.core.edit
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import com.umuieme.videowebbrowser.browser.policy.AdBlocker
 import com.umuieme.videowebbrowser.data.NavigationMode
 import com.umuieme.videowebbrowser.data.SettingsRepository
 import com.umuieme.videowebbrowser.data.bookmarks.Bookmark
@@ -108,6 +109,8 @@ abstract class BrowserTestHarness {
 
     @Before
     fun clearSettingsAndSites() {
+        // A developer's dev-sites.txt must not add sites to tests that expect none.
+        (targetContext.applicationContext as VideoWebBrowserApp).container.devSitesEnabled = false
         runBlocking {
             targetContext.settingsDataStore.edit { it.clear() }
             (targetContext.applicationContext as VideoWebBrowserApp).container.database.clearAllTables()
@@ -229,6 +232,17 @@ abstract class BrowserTestHarness {
             webView.evaluateJavascript(script) { value -> result = value; latch.countDown() }
         }
         return if (latch.await(5, TimeUnit.SECONDS)) result else null
+    }
+
+    /**
+     * Replaces the ad list with [domains] (no never-block entries). Waits for the real asynchronous
+     * load first, so it can't overwrite the test list later. The `.test` hosts never resolve, so
+     * nothing reaches the network.
+     */
+    protected fun useTestAdList(vararg domains: String) {
+        val holder = (targetContext.applicationContext as VideoWebBrowserApp).container.adBlockerHolder
+        waitUntil("the ad list is loaded") { holder.adBlocker != null }
+        holder.adBlocker = AdBlocker(domains.toSet())
     }
 
     protected fun onMain(block: () -> Unit) = instrumentation.runOnMainSync(block)

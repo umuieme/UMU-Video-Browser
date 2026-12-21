@@ -34,12 +34,16 @@ sealed interface OsdEvent {
 
     /** Total seek in the current burst, e.g. +40 after four presses. */
     data class Seek(val seconds: Int) : OsdEvent
+
+    /** Up/Down in video control: the current play state and time, no action. */
+    data object Status : OsdEvent
 }
 
 /**
  * State of the on-screen display. [show] restarts the visibility timer (VideoOsd watches
  * [showCount]); consecutive seeks in the same direction add up while the OSD is visible, so
- * holding Right reads "+10 s", "+20 s", "+50 s"... instead of a flickering "+10 s".
+ * holding Right reads "+10 s", "+20 s", "+50 s"... instead of a flickering "+10 s". Any other
+ * event, [OsdEvent.Status] included, replaces the current one and ends the burst.
  */
 @Stable
 class OsdState {

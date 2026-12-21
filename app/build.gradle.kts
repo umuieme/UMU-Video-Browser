@@ -59,9 +59,9 @@ android {
     defaultConfig {
         applicationId = "com.umuieme.videowebbrowser"
         minSdk = 28
-        // Deliberately below compileSdk: targetSdk 36+ turns on predictive back, which stops
-        // KEYCODE_BACK reaching dispatchKeyEvent. See CLAUDE.md > Decisions.
-        targetSdk = 35
+        // Tracks compileSdk (latest stable). Predictive back (which would stop KEYCODE_BACK
+        // reaching dispatchKeyEvent) is opted out in the manifest. See CLAUDE.md > Decisions.
+        targetSdk = 37
         versionCode = vwbVersionCode
         versionName = vwbVersionName
 
@@ -104,11 +104,31 @@ android {
         compose = true
         buildConfig = true
     }
+}
 
-    lint {
-        // targetSdk is intentionally held at 35 (see the comment on targetSdk above and
-        // CLAUDE.md > Decisions). Re-enable this check when that decision is revisited.
-        disable += "OldTargetApi"
+// Dev sites: the untracked dev-sites.txt at the repo root (see dev-sites.example.txt) becomes
+// BuildConfig.DEV_SITES in debug builds, and the app adds those sites at start. Release builds
+// always get "", so personal URLs never ship. Read lazily through a Provider, so editing the
+// file re-runs only BuildConfig generation (and works with the configuration cache).
+val devSitesText = providers.fileContents(rootProject.layout.projectDirectory.file("dev-sites.txt"))
+    .asText
+    .orElse("")
+
+androidComponents {
+    onVariants { variant ->
+        // The text as a Java string literal. Inline, not a script function: a lambda that calls
+        // one captures the build script, which the configuration cache can't store.
+        val value = if (variant.buildType == "debug") {
+            devSitesText.map { text ->
+                "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\r", "").replace("\n", "\\n") + "\""
+            }
+        } else {
+            provider { "\"\"" }
+        }
+        variant.buildConfigFields?.put(
+            "DEV_SITES",
+            value.map { com.android.build.api.variant.BuildConfigField("String", it, "Sites from dev-sites.txt (debug only)") },
+        )
     }
 }
 

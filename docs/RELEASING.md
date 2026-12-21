@@ -1,7 +1,8 @@
 # Releasing
 
-Pushing a tag like `v1.2.3` builds a signed release APK on GitHub Actions and publishes it on the
-Releases page (`.github/workflows/release.yml`). Only you create keys, add secrets and push tags.
+Pushing a tag like `v1.2.3` builds a signed release APK (for sideloading) and a signed App Bundle
+(`.aab`, for Google Play) on GitHub Actions and publishes both on the Releases page
+(`.github/workflows/release.yml`). Only you create keys, add secrets and push tags.
 
 ## How signing works
 
@@ -37,7 +38,8 @@ configuration cache under `.gradle/` (git-ignored); on CI the runner is thrown a
    `keystore.properties`, fill it in, run `./gradlew assembleRelease`, then
    `scripts/check-release-apk.sh app/build/outputs/apk/release/app-release.apk`.
 5. Dry run: Actions > Release > Run workflow (any branch or tag; a manual run never publishes). It builds and signs an APK
-   (`0.0.0-ci.N`) and uploads it as a workflow artifact. No Release is created.
+   and an AAB (`0.0.0-ci.N`) and uploads them as a workflow artifact. No Release is created. Don't
+   upload a dry-run AAB to Play: its versionCode is 1, and Play never accepts a code twice.
 
 ## Cut a release
 
@@ -51,9 +53,29 @@ must be higher than the last or Android refuses the update.
 If the run fails because secrets are missing, add them and use **Re-run all jobs** on that run;
 no new tag is needed.
 
+## Google Play
+
+The `UmuVideoBrowser-x.y.z.aab` on the Releases page is what you upload in Play Console (Test and
+release > create a release > upload). It is signed with the same key as the APK.
+
+Play App Signing is required for App Bundles, and its first-upload choice decides whether Play and
+GitHub builds can update each other:
+
+- **Let Google create the app signing key** (the default): your keystore becomes only the
+  *upload key*. Play installs are signed with Google's key, so a Play install and a GitHub APK
+  can't replace each other (uninstall first, which loses the app's data).
+- **Use your own key**: upload this keystore as the app signing key (Play Console offers an export
+  tool for it). Play and GitHub builds then share a signature and update each other.
+
+Every upload needs a higher versionCode than the last one Play saw; the tag scheme above already
+does that. Play also enforces a minimum targetSdk for new apps and updates: check it against the
+app's targetSdk before the first upload.
+
 ## Verify
 
-- The Releases page has `UmuVideoBrowser-x.y.z.apk` and `.sha256`.
+- The Releases page has `UmuVideoBrowser-x.y.z.apk`, `UmuVideoBrowser-x.y.z.aab` and a `.sha256`
+  for each.
 - `shasum -a 256 -c UmuVideoBrowser-x.y.z.apk.sha256`.
 - `apksigner verify --print-certs UmuVideoBrowser-x.y.z.apk` shows your certificate, not
   "Android Debug".
+- `keytool -printcert -jarfile UmuVideoBrowser-x.y.z.aab` shows the same certificate.

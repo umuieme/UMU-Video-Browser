@@ -1,0 +1,56 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>page-player</title>
+<style>
+  body { margin: 0; background: #202020; color: #fff; font-family: sans-serif; }
+  #play { position: fixed; left: 50%; top: 50%; width: 400px; height: 120px;
+          margin: -60px 0 0 -200px; font-size: 32px; }
+  #box { position: fixed; right: 0; bottom: 0; background: #000; }
+  #v { width: 320px; height: 180px; display: block; }
+  /* The site's own "full screen": the player is stretched over the page, no Fullscreen API. */
+  #box.big { left: 0; top: 0; z-index: 10; }
+  #box.big #v { width: 100%; height: 100%; }
+  /* The player's own buttons, in the page like on most player sites; shown while stretched. */
+  #bar { display: none; position: absolute; left: 0; bottom: 0; gap: 16px; padding: 16px; }
+  #box.big #bar { display: flex; }
+  #bar button { width: 120px; height: 60px; font-size: 20px; }
+</style>
+</head>
+<body>
+<button id="play">Play</button>
+<div id="box">
+  <video id="v" playsinline></video>
+  <div id="bar"><button id="bplay">Play/Pause</button><button id="bsubs">Subtitles</button></div>
+</div>
+<script>
+  // A silent 120 s WAV built in memory (as in fullscreen-video.html): no network, no binary asset.
+  function silentWav(seconds) {
+    var rate = 8000, size = rate * seconds;
+    var buf = new ArrayBuffer(44 + size), view = new DataView(buf);
+    function str(at, s) { for (var i = 0; i < s.length; i++) view.setUint8(at + i, s.charCodeAt(i)); }
+    str(0, 'RIFF'); view.setUint32(4, 36 + size, true); str(8, 'WAVE');
+    str(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true); view.setUint32(24, rate, true); view.setUint32(28, rate, true);
+    view.setUint16(32, 1, true); view.setUint16(34, 8, true);
+    str(36, 'data'); view.setUint32(40, size, true);
+    new Uint8Array(buf, 44).fill(0x80);
+    return new Blob([buf], { type: 'audio/wav' });
+  }
+  var v = document.getElementById('v');
+  var box = document.getElementById('box');
+  v.src = URL.createObjectURL(silentWav(120));
+  document.getElementById('play').addEventListener('click', function () {
+    box.classList.add('big');
+    v.play();
+  });
+  window.subsClicks = 0;
+  document.getElementById('bsubs').addEventListener('click', function () { window.subsClicks++; });
+  // Counts the mouse movements the app injects to wake a player's controls.
+  window.vwbMoves = 0;
+  document.addEventListener('mousemove', function () { window.vwbMoves++; }, true);
+</script>
+</body>
+</html>

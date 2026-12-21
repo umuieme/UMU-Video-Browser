@@ -52,7 +52,7 @@ class BrowserWebChromeClient(
      * or drops it; no second window is ever shown. Returning false means "no window".
      */
     override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean =
-        guard.onCreateWindow(view, resultMsg)
+        guard.onCreateWindow(view, isUserGesture, resultMsg)
 
     /**
      * Pages ask for camera, microphone, MIDI or protected media through this. Only protected
