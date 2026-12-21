@@ -389,18 +389,79 @@ function vwbIsPlayer(el) {
   return vwbRectArea(v) >= VWB_PLAYER_MIN_VIEWPORT_SHARE * window.innerWidth * window.innerHeight;
 }
 
-// A player covering at least this share of the viewport fills the page: the site's own
-// "full screen" without the Fullscreen API. Higher than VWB_PLAYER_MIN_VIEWPORT_SHARE, so a big
-// inline player with the page around it keeps normal D-pad navigation.
+// A player fills the page (the site's own "full screen" without the Fullscreen API) when it is
+// laid over the page (position: fixed, itself or an ancestor) and covers at least this share of
+// the viewport. Higher than VWB_PLAYER_MIN_VIEWPORT_SHARE.
 var VWB_PAGE_PLAYER_MIN_VIEWPORT_SHARE = 0.75;
 
-// A muted, looping video is a page background (a hero banner), not something to watch.
+// A player in the page's flow must cover nearly all of the viewport: a full-width 16:9 player under
+// a header covers about 80-94% of a 16:9 screen, and with the episode list below it, it should keep
+// normal D-pad navigation.
+var VWB_PAGE_PLAYER_FLOW_VIEWPORT_SHARE = 0.95;
+
+// True when el or an ancestor is position: fixed: laid over the page, not part of its flow.
+function vwbIsFixed(el) {
+  for (var e = el; e && e.nodeType === 1; e = e.parentElement) {
+    if (getComputedStyle(e).position === 'fixed') return true;
+  }
+  return false;
+}
+
+// At or below this opacity (its own times its ancestors') an element is see-through: an ad's
+// click catcher laid over the page, not a player. Same threshold as click-shield.js.
+var VWB_PAGE_PLAYER_MIN_OPACITY = 0.1;
+
+// The opacity the element is actually drawn with: opacity is not inherited, but it multiplies.
+function vwbEffectiveOpacity(el) {
+  var opacity = 1;
+  for (var e = el; e && e.nodeType === 1; e = e.parentElement) {
+    var own = parseFloat(getComputedStyle(e).opacity);
+    if (!isNaN(own)) opacity *= own;
+  }
+  return opacity;
+}
+
+// A muted, looping video is a page background (a hero banner), not something to watch. A
+// see-through or click-through iframe (click-shield.js marks the ones it made click-through) is an
+// ad's click catcher. A <video> with pointer-events: none is still a player: many custom players
+// set it so clicks reach their control overlay.
 function vwbIsPagePlayer(el) {
   if (el.tagName === 'VIDEO' && el.muted && el.loop) return false;
+  if (el.hasAttribute('data-vwb-shielded')) return false;
   if (!vwbIsVisible(el)) return false;
+  if (el.tagName === 'IFRAME' && getComputedStyle(el).pointerEvents === 'none') return false;
+  if (vwbEffectiveOpacity(el) <= VWB_PAGE_PLAYER_MIN_OPACITY) return false;
   var v = vwbVisibleRect(el);
   if (!v) return false;
-  return vwbRectArea(v) >= VWB_PAGE_PLAYER_MIN_VIEWPORT_SHARE * window.innerWidth * window.innerHeight;
+  var share = vwbIsFixed(el) ? VWB_PAGE_PLAYER_MIN_VIEWPORT_SHARE : VWB_PAGE_PLAYER_FLOW_VIEWPORT_SHARE;
+  return vwbRectArea(v) >= share * window.innerWidth * window.innerHeight;
+}
+
+// The largest page-filling player (see vwbIsPagePlayer), or null.
+function vwbPagePlayerElement() {
+  var list = document.querySelectorAll('video, iframe');
+  var best = null, bestArea = 0;
+  for (var i = 0; i < list.length; i++) {
+    if (!vwbIsPagePlayer(list[i])) continue;
+    var area = vwbRectArea(vwbVisibleRect(list[i]));
+    if (area > bestArea) { best = list[i]; bestArea = area; }
+  }
+  return best;
+}
+
+// On a page-filling player's controls (no real full screen to confine the ring): only items whose
+// centre lies on the player count, so the ring never lands on the site's own links around it.
+// Rect-based, not DOM-based: player buttons are often siblings laid over the <video>.
+function vwbOnPagePlayer(list) {
+  if (vwbFullscreenScope()) return list;
+  var player = vwbPagePlayerElement();
+  var p = player && vwbVisibleRect(player);
+  if (!p) return list;
+  return list.filter(function (el) {
+    var r = el.getBoundingClientRect();
+    var cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
+    return cx >= p.left && cx <= p.right && cy >= p.top && cy <= p.bottom;
+  });
 }
 
 // Text fields are highlighted but never focus()ed: on some WebView versions focusing one from
@@ -433,7 +494,7 @@ function vwbSpatialQuery(args) {
 
   var list = vwbCollectCandidates(modal, state.host);
   // On a player's controls: the video (or player iframe) itself is no stop, the buttons are.
-  if (args.skipPlayers) list = list.filter(function (el) { return !vwbIsPlayer(el); });
+  if (args.skipPlayers) list = vwbOnPagePlayer(list.filter(function (el) { return !vwbIsPlayer(el); }));
   var at = list.indexOf(current);
   if (at >= 0) list.splice(at, 1);
   state.candidates = list;
@@ -510,9 +571,5 @@ function vwbSpatialClear() {
 }
 
 function vwbPagePlayer() {
-  var list = document.querySelectorAll('video, iframe');
-  for (var i = 0; i < list.length; i++) {
-    if (vwbIsPagePlayer(list[i])) return true;
-  }
-  return false;
+  return vwbPagePlayerElement() !== null;
 }

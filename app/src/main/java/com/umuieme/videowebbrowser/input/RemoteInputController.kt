@@ -17,7 +17,8 @@ enum class InputMode {
     /**
      * The remote controls a video: OK = play/pause, Left/Right = seek. Entered when a video goes
      * full screen, and in D-pad mode also when a player fills the page without real full screen
-     * ([RemoteInputController.enterPagePlayer]). Up/Down = [FullscreenPointer] in pointer base
+     * ([RemoteInputController.enterPagePlayer]). There the site is still in D-pad mode, so hold OK
+     * still switches to [Pointer], and a short OK plays/pauses on key UP instead of DOWN. Up/Down = [FullscreenPointer] in pointer base
      * mode. In D-pad base mode the first Up/Down is [InputCommand.WakeControls]: the UI shows the
      * player's controls and, if it finds their buttons, puts the ring on them ([PlayerRing]).
      * If it doesn't (a player in a cross-origin iframe), a second Up/Down within
@@ -28,7 +29,8 @@ enum class InputMode {
     /**
      * D-pad base mode, video control: the ring is on the player's own buttons (subtitles,
      * quality, the progress bar…). Arrows move it ([InputCommand.SpatialMove]), a short OK presses
-     * the highlighted button on key UP ([InputCommand.SpatialActivate]). Back, or no key for
+     * the highlighted button on key UP ([InputCommand.SpatialActivate]); a long OK presses it too,
+     * except over a page-filling player, where it switches to [Pointer] like in [DPad]. Back, or no key for
      * [InputTuning.IDLE_HIDE_MS] ([RemoteInputController.playerRingIdle]), returns to
      * [FullscreenVideo]. Entered by the UI with [RemoteInputController.enterPlayerRing].
      */
@@ -142,6 +144,7 @@ data class KeyResult(val consumed: Boolean, val commands: List<InputCommand> = e
 class RemoteInputController(
     initialMode: InputMode = InputMode.Pointer,
     private val longPressMs: Long = InputTuning.LONG_PRESS_MS,
+    pagePlayerDismissed: Boolean = false,
 ) {
     var mode: InputMode = initialMode
         private set
@@ -163,6 +166,15 @@ class RemoteInputController(
      * that fills the page (D-pad mode) rather than real full screen. See [enterPagePlayer].
      */
     var isPagePlayer = false
+        private set
+
+    /**
+     * True after Back left a page-filling player: [enterPagePlayer] is refused until
+     * [allowPagePlayer] (new page, video gone, or the player stopped filling the page for a
+     * while). Without it the next video report would put the user straight back into video
+     * control. Starts as given: the UI keeps it per page across a rebuilt input layer.
+     */
+    var pagePlayerDismissed = pagePlayerDismissed
         private set
 
     /**
@@ -209,7 +221,7 @@ class RemoteInputController(
         if (key.toMediaAction() != null) return KeyResult.ConsumedNoOp
         return when (mode) {
             InputMode.Pointer, InputMode.FullscreenPointer -> pointerKeyUp(key, timeMs)
-            InputMode.FullscreenVideo -> videoKeyUp(key)
+            InputMode.FullscreenVideo -> videoKeyUp(key, timeMs)
             InputMode.Scroll -> scrollKeyUp(key, timeMs)
             InputMode.DPad, InputMode.PlayerRing -> dpadKeyUp(key, timeMs)
         }
@@ -228,7 +240,9 @@ class RemoteInputController(
                 InputMode.Pointer -> commands += enterScroll()
                 InputMode.Scroll -> commands += switchToDPadByHold()
                 InputMode.DPad -> commands += switchToPointerByHold()
-                else -> Unit
+                InputMode.FullscreenVideo, InputMode.PlayerRing ->
+                    if (isPagePlayer) commands += leavePagePlayerForPointer()
+                InputMode.FullscreenPointer -> Unit
             }
         }
         val seekAt = nextSeekAtMs
@@ -288,7 +302,7 @@ class RemoteInputController(
      * it): the remote controls the video exactly like in full screen. No-op in any other mode.
      */
     fun enterPagePlayer(): List<InputCommand> {
-        if (mode != InputMode.DPad) return emptyList()
+        if (mode != InputMode.DPad || pagePlayerDismissed) return emptyList()
         isPagePlayer = true
         return switchMode(InputMode.FullscreenVideo) + InputCommand.PointerVisibility(false)
     }
@@ -301,6 +315,21 @@ class RemoteInputController(
         if (!isPagePlayer) return emptyList()
         isPagePlayer = false
         return switchMode(baseMode)
+    }
+
+    /**
+     * Back in a page-filling player: back to D-pad navigation on the page, and stay there while
+     * this player keeps filling it (see [pagePlayerDismissed]). No-op unless [isPagePlayer].
+     */
+    fun dismissPagePlayer(): List<InputCommand> {
+        if (!isPagePlayer) return emptyList()
+        pagePlayerDismissed = true
+        return exitPagePlayer()
+    }
+
+    /** The player or page changed: a page-filling player may take the remote again. */
+    fun allowPagePlayer() {
+        pagePlayerDismissed = false
     }
 
     /**
@@ -375,6 +404,15 @@ class RemoteInputController(
         return switchMode(InputMode.Pointer) + InputCommand.PointerModeChosen + InputCommand.ModeChanged(InputMode.Pointer)
     }
 
+    /**
+     * Hold OK over a page-filling player: the site is in D-pad mode, so the hold-OK cycle applies
+     * and goes on to the pointer, which then controls the page (and the player) as usual.
+     */
+    private fun leavePagePlayerForPointer(): List<InputCommand> {
+        isPagePlayer = false
+        return switchToPointerByHold()
+    }
+
     private fun switchToDPadByHold(): List<InputCommand> {
         baseMode = InputMode.DPad
         return switchMode(InputMode.DPad) + InputCommand.DPadModeChosen + InputCommand.ModeChanged(InputMode.DPad)
@@ -414,10 +452,14 @@ class RemoteInputController(
                 okDownAtMs = null
                 longPressFired = false
                 // The tick may run late; the UP's timestamp decides, so results are deterministic.
+                val isLong = timeMs - downAt >= longPressMs
                 val commands = when {
-                    // Over a video the hold-OK mode cycle doesn't apply: a long press still presses.
+                    // A page-filling player is still D-pad mode: hold OK goes on to the pointer.
+                    isLong && mode == InputMode.PlayerRing && isPagePlayer -> leavePagePlayerForPointer()
+                    // Over a full-screen video the hold-OK mode cycle doesn't apply: a long press
+                    // still presses.
                     mode == InputMode.PlayerRing -> listOf(InputCommand.SpatialActivate)
-                    timeMs - downAt >= longPressMs -> switchToPointerByHold()
+                    isLong -> switchToPointerByHold()
                     else -> listOf(InputCommand.SpatialActivate)
                 }
                 KeyResult(consumed = true, commands = commands)
@@ -529,8 +571,17 @@ class RemoteInputController(
         // on the remote's auto-repeat rate (or on it sending repeats at all).
         if (isRepeat) return KeyResult.ConsumedNoOp
         return when (key) {
-            // Acts on DOWN so play/pause feels instant. No long press here, so no need to wait.
-            RemoteKey.Ok -> media(MediaAction.TogglePlay)
+            // Real full screen: acts on DOWN so play/pause feels instant; no long press there. A
+            // page-filling player waits for UP: holding OK switches to the pointer (onTick).
+            RemoteKey.Ok -> if (isPagePlayer) {
+                if (okDownAtMs == null) {
+                    okDownAtMs = timeMs
+                    longPressFired = false
+                }
+                KeyResult.ConsumedNoOp
+            } else {
+                media(MediaAction.TogglePlay)
+            }
             RemoteKey.Left, RemoteKey.Right -> {
                 val sign = if (key == RemoteKey.Left) -1 else 1
                 seekSign = sign
@@ -558,13 +609,24 @@ class RemoteInputController(
         }
     }
 
-    private fun videoKeyUp(key: RemoteKey): KeyResult {
+    private fun videoKeyUp(key: RemoteKey, timeMs: Long): KeyResult {
+        if (key == RemoteKey.Ok) {
+            // A page-filling player's OK press (see videoKeyDown); no press = full screen's UP.
+            val downAt = okDownAtMs ?: return KeyResult.ConsumedNoOp
+            okDownAtMs = null
+            longPressFired = false
+            // The tick may run late; the UP's timestamp decides, so results are deterministic.
+            return if (timeMs - downAt >= longPressMs && isPagePlayer) {
+                KeyResult(true, leavePagePlayerForPointer())
+            } else {
+                media(MediaAction.TogglePlay)
+            }
+        }
         val sign = when (key) {
             RemoteKey.Left -> -1
             RemoteKey.Right -> 1
-            // OK/Up/Down act on DOWN. Their UPs are swallowed, including the OK UP that follows the
-            // click on the site's full-screen button (pressed in pointer mode, released here).
-            RemoteKey.Ok, RemoteKey.Up, RemoteKey.Down -> return KeyResult.ConsumedNoOp
+            // Up/Down act on DOWN; their UPs are swallowed.
+            RemoteKey.Up, RemoteKey.Down -> return KeyResult.ConsumedNoOp
             else -> return KeyResult.NotConsumed
         }
         if (seekSign == sign) stopSeeking()

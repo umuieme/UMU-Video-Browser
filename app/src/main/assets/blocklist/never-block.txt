@@ -1,0 +1,6 @@
+# Hosts that are never blocked, even when ad-domains.txt lists them, and their subdomains too.
+# One domain per line; # starts a comment. Add an entry only with evidence that blocking it breaks
+# a player (the debug log "ad-blocked <host>" names the hosts), and say why here.
+#
+# entitlements.jwplayer.com: JW Player's licence check. Players refuse to start without its answer.
+entitlements.jwplayer.com

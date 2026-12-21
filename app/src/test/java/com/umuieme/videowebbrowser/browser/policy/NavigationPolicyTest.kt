@@ -1,9 +1,11 @@
 package com.umuieme.videowebbrowser.browser.policy
 
+import com.umuieme.videowebbrowser.browser.policy.BlockReason.AdDomain
 import com.umuieme.videowebbrowser.browser.policy.BlockReason.InvalidUrl
 import com.umuieme.videowebbrowser.browser.policy.BlockReason.NoGesture
 import com.umuieme.videowebbrowser.browser.policy.BlockReason.PopUp
 import com.umuieme.videowebbrowser.browser.policy.BlockReason.Redirect
+import com.umuieme.videowebbrowser.browser.policy.BlockReason.ScriptPopUp
 import com.umuieme.videowebbrowser.browser.policy.BlockReason.UnsupportedScheme
 import com.umuieme.videowebbrowser.browser.policy.NavigationDecision.Allow
 import com.umuieme.videowebbrowser.browser.policy.NavigationDecision.Ask
@@ -32,6 +34,9 @@ class NavigationPolicyTest {
         val redirect: Boolean = false,
         val newWindow: Boolean = false,
         val trusted: Boolean = false,
+        val adHost: Boolean = false,
+        val homeLoad: Boolean = false,
+        val linkClick: Boolean = false,
         val expected: NavigationDecision,
     )
 
@@ -46,14 +51,14 @@ class NavigationPolicyTest {
         Row("scheme only, no colon", "not a url", expected = Block(UnsupportedScheme, null)),
         Row("uppercase scheme is still http", "HTTPS://videosite.com/", expected = Allow),
 
-        // Rule 2: iframes are allowed whatever their origin, gesture or redirect.
+        // Rule 3: iframes are allowed whatever their origin, gesture or redirect.
         Row("cross-site iframe", "https://player.cdn.io/embed/1", mainFrame = false, expected = Allow),
         Row("iframe redirect, no gesture", "https://ads.example/x", mainFrame = false, redirect = true, expected = Allow),
 
         // http(s) with no host can't be matched to a site.
         Row("http without host", "http:///path", gesture = true, expected = Block(InvalidUrl, null)),
 
-        // Rule 3: home, allowlisted and allowed-once sites are allowed in any form.
+        // Rule 4: home, allowlisted and allowed-once sites are allowed in any form.
         Row("home exact", "https://videosite.com/watch/1", expected = Allow),
         Row("home subdomain", "https://m.videosite.com/", expected = Allow),
         Row("home redirect, no gesture", "https://cdn.videosite.com/v", redirect = true, expected = Allow),
@@ -61,24 +66,39 @@ class NavigationPolicyTest {
         Row("allowlisted", "https://www.trusted.org/a", expected = Allow),
         Row("allowlisted redirect", "https://trusted.org/a", redirect = true, expected = Allow),
         Row("allowed once", "https://onetime.net/", gesture = true, expected = Allow),
-        Row("same-site new window", "https://videosite.com/popup", newWindow = true, gesture = true, expected = Allow),
-        Row("allowlisted new window", "https://trusted.org/", newWindow = true, expected = Allow),
+        Row("same-site new window from a link", "https://videosite.com/popup", newWindow = true, gesture = true, linkClick = true, expected = Allow),
+        Row("same-site new window from a script", "https://videosite.com/popup", newWindow = true, gesture = true, expected = Block(ScriptPopUp, "videosite.com")),
+        Row("allowlisted new window from a link", "https://trusted.org/", newWindow = true, linkClick = true, expected = Allow),
+        Row("allowlisted new window from a script", "https://trusted.org/", newWindow = true, expected = Block(ScriptPopUp, "trusted.org")),
+        Row("allowed-once new window from a script", "https://onetime.net/", newWindow = true, expected = Block(ScriptPopUp, "onetime.net")),
 
-        // Rule 4: cross-site new windows are blocked; no question even with a gesture.
+        // Rule 5: cross-site new windows are blocked; no question even with a gesture.
         Row("pop-up with gesture", "https://ads.example/land", newWindow = true, gesture = true, expected = Block(PopUp, "ads.example")),
         Row("pop-up without gesture", "https://ads.example/land", newWindow = true, expected = Block(PopUp, "ads.example")),
+        Row("pop-up from a link", "https://ads.example/land", newWindow = true, gesture = true, linkClick = true, expected = Block(PopUp, "ads.example")),
         Row("pop-up trusted redirect", "https://ads.example/", newWindow = true, redirect = true, trusted = true, expected = Block(PopUp, "ads.example")),
 
-        // Rule 5: server redirects of an app-started load are allowed.
+        // Rule 2: listed ad hosts are blocked silently, except redirects of home loads and iframes.
+        Row("ad host click", "https://ads.example/x", gesture = true, adHost = true, expected = Block(AdDomain, "ads.example")),
+        Row("ad host new window", "https://ads.example/x", newWindow = true, gesture = true, adHost = true, expected = Block(AdDomain, "ads.example")),
+        Row("ad host iframe script navigation", "https://ads.example/x", mainFrame = false, adHost = true, expected = Block(AdDomain, "ads.example")),
+        Row("ad host iframe redirect", "https://ads.example/x", mainFrame = false, redirect = true, adHost = true, expected = Allow),
+        Row("non-ad iframe", "https://player.cdn.io/x", mainFrame = false, expected = Allow),
+        Row("trusted non-home redirect to ad host", "https://ads.example/x", redirect = true, trusted = true, adHost = true, expected = Block(AdDomain, "ads.example")),
+        Row("home load redirect to ad host", "https://cdn.ads.example/x", redirect = true, trusted = true, homeLoad = true, adHost = true, expected = Allow),
+        Row("home load non-redirect to ad host", "https://ads.example/x", trusted = true, homeLoad = true, adHost = true, expected = Block(AdDomain, "ads.example")),
+        Row("non-http ad url", "intent://ads#Intent;end", adHost = true, expected = Block(UnsupportedScheme, null)),
+
+        // Rule 6: server redirects of an app-started load are allowed.
         Row("home moved to other domain", "https://videosite.tv/", redirect = true, trusted = true, expected = Allow),
         // ...but trust doesn't cover a non-redirect navigation without gesture.
         Row("trusted flag, script nav", "https://evil.example/", trusted = true, expected = Block(NoGesture, "evil.example")),
 
-        // Rule 6: a user's click to another site asks.
+        // Rule 7: a user's click to another site asks.
         Row("cross-site click", "https://news.example.co.uk/story", gesture = true, expected = Ask("example.co.uk")),
         Row("not-quite home", "https://videosite.com.evil.io/", gesture = true, expected = Ask("evil.io")),
 
-        // Rule 7: everything else cross-site is blocked.
+        // Rule 8: everything else cross-site is blocked.
         Row("script redirect", "https://ads.example/", expected = Block(NoGesture, "ads.example")),
         Row("redirect after click", "https://tracker.example/", gesture = true, redirect = true, expected = Block(Redirect, "tracker.example")),
         Row("redirect without gesture", "https://tracker.example/", redirect = true, expected = Block(Redirect, "tracker.example")),
@@ -95,6 +115,9 @@ class NavigationPolicyTest {
                 isRedirect = row.redirect,
                 fromNewWindow = row.newWindow,
                 trustedRedirect = row.trusted,
+                adHost = row.adHost,
+                homeLoad = row.homeLoad,
+                fromLinkClick = row.linkClick,
             )
             assertEquals(row.label, row.expected, NavigationPolicy.decide(request, context))
         }

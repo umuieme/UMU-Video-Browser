@@ -1,0 +1,24 @@
+<!doctype html><html><head><meta charset="utf-8"><title>click-shield</title>
+<style>
+  body { margin: 0; font: 16px sans-serif; }
+  #player { position: relative; width: 640px; height: 360px; background: #222; }
+  #player video { width: 640px; height: 360px; }
+  #player .controls { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  #catcher { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: transparent; }
+  #banner { position: fixed; right: 20px; bottom: 20px; width: 300px; height: 60px; background: #fc0; color: #000; }
+</style></head>
+<body>
+<div id="player"><video id="video"></video><div class="controls"></div></div>
+<a id="catcher" target="_blank" href="https://ads.test/x"></a>
+<a id="banner" target="_blank" href="https://ads.test/banner">Visible banner</a>
+<script>
+  setTimeout(function () {
+    var a = document.createElement('a');
+    a.id = 'lateCatcher';
+    a.target = '_blank';
+    a.href = 'https://ads.test/late';
+    a.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;background:transparent';
+    document.body.appendChild(a);
+  }, 500);
+</script>
+</body></html>
