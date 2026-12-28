@@ -1,6 +1,6 @@
 # User guide
 
-How to use Umu Video Browser day to day. The remote keys are summarised in the
+How to use UMU Video Browser day to day. The remote keys are summarised in the
 [README](../README.md#remote-controls); the manual test checklist is in [TESTING.md](TESTING.md).
 
 ## Sites and home screen
@@ -62,7 +62,7 @@ the screens above (**Address bar**, **Bookmark page**, **Bookmarks**, **History*
 **Updates.** When the app starts it looks for a new version on GitHub, at most once a day. If there
 is one, a screen on the home grid shows what's new with **Update now** and **Later**; Later asks
 again another day. Update now downloads it and opens Android's installer, where you confirm. The
-first time, Android asks you to allow Umu Video Browser to install apps. Your sites and settings are
+first time, Android asks you to allow UMU Video Browser to install apps. Your sites and settings are
 kept. Versions installed from Google Play are updated by Google Play and don't have these rows.
 
 Everything is stored on the device. Android's backup keeps the sites, history, bookmarks, icons and
