@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/logo/logo.svg" alt="Umu Video Browser logo: a TV remote D-pad around a red play button" width="420">
+  <img src="docs/logo/logo.svg" alt="UMU Video Browser logo: a TV remote D-pad around a red play button" width="420">
 </p>
 
-<h1 align="center">Umu Video Browser</h1>
+<h1 align="center">UMU Video Browser</h1>
 
 <p align="center">
   <b>Watch videos on any website with just your TV remote.</b><br>
@@ -263,7 +263,7 @@ Or run the `app` configuration from Android Studio with the TV selected as the d
 
 ## Credits and notes
 
-- **Names:** Umu Video Browser is the app; the repo is UMU-Video-Browser and the code name is
+- **Names:** UMU Video Browser is the app; the repo is UMU-Video-Browser and the code name is
   VideoWebBrowser (`com.umuieme.videowebbrowser`).
 - **Ad-domain list:** the adware and malware domains in
   [ad-domains.txt](app/src/main/assets/blocklist/ad-domains.txt) come from the
